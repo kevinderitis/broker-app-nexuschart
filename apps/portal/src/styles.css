@@ -3,3 +3,8 @@
 .movement-list{display:grid;gap:0}.movement-list article{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:13px 0;border-bottom:1px solid #26344a}.movement-list article:last-child{border-bottom:0}.movement-list article>div{display:grid;gap:5px}.movement-list strong{font-size:13px;color:#e0e8f1}.movement-list span{font-size:11px;color:#9aa9bd}.movement-amount{text-align:right;white-space:nowrap}
 .mode-toggle{display:block;margin:18px auto 0;border:0;background:transparent;color:#6dd2b5;font-size:12px;cursor:pointer}.mode-toggle:hover{text-decoration:underline}
 .portal-risk-status{display:inline-flex;border-radius:20px;padding:5px 10px;background:#173c33;color:#78d6b4;font-size:10px;font-weight:700}.portal-risk-status.margin_warning{background:#493b20;color:#ffd36e}.portal-risk-status.margin_call{background:#512e25;color:#ffab7c}.portal-risk-status.critical_margin{background:#542832;color:#ff909d}.portal-risk-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}.portal-risk-metrics>div{display:grid;gap:6px}.portal-risk-metrics span,.risk-summary>small{font-size:10px;color:#8493a8}.portal-risk-metrics strong{font-size:13px;color:#e6ebf4}.portal-risk-alerts{margin:14px 0;border-top:1px solid #26344a;padding-top:12px}.portal-risk-alerts h3{margin:0 0 8px;font-size:12px}.portal-risk-alerts p{font-size:11px;color:#aab7c7;margin:6px 0}@media(max-width:700px){.portal-risk-metrics{grid-template-columns:repeat(2,1fr)}}
+
+.market-controls { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.market-controls label { display: flex; flex-direction: column; gap: 4px; }
+.market-chart { width: 100%; min-height: 360px; }
+.market-attribution { margin-top: 8px; font-size: 0.85rem; }

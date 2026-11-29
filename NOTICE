@@ -1,0 +1,12 @@
+NEXUSCHART third-party notices
+
+TradingView Lightweight Charts
+- License: Apache License 2.0
+- Source: https://github.com/tradingview/lightweight-charts
+- Copyright: TradingView, Inc.
+- Attribution: https://www.tradingview.com/
+
+CoinGecko API
+- Market data provided by CoinGecko (https://www.coingecko.com/).
+- Demo API is for development only and does not include commercial rights.
+- Production use requires a paid plan with commercial rights per CoinGecko terms.
