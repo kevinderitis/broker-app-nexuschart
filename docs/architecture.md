@@ -1,6 +1,6 @@
 # NEXUSCHART: arquitectura y decisiones técnicas
 
-**Estado:** fases 0–4 implementadas; fase 4 pendiente de validación manual
+**Estado:** fases 0–6 implementadas; fases 3–6 pendientes de validación manual
 
 **Fecha:** 2026-11-29
 
@@ -45,7 +45,7 @@ La separación frontend no es una frontera de seguridad: cada endpoint debe auto
 
 ### Riesgo y posiciones
 
-Las posiciones son registros internos, no órdenes ejecutables en mercados. Las validaciones de límites se ejecutan en backend. El monitoreo de margen calculará equity, margen utilizado, margen libre y nivel de margen a partir de datos internos y precios disponibles. Umbrales configurables podrán producir estados `Margin Warning`, `Margin Call` y `Critical Margin`; los umbrales podrán variar por nivel y cuenta. Las alertas y transiciones se guardarán como eventos. No se implementará liquidación automática.
+Las posiciones son registros internos, no órdenes ejecutables en mercados. La fase 6 persiste apertura, modificaciones, cierre, Stop Loss/Take Profit y precios de referencia en una colección propia; las acciones quedan auditadas y el P/L se calcula con decimal escalado. Hasta integrar datos de mercado en fase 8, el precio de referencia se administra manualmente por un manager. Las validaciones de límites se ejecutan en backend. El monitoreo de margen calculará equity, margen utilizado, margen libre y nivel de margen a partir de datos internos y precios disponibles. Umbrales configurables podrán producir estados `Margin Warning`, `Margin Call` y `Critical Margin`; los umbrales podrán variar por nivel y cuenta. Las alertas y transiciones se guardarán como eventos. No se implementará liquidación automática.
 
 ### Datos de mercado y gráficos
 

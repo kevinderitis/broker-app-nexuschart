@@ -8,6 +8,7 @@ import { AccountManagementModule } from './account-management/account-management
 import { LedgerModule } from './ledger/ledger.module';
 import { CrmModule } from './crm/crm.module';
 import { LeadsModule } from './leads/leads.module';
+import { PositionsModule } from './positions/positions.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { LeadsModule } from './leads/leads.module';
     LedgerModule,
     CrmModule,
     LeadsModule,
+    PositionsModule,
     HealthModule,
   ],
 })

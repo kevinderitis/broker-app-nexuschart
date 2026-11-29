@@ -43,11 +43,11 @@ CRM operativo de clientes: búsqueda, filtros por estado, perfil, estado de cuen
 
 ### Fase 5 — Leads y equipos
 
-Leads, equipos, asignación y reasignación de responsables, seguimiento e historial, con aislamiento por equipo.
+Clientes/leads unificados, equipos, asignación y reasignación de responsables, seguimiento e historial, con aislamiento por equipo. Implementada; pendiente de prueba manual.
 
 ### Fase 6 — Gestión de posiciones
 
-Creación, modificación y cierre de posiciones internas, historial, precios de referencia, volumen, Stop Loss/Take Profit y P/L, con controles de permisos y auditoría. Ninguna orden se envía a un mercado.
+Creación, modificación y cierre de posiciones internas, historial de cambios auditado, precios de referencia, volumen, Stop Loss/Take Profit y P/L, con controles por rol, equipo y cuenta. Las referencias son manuales hasta conectar datos de mercado en fase 8; ninguna orden se envía a un mercado. Implementada; pendiente de prueba manual.
 
 ### Fase 7 — Risk Management y Margin Call
 
