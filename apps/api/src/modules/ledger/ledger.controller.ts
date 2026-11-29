@@ -25,6 +25,9 @@ export class LedgerController {
   @Get('transactions') @RequireRoles(Role.MANAGER)
   all(@Query('page') page?: string, @Query('pageSize') size?: string) { return this.ledger.list({ page, pageSize: size }); }
 
+  @Get('transactions/assigned') @RequireRoles(Role.TEAM_LEADER, Role.OPERATOR)
+  assigned(@Query('page') page: string | undefined, @Query('pageSize') size: string | undefined, @CurrentUser() actor: TokenClaims) { return this.ledger.listForAssignedCustomers(page, size, actor); }
+
   @Get('transactions/me') @RequireRoles(Role.CUSTOMER)
   own(@CurrentUser() user: TokenClaims, @Query('page') page?: string, @Query('pageSize') size?: string) { return this.ledger.listForCustomer(user.sub, page, size); }
 }

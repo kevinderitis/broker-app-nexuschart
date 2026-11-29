@@ -161,8 +161,10 @@ export class AccountManagementService {
 
   private async assertCustomerAccess(customer: Record<string, any>, actor: AuditActor) {
     if (actor.role === Role.MANAGER) return;
-    if (actor.role === Role.OPERATOR && String(customer.ownerId ?? '') === actor.sub) return;
-    if (actor.role === Role.TEAM_LEADER && customer.teamId && await this.teams.exists({ _id: customer.teamId, leaderId: new Types.ObjectId(actor.sub), active: true })) return;
+    const ownerId = customer.ownerId && typeof customer.ownerId === 'object' ? String(customer.ownerId._id ?? '') : String(customer.ownerId ?? '');
+    const teamId = customer.teamId && typeof customer.teamId === 'object' ? customer.teamId._id : customer.teamId;
+    if (actor.role === Role.OPERATOR && ownerId === actor.sub) return;
+    if (actor.role === Role.TEAM_LEADER && teamId && await this.teams.exists({ _id: teamId, leaderId: new Types.ObjectId(actor.sub), active: true })) return;
     throw new NotFoundException('Cliente no encontrado');
   }
 

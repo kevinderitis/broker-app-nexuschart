@@ -70,6 +70,41 @@ export class LedgerService {
     return this.list({ accountId, page, pageSize });
   }
 
+  async listForAssignedCustomers(pageValue: string | undefined, pageSizeValue: string | undefined, actor: TokenClaims) {
+    const page = this.pageNum(pageValue, 1, 1_000_000);
+    const pageSize = this.pageNum(pageSizeValue, 25, 100);
+    const customerFilter: Record<string, unknown> = { role: Role.CUSTOMER, status: { $ne: 'CLOSED' } };
+    if (actor.role === Role.OPERATOR) customerFilter.ownerId = new Types.ObjectId(actor.sub);
+    else if (actor.role === Role.TEAM_LEADER) {
+      const teams = await this.teams.find({ leaderId: new Types.ObjectId(actor.sub), active: true }).select('_id').lean();
+      customerFilter.teamId = { $in: teams.map((team) => team._id) };
+    } else throw new NotFoundException('No se encontraron movimientos');
+
+    const customers = await this.users.find(customerFilter as never).select('_id email firstName lastName').lean();
+    const accounts = customers.length
+      ? await this.accounts.find({ userId: { $in: customers.map((customer) => customer._id) } }).select('_id userId accountNumber').lean()
+      : [];
+    const accountIds = accounts.map((account) => account._id);
+    if (!accountIds.length) return { items: [], page, pageSize, total: 0, pages: 0 };
+
+    const customerByAccount = new Map(accounts.map((account) => {
+      const customer = customers.find((item) => String(item._id) === String(account.userId));
+      return [String(account._id), { accountNumber: account.accountNumber, customer: customer ? { id: String(customer._id), email: customer.email, firstName: customer.firstName, lastName: customer.lastName } : null }] as const;
+    }));
+    const filter = { accountId: { $in: accountIds } };
+    const [entries, total] = await Promise.all([
+      this.entries.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * pageSize).limit(pageSize).lean(),
+      this.entries.countDocuments(filter),
+    ]);
+    return {
+      items: entries.map((entry) => {
+        const account = customerByAccount.get(String(entry.accountId));
+        return { ...this.view(entry as Record<string, any>), customer: account?.customer ?? null };
+      }),
+      page, pageSize, total, pages: Math.ceil(total / pageSize),
+    };
+  }
+
   async listForCustomer(userId: string, page?: string, pageSize?: string) {
     const account = await this.accounts.findOne({ userId, status: 'ACTIVE' }).select('_id').lean();
     if (!account) throw new NotFoundException('No hay una cuenta activa asociada a este usuario');
