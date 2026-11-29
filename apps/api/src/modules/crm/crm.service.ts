@@ -20,7 +20,7 @@ export class CrmService {
   async listNotes(customerId: string) {
     this.ensureId(customerId);
     await this.ensureCustomer(customerId);
-    const notes = await this.notes.find({ customerId }).sort({ createdAt: -1 }).limit(100).lean();
+    const notes = await this.notes.find({ customerId: new Types.ObjectId(customerId) }).sort({ createdAt: -1 }).limit(100).lean();
     return notes.map((note) => ({ id: String(note._id), customerId: String(note.customerId), authorId: String(note.authorId), authorRole: note.authorRole, body: note.body, createdAt: note.createdAt }));
   }
 
