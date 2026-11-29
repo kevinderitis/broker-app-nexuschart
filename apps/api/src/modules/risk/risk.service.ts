@@ -60,8 +60,17 @@ export class RiskService implements OnModuleInit, OnModuleDestroy {
     const filter: Record<string, unknown> = { status: 'ACTIVE' };
     if (customerIds) filter.userId = { $in: customerIds };
     const accounts = await this.accounts.find(filter).sort({ accountNumber: 1 }).lean();
+    const userIds = [...new Set(accounts.map((account) => String(account.userId)))];
+    const users = userIds.length
+      ? await this.users.find({ _id: { $in: userIds.map((id) => new Types.ObjectId(id)) } }).select('_id email firstName lastName').lean()
+      : [];
+    const userById = new Map(users.map((user) => [String(user._id), user]));
     const calculated = await Promise.all(accounts.map((account) => this.calculate(account as Record<string, any>)));
-    const filtered = query.status ? calculated.filter((row) => row.status === query.status) : calculated;
+    const enriched = calculated.map((row) => {
+      const user = userById.get(row.customer.id);
+      return { ...row, customer: { id: row.customer.id, email: user?.email ?? null, firstName: user?.firstName ?? null, lastName: user?.lastName ?? null } };
+    });
+    const filtered = query.status ? enriched.filter((row) => row.status === query.status) : enriched;
     const start = (query.page - 1) * query.pageSize;
     return { items: filtered.slice(start, start + query.pageSize), page: query.page, pageSize: query.pageSize, total: filtered.length, pages: Math.ceil(filtered.length / query.pageSize) };
   }

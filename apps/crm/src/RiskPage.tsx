@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from './auth';
 
 type RiskStatus = 'HEALTHY' | 'MARGIN_WARNING' | 'MARGIN_CALL' | 'CRITICAL_MARGIN';
-type RiskAccount = { accountId: string; accountNumber: string; currency: string; customer: { id: string; firstName?: string; lastName?: string; email?: string }; status: RiskStatus; equity: string; balance: string; usedMargin: string; freeMargin: string; marginLevelPercent: string | null; openPositions: number; thresholds: { marginWarningPercent: number; marginCallPercent: number; criticalMarginPercent: number }; calculatedAt: string };
+type RiskAccount = { accountId: string; accountNumber: string; currency: string; customer: { id: string; firstName: string | null; lastName: string | null; email: string | null }; status: RiskStatus; equity: string; balance: string; usedMargin: string; freeMargin: string; marginLevelPercent: string | null; openPositions: number; thresholds: { marginWarningPercent: number; marginCallPercent: number; criticalMarginPercent: number }; calculatedAt: string };
 type RiskAlert = { id: string; accountNumber: string | null; currency: string | null; customer: { email: string; firstName: string; lastName: string } | null; previousStatus: RiskStatus; status: RiskStatus; equity: string; usedMargin: string; freeMargin: string; marginLevelPercent: string | null; occurredAt: string };
 type Page<T> = { items: T[]; total: number };
 
