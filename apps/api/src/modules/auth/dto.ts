@@ -15,5 +15,5 @@ export class BootstrapDto {
 export class InviteUserDto {
   @IsEmail() @MaxLength(254) email!: string;
   @IsString() @Length(12, 128) temporaryPassword!: string;
-  @IsEnum(Role) role!: Role;
+  @IsEnum([Role.MANAGER, Role.TEAM_LEADER, Role.OPERATOR]) role!: Role;
 }

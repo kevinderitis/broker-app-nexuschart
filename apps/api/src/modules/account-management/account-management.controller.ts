@@ -1,0 +1,56 @@
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { CurrentUser, JwtAuthGuard, TokenClaims } from '../auth/jwt-auth.guard';
+import { RequireRoles, RolesGuard } from '../auth/roles.guard';
+import { Role } from '../auth/roles';
+import { AccountManagementService } from './account-management.service';
+import { AccountLimitsDto, AssignLevelDto, CreateAccountLevelDto, CreateCustomerDto, CustomerListQueryDto, UpdateCustomerStatusDto, UpdateIndividualLimitsDto } from './dto';
+
+@Controller()
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class AccountManagementController {
+  constructor(private readonly service: AccountManagementService) {}
+
+  @Get('account-levels')
+  @RequireRoles(Role.MANAGER)
+  listLevels() { return this.service.listLevels(); }
+
+  @Post('account-levels')
+  @RequireRoles(Role.MANAGER)
+  createLevel(@Body() dto: CreateAccountLevelDto, @CurrentUser() actor: TokenClaims) { return this.service.createLevel(dto, actor); }
+
+  @Patch('account-levels/:id')
+  @RequireRoles(Role.MANAGER)
+  updateLevel(@Param('id') id: string, @Body() dto: CreateAccountLevelDto, @CurrentUser() actor: TokenClaims) { return this.service.updateLevel(id, dto, actor); }
+
+  @Delete('account-levels/:id')
+  @RequireRoles(Role.MANAGER)
+  deleteLevel(@Param('id') id: string, @CurrentUser() actor: TokenClaims) { return this.service.deleteLevel(id, actor); }
+
+  @Get('customers')
+  @RequireRoles(Role.MANAGER)
+  listCustomers(@Query() query: CustomerListQueryDto) { return this.service.listCustomers(query); }
+
+  @Post('customers')
+  @RequireRoles(Role.MANAGER)
+  createCustomer(@Body() dto: CreateCustomerDto, @CurrentUser() actor: TokenClaims) { return this.service.createCustomer(dto, actor); }
+
+  @Get('customers/:id')
+  @RequireRoles(Role.MANAGER)
+  getCustomer(@Param('id') id: string) { return this.service.getCustomer(id); }
+
+  @Patch('customers/:id/status')
+  @RequireRoles(Role.MANAGER)
+  updateCustomerStatus(@Param('id') id: string, @Body() dto: UpdateCustomerStatusDto, @CurrentUser() actor: TokenClaims) { return this.service.updateCustomerStatus(id, dto.status, actor); }
+
+  @Patch('customers/:id/level')
+  @RequireRoles(Role.MANAGER)
+  assignLevel(@Param('id') id: string, @Body() dto: AssignLevelDto, @CurrentUser() actor: TokenClaims) { return this.service.assignLevel(id, dto.levelId, actor); }
+
+  @Patch('customers/:id/limits')
+  @RequireRoles(Role.MANAGER)
+  updateLimits(@Param('id') id: string, @Body() dto: UpdateIndividualLimitsDto, @CurrentUser() actor: TokenClaims) { return this.service.updateIndividualLimits(id, dto.limits, actor); }
+
+  @Get('accounts/me')
+  @RequireRoles(Role.CUSTOMER)
+  ownAccount(@CurrentUser() user: TokenClaims) { return this.service.getOwnAccount(user.sub); }
+}

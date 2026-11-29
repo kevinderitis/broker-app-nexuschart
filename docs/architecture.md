@@ -30,12 +30,13 @@ La separación frontend no es una frontera de seguridad: cada endpoint debe auto
 
 ### Módulos backend previstos
 
-`auth`, `users`, `accounts`, `account-levels`, `ledger`, `crm`, `leads`, `positions`, `risk`, `market-data`, `communications`, `notifications`, `audit` y `admin-access`. Los módulos publicarán servicios y contratos API; no escribirán directamente en las colecciones de otros dominios.
+`auth`, `users`, `accounts`, `account-levels`, `ledger`, `crm`, `leads`, `positions`, `risk`, `market-data`, `communications`, `notifications`, `audit` y `admin-access`. La fase 2 separa las colecciones `users`, `accounts` y `account_levels`; las acciones de esta fase escriben eventos append-only en `audit_events`. Los módulos publicarán servicios y contratos API; no escribirán directamente en las colecciones de otros dominios.
 
 ### Datos financieros y auditoría
 
 - Usar importes decimales exactos (por ejemplo, `Decimal128` más moneda explícita), nunca `float` binario para dinero.
 - El ledger será append-only: cada acreditación, débito o ajuste genera un asiento persistente. Una corrección se registra como movimiento compensatorio que referencia el original; no se borra ni reescribe el movimiento original.
+- Las operaciones administrativas de clientes, cuentas y niveles dejan eventos append-only con actor, rol, sujeto, acción, correlación y resultado. No se registran contraseñas ni tokens.
 - Las mutaciones de saldo deberán ser atómicas, idempotentes y auditadas. El saldo debe derivarse del ledger o mantenerse como proyección reconciliable dentro de una transacción MongoDB cuando la topología lo permita.
 - Los eventos de auditoría registrarán actor, sujeto afectado, acción, fecha/hora UTC, resultado y contexto suficiente. No guardar contraseñas, tokens ni secretos en logs.
 - La impersonación administrativa será una sesión temporal explícita, revocable y vinculada al administrador y cliente. El registro incluirá inicio, fin/duración, motivo, acciones realizadas y acciones sensibles restringidas. Nunca expone ni reutiliza la contraseña del cliente.

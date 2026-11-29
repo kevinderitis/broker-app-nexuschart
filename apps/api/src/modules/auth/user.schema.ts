@@ -10,7 +10,10 @@ export class User {
   @Prop({ required: true, select: false }) passwordHash!: string;
   @Prop({ required: true, enum: Role }) role!: Role;
   @Prop({ unique: true, sparse: true, select: false }) bootstrapMarker?: string;
-  @Prop({ required: true, default: 'ACTIVE', enum: ['ACTIVE', 'SUSPENDED'] }) status!: string;
+  @Prop({ trim: true, maxlength: 80 }) firstName?: string;
+  @Prop({ trim: true, maxlength: 80 }) lastName?: string;
+  @Prop({ trim: true, maxlength: 40 }) phone?: string;
+  @Prop({ required: true, default: 'ACTIVE', enum: ['PROVISIONING', 'ACTIVE', 'SUSPENDED', 'CLOSED'] }) status!: string;
   @Prop({ default: 0 }) tokenVersion!: number;
   @Prop() lastLoginAt?: Date;
 }

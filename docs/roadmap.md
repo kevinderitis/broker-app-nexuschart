@@ -31,7 +31,7 @@ Fundación React/Vite para CRM y portal como frontends separados, API NestJS, co
 
 ### Fase 2 — Usuarios, cuentas y niveles
 
-Perfiles y cuentas persistentes, estado y asignación, niveles y beneficios configurables, límites iniciales y aislamiento de datos. Los niveles son etiquetas configurables, no categorías fijas del producto.
+Perfiles y cuentas persistentes, estado y asignación, niveles y beneficios configurables, límites por nivel e individuales, vista del cliente y aislamiento de datos. Los niveles son etiquetas configurables, no categorías fijas del producto. Completada el 2026-11-30; balances y movimientos quedan para la fase 3.
 
 ### Fase 3 — Ledger y balances internos
 
