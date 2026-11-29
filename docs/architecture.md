@@ -1,6 +1,6 @@
 # NEXUSCHART: arquitectura y decisiones técnicas
 
-**Estado:** fase 0 (inspección y arquitectura)
+**Estado:** fases 0–3 implementadas; fase 3 pendiente de validación manual
 
 **Fecha:** 2026-11-29
 
@@ -38,6 +38,7 @@ La separación frontend no es una frontera de seguridad: cada endpoint debe auto
 - El ledger será append-only: cada acreditación, débito o ajuste genera un asiento persistente. Una corrección se registra como movimiento compensatorio que referencia el original; no se borra ni reescribe el movimiento original.
 - Las operaciones administrativas de clientes, cuentas y niveles dejan eventos append-only con actor, rol, sujeto, acción, correlación y resultado. No se registran contraseñas ni tokens.
 - Las mutaciones de saldo deberán ser atómicas, idempotentes y auditadas. El saldo debe derivarse del ledger o mantenerse como proyección reconciliable dentro de una transacción MongoDB cuando la topología lo permita.
+- La fase 3 mantiene `accounts.balance` como proyección de saldo actualizada junto al asiento y auditoría en una única transacción. Por eso MongoDB debe ejecutarse como Replica Set, incluso en desarrollo local.
 - Los eventos de auditoría registrarán actor, sujeto afectado, acción, fecha/hora UTC, resultado y contexto suficiente. No guardar contraseñas, tokens ni secretos en logs.
 - La impersonación administrativa será una sesión temporal explícita, revocable y vinculada al administrador y cliente. El registro incluirá inicio, fin/duración, motivo, acciones realizadas y acciones sensibles restringidas. Nunca expone ni reutiliza la contraseña del cliente.
 

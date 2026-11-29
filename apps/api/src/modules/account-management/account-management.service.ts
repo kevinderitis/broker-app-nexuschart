@@ -233,6 +233,7 @@ export class AccountManagementService {
       account: account ? {
         id: String(account._id),
         accountNumber: account.accountNumber,
+        balance: account.balance?.toString?.() ?? '0',
         status: account.status,
         currency: account.currency,
         level,

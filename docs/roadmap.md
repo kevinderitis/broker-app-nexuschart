@@ -35,7 +35,7 @@ Perfiles y cuentas persistentes, estado y asignación, niveles y beneficios conf
 
 ### Fase 3 — Ledger y balances internos
 
-Movimientos internos, consultas e historial, filtros, consistencia e idempotencia. Ledger inmutable: toda rectificación genera un asiento compensatorio enlazado; ninguna transacción histórica se elimina o modifica. Sin pagos externos.
+Movimientos internos, consultas e historial, consistencia e idempotencia. Ledger inmutable: toda rectificación genera un asiento compensatorio enlazado; ninguna transacción histórica se elimina o modifica. Sin pagos externos. Implementada el 2026-11-30; pendiente de prueba manual del usuario.
 
 ### Fase 4 — CRM de clientes
 

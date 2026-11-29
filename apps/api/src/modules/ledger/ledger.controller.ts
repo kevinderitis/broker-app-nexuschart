@@ -1,0 +1,30 @@
+import { Body, Controller, Get, Headers, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { CurrentUser, JwtAuthGuard, TokenClaims } from '../auth/jwt-auth.guard';
+import { RequireRoles, RolesGuard } from '../auth/roles.guard';
+import { Role } from '../auth/roles';
+import { CreateLedgerMovementDto, CorrectLedgerEntryDto } from './ledger.dto';
+import { LedgerService } from './ledger.service';
+
+@Controller()
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class LedgerController {
+  constructor(private readonly ledger: LedgerService) {}
+
+  @Post('accounts/:accountId/deposits') @RequireRoles(Role.MANAGER)
+  deposit(@Param('accountId') id: string, @Body() dto: CreateLedgerMovementDto, @Headers('idempotency-key') key: string, @CurrentUser() actor: TokenClaims) { return this.ledger.createMovement(id, 'DEPOSIT', dto, key, actor); }
+
+  @Post('accounts/:accountId/withdrawals') @RequireRoles(Role.MANAGER)
+  withdraw(@Param('accountId') id: string, @Body() dto: CreateLedgerMovementDto, @Headers('idempotency-key') key: string, @CurrentUser() actor: TokenClaims) { return this.ledger.createMovement(id, 'WITHDRAWAL', dto, key, actor); }
+
+  @Post('accounts/:accountId/transactions/:entryId/correction') @RequireRoles(Role.MANAGER)
+  correct(@Param('accountId') id: string, @Param('entryId') entryId: string, @Body() dto: CorrectLedgerEntryDto, @Headers('idempotency-key') key: string, @CurrentUser() actor: TokenClaims) { return this.ledger.correct(id, entryId, dto, key, actor); }
+
+  @Get('accounts/:accountId/transactions') @RequireRoles(Role.MANAGER)
+  forAccount(@Param('accountId') id: string, @Query('page') page?: string, @Query('pageSize') size?: string) { return this.ledger.list({ accountId: id, page, pageSize: size }); }
+
+  @Get('transactions') @RequireRoles(Role.MANAGER)
+  all(@Query('page') page?: string, @Query('pageSize') size?: string) { return this.ledger.list({ page, pageSize: size }); }
+
+  @Get('transactions/me') @RequireRoles(Role.CUSTOMER)
+  own(@CurrentUser() user: TokenClaims, @Query('page') page?: string, @Query('pageSize') size?: string) { return this.ledger.listForCustomer(user.sub, page, size); }
+}

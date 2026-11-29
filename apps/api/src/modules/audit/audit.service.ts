@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { ClientSession, Model, Types } from 'mongoose';
 import { Role } from '../auth/roles';
 import { AuditEvent } from './audit-event.schema';
 
@@ -11,9 +11,9 @@ export interface AuditEntry { actor: AuditActor; action: string; resourceType: s
 export class AuditService {
   constructor(@InjectModel(AuditEvent.name) private readonly events: Model<AuditEvent>) {}
 
-  async append(entry: AuditEntry) {
+  async append(entry: AuditEntry, session?: ClientSession) {
     const correlationId = entry.correlationId ?? new Types.ObjectId().toHexString();
-    await this.events.create({
+    const event = {
       actorId: new Types.ObjectId(entry.actor.sub),
       actorRole: entry.actor.role,
       action: entry.action,
@@ -22,7 +22,9 @@ export class AuditService {
       correlationId,
       stage: entry.stage,
       details: entry.details ?? {},
-    });
+    };
+    if (session) await this.events.create([event], { session });
+    else await this.events.create(event);
     return correlationId;
   }
 }

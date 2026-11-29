@@ -1,0 +1,24 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { HydratedDocument, Types } from 'mongoose';
+
+export type LedgerEntryDocument = HydratedDocument<LedgerEntry>;
+
+@Schema({ timestamps: { createdAt: true, updatedAt: false }, collection: 'ledger_entries', versionKey: false })
+export class LedgerEntry {
+  @Prop({ type: Types.ObjectId, required: true, immutable: true, index: true, ref: 'Account' }) accountId!: Types.ObjectId;
+  @Prop({ required: true, immutable: true }) accountNumber!: string;
+  @Prop({ required: true, immutable: true, enum: ['DEPOSIT', 'WITHDRAWAL', 'CORRECTION'], index: true }) type!: string;
+  @Prop({ required: true, immutable: true, enum: ['CREDIT', 'DEBIT'] }) direction!: string;
+  @Prop({ type: Types.Decimal128, required: true, immutable: true }) amount!: Types.Decimal128;
+  @Prop({ type: Types.Decimal128, required: true, immutable: true }) balanceAfter!: Types.Decimal128;
+  @Prop({ required: true, immutable: true }) currency!: string;
+  @Prop({ required: true, immutable: true, maxlength: 500 }) reason!: string;
+  @Prop({ type: Types.ObjectId, required: true, immutable: true, index: true }) actorId!: Types.ObjectId;
+  @Prop({ required: true, immutable: true }) actorRole!: string;
+  @Prop({ type: Types.ObjectId, immutable: true, default: null, unique: true, sparse: true, ref: 'LedgerEntry' }) correctionOf?: Types.ObjectId | null;
+  @Prop({ required: true, immutable: true, unique: true, sparse: true }) idempotencyKey!: string;
+}
+
+export const LedgerEntrySchema = SchemaFactory.createForClass(LedgerEntry);
+LedgerEntrySchema.index({ accountId: 1, createdAt: -1 });
+LedgerEntrySchema.index({ createdAt: -1 });
