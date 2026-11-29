@@ -5,6 +5,7 @@ export type AuditEventDocument = HydratedDocument<AuditEvent>;
 
 @Schema({ timestamps: { createdAt: 'occurredAt', updatedAt: false }, collection: 'audit_events', versionKey: false })
 export class AuditEvent {
+  occurredAt?: Date;
   @Prop({ type: Types.ObjectId, required: true, immutable: true, index: true }) actorId!: Types.ObjectId;
   @Prop({ required: true, immutable: true }) actorRole!: string;
   @Prop({ required: true, immutable: true, index: true }) action!: string;

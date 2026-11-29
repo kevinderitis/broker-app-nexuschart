@@ -1,6 +1,6 @@
 # NEXUSCHART: arquitectura y decisiones técnicas
 
-**Estado:** fases 0–3 implementadas; fase 3 pendiente de validación manual
+**Estado:** fases 0–4 implementadas; fase 4 pendiente de validación manual
 
 **Fecha:** 2026-11-29
 
@@ -39,6 +39,7 @@ La separación frontend no es una frontera de seguridad: cada endpoint debe auto
 - Las operaciones administrativas de clientes, cuentas y niveles dejan eventos append-only con actor, rol, sujeto, acción, correlación y resultado. No se registran contraseñas ni tokens.
 - Las mutaciones de saldo deberán ser atómicas, idempotentes y auditadas. El saldo debe derivarse del ledger o mantenerse como proyección reconciliable dentro de una transacción MongoDB cuando la topología lo permita.
 - La fase 3 mantiene `accounts.balance` como proyección de saldo actualizada junto al asiento y auditoría en una única transacción. Por eso MongoDB debe ejecutarse como Replica Set, incluso en desarrollo local.
+- Las notas internas del CRM se guardan en `customer_notes` como registros append-only. El portal no tiene endpoints para leerlas; el timeline del CRM combina esas notas con eventos exitosos de auditoría del cliente y su cuenta.
 - Los eventos de auditoría registrarán actor, sujeto afectado, acción, fecha/hora UTC, resultado y contexto suficiente. No guardar contraseñas, tokens ni secretos en logs.
 - La impersonación administrativa será una sesión temporal explícita, revocable y vinculada al administrador y cliente. El registro incluirá inicio, fin/duración, motivo, acciones realizadas y acciones sensibles restringidas. Nunca expone ni reutiliza la contraseña del cliente.
 

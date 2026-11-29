@@ -34,6 +34,8 @@ La configuración inicial solo funciona si no existe ningún usuario. Después d
 - `GET /api/v1/customers` — buscar y listar clientes, solo manager
 - `POST /api/v1/customers` — crear cliente con cuenta y nivel, solo manager
 - `GET /api/v1/customers/:id` — ver perfil con cuenta, solo manager
+- `GET /api/v1/customers/:id/notes` y `POST /api/v1/customers/:id/notes` — consultar/crear notas internas del CRM, solo manager
+- `GET /api/v1/customers/:id/activity` — timeline auditado de actividad del cliente y su cuenta, solo manager
 - `PATCH /api/v1/customers/:id/status` — activar/suspender/cerrar cliente y cuenta, solo manager
 - `PATCH /api/v1/customers/:id/level` — asignar nivel, solo manager
 - `PATCH /api/v1/customers/:id/limits` — definir límites individuales, solo manager

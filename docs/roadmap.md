@@ -39,7 +39,7 @@ Movimientos internos, consultas e historial, consistencia e idempotencia. Ledger
 
 ### Fase 4 — CRM de clientes
 
-CRM operativo de clientes: búsqueda, filtros, perfil, estado, asignación, comentarios internos y timeline. Los datos privados del CRM nunca se exponen al portal.
+CRM operativo de clientes: búsqueda, filtros por estado, perfil, estado de cuenta, notas internas y timeline de auditoría y notas. Los datos privados del CRM nunca se exponen al portal. Implementada el 2026-11-30; pendiente de prueba manual del usuario.
 
 ### Fase 5 — Leads y equipos
 
