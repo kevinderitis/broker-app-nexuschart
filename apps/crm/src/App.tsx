@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import axios from 'axios';
 import { Activity, ArrowRight, BriefcaseBusiness, Building2, ChartNoAxesCombined, CircleHelp, LogOut, Plus, Search, ShieldCheck, Users } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
@@ -41,14 +42,49 @@ type CustomerRecord = { id: string; email: string; firstName: string; lastName: 
 const statusLabel: Record<string, string> = { ACTIVE: 'Activa', SUSPENDED: 'Suspendida', CLOSED: 'Cerrada' };
 
 function CustomerCrmPanel({ customerId }: { customerId: string }) {
-  const queryClient = useQueryClient(); const [body, setBody] = useState(''); const [saved, setSaved] = useState(false);
+  const queryClient = useQueryClient();
+  const [body, setBody] = useState('');
+  const [saved, setSaved] = useState(false);
   const notes = useQuery({ queryKey: ['customer-notes', customerId], queryFn: async () => (await api.get<CustomerNote[]>(`/customers/${customerId}/notes`)).data });
   const activity = useQuery({ queryKey: ['customer-activity', customerId], queryFn: async () => (await api.get<CustomerActivity[]>(`/customers/${customerId}/activity`)).data });
-  const addNote = useMutation({ mutationFn: async () => (await api.post<CustomerNote>(`/customers/${customerId}/notes`, { body })).data, onSuccess: async (created) => { setBody(''); setSaved(true); queryClient.setQueryData<CustomerNote[]>(['customer-notes', customerId], (current) => [created, ...(current ?? []).filter((note) => note.id !== created.id)]); await Promise.all([queryClient.invalidateQueries({ queryKey: ['customer-notes', customerId] }), queryClient.invalidateQueries({ queryKey: ['customer-activity', customerId] })]); } });
-  const noteEvents = (notes.data ?? []).map((note) => ({ id: note.id, action: 'Nota interna', actorRole: note.authorRole, occurredAt: note.createdAt, body: note.body }));
-  const auditEvents = (activity.data ?? []).filter((event) => event.action !== 'crm.note.create').map((event) => ({ id: event.id, action: event.action.replaceAll('.', ' · '), actorRole: event.actorRole, occurredAt: event.occurredAt, body: '' }));
-  const timeline = [...noteEvents, ...auditEvents].sort((a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime());
-  return <section className="management-panel customer-detail crm-activity-panel"><div className="detail-header"><div><p className="eyebrow">CRM INTERNO</p><h2>Notas y actividad</h2><p className="subtle">Solo visible para el equipo interno.</p></div></div><form className="note-composer" onSubmit={(event) => { event.preventDefault(); setSaved(false); addNote.mutate(); }}><label>Agregar nota interna<textarea required minLength={1} maxLength={2000} rows={3} value={body} onChange={(event) => { setSaved(false); setBody(event.target.value); }} placeholder="Seguimiento, contexto o acuerdos internos…"/></label>{addNote.isError && <p className="error-message">No se pudo guardar la nota. El servidor rechazó la solicitud.</p>}{saved && <p className="note-saved" role="status">Nota guardada y visible en la actividad.</p>}<button className="primary-button compact" disabled={addNote.isPending || !body.trim()}>{addNote.isPending ? 'Guardando…' : 'Guardar nota'}</button></form><h3>Actividad reciente</h3>{activity.isLoading || notes.isLoading ? <p className="subtle">Cargando actividad…</p> : timeline.length ? <ol className="activity-timeline">{timeline.map((event) => <li key={event.id}><span className="activity-dot"/><div><div className="activity-heading"><strong>{event.action}</strong><small>{event.actorRole} · {new Date(event.occurredAt).toLocaleString('es')}</small></div>{event.body && <p>{event.body}</p>}</div></li>)}</ol> : (activity.isError || notes.isError) ? null : <p className="empty-note">Todavía no hay actividad registrada.</p>}{(activity.isError || notes.isError) && <p className="error-message">No se pudo cargar la actividad del cliente.</p>}</section>;
+  const addNote = useMutation({
+    mutationFn: async () => (await api.post<CustomerNote>(`/customers/${customerId}/notes`, { body })).data,
+    onSuccess: async (created) => {
+      setBody('');
+      setSaved(true);
+      queryClient.setQueryData<CustomerNote[]>(['customer-notes', customerId], (current) => [created, ...(current ?? []).filter((note) => note.id !== created.id)]);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['customer-notes', customerId] }),
+        queryClient.invalidateQueries({ queryKey: ['customer-activity', customerId] }),
+      ]);
+    },
+  });
+  const auditEvents = (activity.data ?? []).filter((event) => event.action !== 'crm.note.create').map((event) => ({
+    ...event,
+    label: event.action.replaceAll('.', ' · '),
+  }));
+  const errorText = (error: unknown, fallback: string) => {
+    if (axios.isAxiosError(error)) {
+      const response = error.response?.data as { message?: string | string[] } | undefined;
+      const message = Array.isArray(response?.message) ? response.message.join(', ') : response?.message;
+      return `${fallback} (${error.response?.status ?? 'sin respuesta'}): ${message ?? error.message}`;
+    }
+    return fallback;
+  };
+
+  return <section className="management-panel customer-detail crm-activity-panel">
+    <div className="detail-header"><div><p className="eyebrow">CRM INTERNO</p><h2>Notas y actividad</h2><p className="subtle">Solo visible para el equipo interno.</p></div></div>
+    <form className="note-composer" onSubmit={(event) => { event.preventDefault(); setSaved(false); addNote.mutate(); }}>
+      <label>Agregar nota interna<textarea required minLength={1} maxLength={2000} rows={3} value={body} onChange={(event) => { setSaved(false); setBody(event.target.value); }} placeholder="Seguimiento, contexto o acuerdos internos…"/></label>
+      {addNote.isError && <p className="error-message">{errorText(addNote.error, 'No se pudo guardar la nota')}</p>}
+      {saved && <p className="note-saved" role="status">Nota guardada por el servidor.</p>}
+      <button className="primary-button compact" disabled={addNote.isPending || !body.trim()}>{addNote.isPending ? 'Guardando…' : 'Guardar nota'}</button>
+    </form>
+    <div className="notes-heading"><h3>Notas registradas {notes.data ? `(${notes.data.length})` : ''}</h3><button type="button" className="secondary-button" onClick={() => void notes.refetch()} disabled={notes.isFetching}>{notes.isFetching ? 'Actualizando…' : 'Actualizar'}</button></div>
+    {notes.isLoading ? <p className="subtle">Consultando notas guardadas…</p> : notes.isError ? <p className="error-message">{errorText(notes.error, 'No se pudieron consultar las notas')}</p> : notes.data?.length ? <ol className="customer-note-list">{notes.data.map((note) => <li key={note.id}><div className="activity-heading"><strong>{note.authorRole}</strong><small>{new Date(note.createdAt).toLocaleString('es')}</small></div><p>{note.body}</p></li>)}</ol> : <p className="empty-note">El servidor no tiene notas guardadas para este cliente.</p>}
+    <h3>Actividad reciente</h3>
+    {activity.isLoading ? <p className="subtle">Cargando actividad…</p> : activity.isError ? <p className="error-message">{errorText(activity.error, 'No se pudo cargar la actividad del cliente')}</p> : auditEvents.length ? <ol className="activity-timeline">{auditEvents.map((event) => <li key={event.id}><span className="activity-dot"/><div><div className="activity-heading"><strong>{event.label}</strong><small>{event.actorRole} · {new Date(event.occurredAt).toLocaleString('es')}</small></div></div></li>)}</ol> : <p className="empty-note">Todavía no hay actividad registrada.</p>}
+  </section>;
 }
 
 function CustomersPage() {
