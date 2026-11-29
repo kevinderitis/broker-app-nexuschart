@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
+import { resolve } from 'node:path';
 import { AuthModule } from './auth/auth.module';
 import { HealthModule } from './health/health.module';
 import { AccountManagementModule } from './account-management/account-management.module';
@@ -9,8 +10,20 @@ import { CrmModule } from './crm/crm.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true, envFilePath: ['.env', 'apps/api/.env'] }),
-    MongooseModule.forRoot(process.env.MONGODB_URI ?? 'mongodb://127.0.0.1:27017/nexuschart'),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: [
+        resolve(__dirname, '../../../..', '.env'),
+        resolve(__dirname, '../../../..', 'apps/api/.env'),
+      ],
+    }),
+    MongooseModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        uri: config.get<string>('MONGODB_URI') ?? 'mongodb://127.0.0.1:27017/nexuschart',
+      }),
+    }),
     AuthModule,
     AccountManagementModule,
     LedgerModule,
