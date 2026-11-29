@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Post, Req, Res, UseGuards } from '@nes
 import { ConfigService } from '@nestjs/config';
 import { Request, Response } from 'express';
 import { AuthService } from './auth.service';
-import { BootstrapDto, InviteUserDto, LoginDto } from './dto';
+import { BootstrapDto, InviteUserDto, LoginDto, RegisterCustomerDto } from './dto';
 import { CurrentUser, JwtAuthGuard, TokenClaims } from './jwt-auth.guard';
 import { RequireRoles, RolesGuard } from './roles.guard';
 import { Role } from './roles';
@@ -15,6 +15,13 @@ export class AuthController {
 
   @Post('bootstrap')
   async bootstrap(@Body() dto: BootstrapDto) { return this.auth.bootstrap(dto); }
+
+  @Post('register')
+  async register(@Body() dto: RegisterCustomerDto, @Res({ passthrough: true }) response: Response) {
+    const result = await this.auth.registerCustomer(dto);
+    this.setRefreshCookie(response, result.refreshToken);
+    return { accessToken: result.accessToken, user: result.user };
+  }
 
   @Post('login')
   @HttpCode(200)

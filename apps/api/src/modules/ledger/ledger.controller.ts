@@ -19,8 +19,8 @@ export class LedgerController {
   @Post('accounts/:accountId/transactions/:entryId/correction') @RequireRoles(Role.MANAGER)
   correct(@Param('accountId') id: string, @Param('entryId') entryId: string, @Body() dto: CorrectLedgerEntryDto, @Headers('idempotency-key') key: string, @CurrentUser() actor: TokenClaims) { return this.ledger.correct(id, entryId, dto, key, actor); }
 
-  @Get('accounts/:accountId/transactions') @RequireRoles(Role.MANAGER)
-  forAccount(@Param('accountId') id: string, @Query('page') page?: string, @Query('pageSize') size?: string) { return this.ledger.list({ accountId: id, page, pageSize: size }); }
+  @Get('accounts/:accountId/transactions') @RequireRoles(Role.MANAGER, Role.TEAM_LEADER, Role.OPERATOR)
+  forAccount(@Param('accountId') id: string, @Query('page') page: string | undefined, @Query('pageSize') size: string | undefined, @CurrentUser() actor: TokenClaims) { return this.ledger.listForAccount(id, page, size, actor); }
 
   @Get('transactions') @RequireRoles(Role.MANAGER)
   all(@Query('page') page?: string, @Query('pageSize') size?: string) { return this.ledger.list({ page, pageSize: size }); }

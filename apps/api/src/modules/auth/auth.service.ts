@@ -5,7 +5,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Model, Types } from 'mongoose';
-import { LoginDto, BootstrapDto, InviteUserDto } from './dto';
+import { LoginDto, BootstrapDto, InviteUserDto, RegisterCustomerDto } from './dto';
 import { RefreshSession } from './refresh-session.schema';
 import { Role, RolePermissions } from './roles';
 import { User, UserDocument } from './user.schema';
@@ -32,6 +32,28 @@ export class AuthService {
       return { id: user.id, email: user.email, role: user.role };
     } catch (error) {
       if ((error as { code?: number }).code === 11000) throw new ConflictException('Account already exists');
+      throw error;
+    }
+  }
+
+  async registerCustomer(dto: RegisterCustomerDto) {
+    const email = dto.email.trim().toLowerCase();
+    try {
+      const user = await this.users.create({
+        email,
+        passwordHash: await bcrypt.hash(dto.password, 12),
+        role: Role.CUSTOMER,
+        status: 'ACTIVE',
+        firstName: dto.firstName.trim(),
+        lastName: dto.lastName.trim(),
+        leadSource: 'Portal de clientes',
+        crmStatus: 'NEW',
+        teamId: null,
+        ownerId: null,
+      });
+      return this.issueSession(user);
+    } catch (error) {
+      if ((error as { code?: number }).code === 11000) throw new ConflictException('Ya existe una cuenta con ese correo');
       throw error;
     }
   }

@@ -6,6 +6,7 @@ import { AccountLevel, AccountLevelSchema } from './account-level.schema';
 import { AccountManagementController } from './account-management.controller';
 import { AccountManagementService } from './account-management.service';
 import { AuditModule } from '../audit/audit.module';
+import { Team, TeamSchema } from '../leads/team.schema';
 import { AuthModule } from '../auth/auth.module';
 
 @Module({
@@ -13,6 +14,7 @@ import { AuthModule } from '../auth/auth.module';
     { name: User.name, schema: UserSchema },
     { name: Account.name, schema: AccountSchema },
     { name: AccountLevel.name, schema: AccountLevelSchema },
+    { name: Team.name, schema: TeamSchema },
   ])],
   controllers: [AccountManagementController],
   providers: [AccountManagementService],

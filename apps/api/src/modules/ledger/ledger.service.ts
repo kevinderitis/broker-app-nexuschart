@@ -5,6 +5,8 @@ import { Account, AccountDocument } from '../account-management/account.schema';
 import { AuditService } from '../audit/audit.service';
 import { TokenClaims } from '../auth/jwt-auth.guard';
 import { Role } from '../auth/roles';
+import { User } from '../auth/user.schema';
+import { Team } from '../leads/team.schema';
 import { CreateLedgerMovementDto, CorrectLedgerEntryDto } from './ledger.dto';
 import { LedgerEntry, LedgerEntryDocument } from './ledger-entry.schema';
 
@@ -15,6 +17,8 @@ export class LedgerService {
   constructor(
     @InjectModel(Account.name) private readonly accounts: Model<Account>,
     @InjectModel(LedgerEntry.name) private readonly entries: Model<LedgerEntry>,
+    @InjectModel(User.name) private readonly users: Model<User>,
+    @InjectModel(Team.name) private readonly teams: Model<Team>,
     @InjectConnection() private readonly connection: Connection,
     private readonly audit: AuditService,
   ) {}
@@ -52,6 +56,18 @@ export class LedgerService {
     const filter = options.accountId ? { accountId: new Types.ObjectId(options.accountId) } : {};
     const [items, total] = await Promise.all([this.entries.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * pageSize).limit(pageSize).lean(), this.entries.countDocuments(filter)]);
     return { items: items.map((item) => this.view(item as Record<string, any>)), page, pageSize, total, pages: Math.ceil(total / pageSize) };
+  }
+
+  async listForAccount(accountId: string, page: string | undefined, pageSize: string | undefined, actor: TokenClaims) {
+    this.ensureId(accountId, 'Cuenta');
+    if (actor.role !== Role.MANAGER) {
+      const account = await this.accounts.findById(accountId).select('userId').lean();
+      const customer = account && await this.users.findOne({ _id: account.userId, role: Role.CUSTOMER }).select('teamId ownerId').lean();
+      const isOperatorOwner = actor.role === Role.OPERATOR && customer && String(customer.ownerId ?? '') === actor.sub;
+      const isTeamLeader = actor.role === Role.TEAM_LEADER && customer?.teamId && await this.teams.exists({ _id: customer.teamId, leaderId: new Types.ObjectId(actor.sub), active: true });
+      if (!isOperatorOwner && !isTeamLeader) throw new NotFoundException('Cuenta no encontrada');
+    }
+    return this.list({ accountId, page, pageSize });
   }
 
   async listForCustomer(userId: string, page?: string, pageSize?: string) {

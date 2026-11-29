@@ -9,6 +9,7 @@ import { Account, AccountLimits } from './account.schema';
 import { AccountLevel, AccountLevelDocument } from './account-level.schema';
 import { AccountLimitsDto, CreateAccountLevelDto, CreateCustomerDto, CustomerListQueryDto } from './dto';
 import { AuditActor, AuditService } from '../audit/audit.service';
+import { Team } from '../leads/team.schema';
 
 @Injectable()
 export class AccountManagementService {
@@ -16,6 +17,7 @@ export class AccountManagementService {
     @InjectModel(User.name) private readonly users: Model<User>,
     @InjectModel(Account.name) private readonly accounts: Model<Account>,
     @InjectModel(AccountLevel.name) private readonly levels: Model<AccountLevel>,
+    @InjectModel(Team.name) private readonly teams: Model<Team>,
     private readonly audit: AuditService,
   ) {}
 
@@ -71,6 +73,7 @@ export class AccountManagementService {
   private async provisionCustomer(dto: CreateCustomerDto, customerId: Types.ObjectId) {
     const level = await this.levels.findOne({ _id: dto.levelId, active: true });
     if (!level) throw new UnprocessableEntityException('El nivel seleccionado no existe o está inactivo');
+    const assignment = await this.validateCustomerAssignment(dto.teamId, dto.ownerId);
     const email = dto.email.trim().toLowerCase();
     let customer: UserDocument | null = null;
     try {
@@ -83,6 +86,9 @@ export class AccountManagementService {
         firstName: dto.firstName.trim(),
         lastName: dto.lastName.trim(),
         phone: dto.phone?.trim(),
+        crmStatus: 'QUALIFIED',
+        teamId: assignment.teamId,
+        ownerId: assignment.ownerId,
       });
       const accountNumber = `NC-${randomBytes(5).toString('hex').toUpperCase()}`;
       const account = await this.accounts.create({
@@ -105,8 +111,23 @@ export class AccountManagementService {
     }
   }
 
-  async listCustomers(query: CustomerListQueryDto) {
-    const filter: Record<string, unknown> = { role: Role.CUSTOMER, status: query.status ?? { $ne: 'PROVISIONING' } };
+  private async validateCustomerAssignment(teamId?: string, ownerId?: string) {
+    if (!teamId && !ownerId) return { teamId: null, ownerId: null };
+    if (!teamId || !ownerId || !Types.ObjectId.isValid(teamId) || !Types.ObjectId.isValid(ownerId)) throw new UnprocessableEntityException('Selecciona un operador activo de un equipo');
+    const [team, operator] = await Promise.all([
+      this.teams.findOne({ _id: new Types.ObjectId(teamId), active: true }).lean(),
+      this.users.findOne({ _id: new Types.ObjectId(ownerId), role: Role.OPERATOR, status: 'ACTIVE' }).select('_id').lean(),
+    ]);
+    if (!team || !operator || !team.memberIds.some((member) => String(member) === ownerId)) throw new UnprocessableEntityException('El operador seleccionado no pertenece a un equipo activo');
+    return { teamId: new Types.ObjectId(teamId), ownerId: new Types.ObjectId(ownerId) };
+  }
+
+  async listCustomers(query: CustomerListQueryDto, actor: AuditActor) {
+    const filter: Record<string, unknown> = { role: Role.CUSTOMER, status: query.status ?? { $ne: 'CLOSED' } };
+    if (actor.role === Role.TEAM_LEADER) {
+      const teams = await this.teams.find({ leaderId: new Types.ObjectId(actor.sub), active: true }).select('_id').lean();
+      filter.teamId = { $in: teams.map((team) => team._id) };
+    } else if (actor.role === Role.OPERATOR) filter.ownerId = new Types.ObjectId(actor.sub);
     if (query.q?.trim()) {
       const escaped = query.q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const regex = new RegExp(escaped, 'i');
@@ -114,7 +135,7 @@ export class AccountManagementService {
     }
     const skip = (query.page - 1) * query.pageSize;
     const [customers, total] = await Promise.all([
-      this.users.find(filter as never).sort({ createdAt: -1 }).skip(skip).limit(query.pageSize).lean(),
+      this.users.find(filter as never).populate('teamId', 'name').populate('ownerId', 'email firstName lastName').sort({ createdAt: -1 }).skip(skip).limit(query.pageSize).lean(),
       this.users.countDocuments(filter as never),
     ]);
     const ids = customers.map((customer) => customer._id);
@@ -129,12 +150,20 @@ export class AccountManagementService {
     };
   }
 
-  async getCustomer(id: string) {
+  async getCustomer(id: string, actor: AuditActor) {
     this.ensureObjectId(id, 'Cliente');
-    const customer = await this.users.findOne({ _id: id, role: Role.CUSTOMER }).lean();
+    const customer = await this.users.findOne({ _id: new Types.ObjectId(id), role: Role.CUSTOMER }).populate('teamId', 'name').populate('ownerId', 'email firstName lastName').lean();
     if (!customer) throw new NotFoundException('Cliente no encontrado');
+    await this.assertCustomerAccess(customer, actor);
     const account = await this.accounts.findOne({ userId: customer._id }).populate('levelId').lean();
     return this.customerView(customer, account);
+  }
+
+  private async assertCustomerAccess(customer: Record<string, any>, actor: AuditActor) {
+    if (actor.role === Role.MANAGER) return;
+    if (actor.role === Role.OPERATOR && String(customer.ownerId ?? '') === actor.sub) return;
+    if (actor.role === Role.TEAM_LEADER && customer.teamId && await this.teams.exists({ _id: customer.teamId, leaderId: new Types.ObjectId(actor.sub), active: true })) return;
+    throw new NotFoundException('Cliente no encontrado');
   }
 
   async updateCustomerStatus(id: string, status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED', actor: AuditActor) {
@@ -228,6 +257,10 @@ export class AccountManagementService {
       lastName: customer.lastName,
       phone: customer.phone,
       status: customer.status,
+      crmStatus: customer.crmStatus ?? 'QUALIFIED',
+      leadSource: customer.leadSource ?? null,
+      team: customer.teamId ? { id: String(customer.teamId._id ?? customer.teamId), name: customer.teamId.name ?? null } : null,
+      owner: customer.ownerId && typeof customer.ownerId === 'object' && 'email' in customer.ownerId ? { id: String(customer.ownerId._id), email: customer.ownerId.email, firstName: customer.ownerId.firstName, lastName: customer.ownerId.lastName } : null,
       createdAt: customer.createdAt,
       lastLoginAt: customer.lastLoginAt,
       account: account ? {

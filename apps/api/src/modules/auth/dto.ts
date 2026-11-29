@@ -6,6 +6,13 @@ export class LoginDto {
   @IsString() @MinLength(1) @MaxLength(128) password!: string;
 }
 
+export class RegisterCustomerDto {
+  @IsEmail() @MaxLength(254) email!: string;
+  @IsString() @Length(12, 128) password!: string;
+  @IsString() @Length(1, 80) firstName!: string;
+  @IsString() @Length(1, 80) lastName!: string;
+}
+
 export class BootstrapDto {
   @IsString() @MinLength(24) setupToken!: string;
   @IsEmail() @MaxLength(254) email!: string;

@@ -29,6 +29,8 @@ export class CreateCustomerDto {
   @IsString() @Length(1, 80) lastName!: string;
   @IsOptional() @IsString() @MaxLength(40) phone?: string;
   @IsMongoId() levelId!: string;
+  @IsOptional() @IsMongoId() teamId?: string;
+  @IsOptional() @IsMongoId() ownerId?: string;
   @IsOptional() @IsString() @Matches(/^[A-Z]{3}$/) currency?: string;
 }
 
@@ -46,7 +48,7 @@ export class UpdateIndividualLimitsDto {
 
 export class CustomerListQueryDto {
   @IsOptional() @IsString() @MaxLength(100) q?: string;
-  @IsOptional() @IsString() @Matches(/^(ACTIVE|SUSPENDED|CLOSED)$/) status?: string;
+  @IsOptional() @IsString() @Matches(/^(ACTIVE|SUSPENDED|CLOSED|PROVISIONING)$/) status?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) page = 1;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) pageSize = 25;
 }

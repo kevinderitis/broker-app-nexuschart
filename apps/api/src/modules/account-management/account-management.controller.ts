@@ -27,16 +27,16 @@ export class AccountManagementController {
   deleteLevel(@Param('id') id: string, @CurrentUser() actor: TokenClaims) { return this.service.deleteLevel(id, actor); }
 
   @Get('customers')
-  @RequireRoles(Role.MANAGER)
-  listCustomers(@Query() query: CustomerListQueryDto) { return this.service.listCustomers(query); }
+  @RequireRoles(Role.MANAGER, Role.TEAM_LEADER, Role.OPERATOR)
+  listCustomers(@Query() query: CustomerListQueryDto, @CurrentUser() actor: TokenClaims) { return this.service.listCustomers(query, actor); }
 
   @Post('customers')
   @RequireRoles(Role.MANAGER)
   createCustomer(@Body() dto: CreateCustomerDto, @CurrentUser() actor: TokenClaims) { return this.service.createCustomer(dto, actor); }
 
   @Get('customers/:id')
-  @RequireRoles(Role.MANAGER)
-  getCustomer(@Param('id') id: string) { return this.service.getCustomer(id); }
+  @RequireRoles(Role.MANAGER, Role.TEAM_LEADER, Role.OPERATOR)
+  getCustomer(@Param('id') id: string, @CurrentUser() actor: TokenClaims) { return this.service.getCustomer(id, actor); }
 
   @Patch('customers/:id/status')
   @RequireRoles(Role.MANAGER)
