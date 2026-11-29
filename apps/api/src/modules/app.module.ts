@@ -11,6 +11,7 @@ import { LeadsModule } from './leads/leads.module';
 import { PositionsModule } from './positions/positions.module';
 import { RiskModule } from './risk/risk.module';
 import { MarketDataModule } from './market-data/market-data.module';
+import { OperationsModule } from './operations/operations.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { MarketDataModule } from './market-data/market-data.module';
     PositionsModule,
     RiskModule,
     MarketDataModule,
+    OperationsModule,
     HealthModule,
   ],
 })

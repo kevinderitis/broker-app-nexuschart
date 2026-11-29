@@ -2,7 +2,7 @@
 
 ## Estado actual
 
-- **Fase actual:** 9 — Operations Dashboard, en definición de alcance.
+- **Fase actual:** 9 — Operations Dashboard, en implementación.
 - **Siguiente fase:** 9 — Operations Dashboard.
 - **Avance por fases:** fases 0–7 implementadas y validadas por el usuario; fase 8 en definición de alcance. Las fases 9–13 siguen pendientes.
 - **Trabajo local incluido en el último cambio:** implementación de riesgo, ajustes de límites, corrección de errores reportados en movimientos y consulta de cuenta, y mejoras del portal/CRM. Este conjunto necesita revisión local y todavía no debe contarse como validado por el usuario.
@@ -20,7 +20,7 @@ Una fase se considera cerrada cuando su implementación y documentación están 
 | 6 | Gestión de posiciones | Fundamental | Implementada; revisión manual previa realizada |
 | 7 | Risk Management y Margin Call | Alta | Completada y validada |
 | 8 | Gráficos y datos CoinGecko | Alta | Completada y validada |
-| 9 | Operations Dashboard | Alta | En definición de alcance |
+| 9 | Operations Dashboard | Alta | En implementación |
 | 10 | Chat y comunicaciones | Media | Pendiente |
 | 11 | Promociones y notificaciones | Media | Pendiente |
 | 12 | Acceso administrativo a cuentas (impersonación auditada) | Alta | Pendiente |

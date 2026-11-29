@@ -11,6 +11,7 @@ import Modal from './Modal';
 import LeadsPage from './LeadsPage';
 import PositionsPage from './PositionsPage';
 import RiskPage from './RiskPage';
+import DashboardPage from './DashboardPage';
 import MarketPage from './MarketPage';
 
 function SignIn() {
@@ -185,18 +186,6 @@ function CustomerProfilePage({ customerId, role }: { customerId: string; role: S
     <CustomerCrmPanel customerId={customerId}/>
   </div>;
 }
-function GlobalMovementsPanel() {
-  const queryClient = useQueryClient();
-  const movements = useQuery({ queryKey: ['ledger-global'], queryFn: async () => (await api.get<{ items: LedgerRecord[]; total: number }>('/transactions', { params: { page: 1, pageSize: 100 } })).data });
-  const correctEntry = useMutation({ mutationFn: async (entry: LedgerRecord) => { const reason = window.prompt('Motivo de la corrección (mínimo 3 caracteres):'); if (!reason) return null; return (await api.post(`/accounts/${entry.accountId}/transactions/${entry.id}/correction`, { reason }, { headers: { 'Idempotency-Key': crypto.randomUUID() } })).data; }, onSuccess: async (result) => { if (result) await Promise.all([queryClient.invalidateQueries({ queryKey: ['customers'] }), queryClient.invalidateQueries({ queryKey: ['ledger-global'] })]); } });
-  return <section className="management-panel customer-detail"><div className="detail-header"><div><p className="eyebrow">LEDGER FINANCIERO</p><h2>Movimientos globales</h2></div></div>{movements.isLoading ? <p className="subtle">Cargando movimientos…</p> : movements.isError ? <p className="error-message">No se pudieron cargar los movimientos globales.</p> : movements.data?.items.length ? <div className="table-wrap"><table><thead><tr><th>Fecha</th><th>Cuenta</th><th>Tipo</th><th>Monto</th><th>Saldo posterior</th><th>Motivo</th></tr></thead><tbody>{movements.data.items.map((entry) => <tr key={entry.id}><td>{new Date(entry.createdAt).toLocaleString('es')}</td><td>{entry.accountNumber}</td><td>{entry.type === 'CORRECTION' ? 'Corrección' : entry.direction === 'CREDIT' ? 'Acreditación' : 'Débito'}</td><td>{entry.direction === 'DEBIT' ? '−' : '+'}{entry.amount} {entry.currency}</td><td>{entry.balanceAfter} {entry.currency}</td><td>{entry.reason}{entry.type !== 'CORRECTION' && <button type="button" className="text-button" disabled={correctEntry.isPending} onClick={() => correctEntry.mutate(entry)}>Corregir</button>}</td></tr>)}</tbody></table></div> : <p className="empty-note">Todavía no hay movimientos globales.</p>}</section>;
-}
-
-function AssignedMovementsPanel() {
-  const movements = useQuery({ queryKey: ['assigned-movements'], queryFn: async () => (await api.get<{ items: LedgerRecord[]; total: number }>('/transactions/assigned', { params: { page: 1, pageSize: 25 } })).data });
-  return <section className="management-panel customer-detail assigned-movements-panel"><div className="detail-header"><div><p className="eyebrow">ACTIVIDAD DE CLIENTES</p><h2>Movimientos de clientes asignados</h2></div><span className="role-pill">{movements.data?.total ?? 0} movimientos</span></div>{movements.isLoading ? <p className="subtle">Cargando movimientos…</p> : movements.isError ? <p className="error-message">No se pudieron cargar los movimientos de tus clientes.</p> : movements.data?.items.length ? <div className="table-wrap"><table><thead><tr><th>Fecha</th><th>Cliente</th><th>Cuenta</th><th>Tipo</th><th>Monto</th><th>Saldo posterior</th><th>Motivo</th></tr></thead><tbody>{movements.data.items.map((entry) => <tr key={entry.id}><td>{new Date(entry.createdAt).toLocaleString('es')}</td><td><strong>{entry.customer ? `${entry.customer.firstName} ${entry.customer.lastName}` : 'Cliente'}</strong><small>{entry.customer?.email ?? ''}</small></td><td>{entry.accountNumber}</td><td>{entry.type === 'CORRECTION' ? 'Corrección' : entry.direction === 'CREDIT' ? 'Acreditación' : 'Débito'}</td><td>{entry.direction === 'DEBIT' ? '−' : '+'}{entry.amount} {entry.currency}</td><td>{entry.balanceAfter} {entry.currency}</td><td>{entry.reason}</td></tr>)}</tbody></table></div> : <p className="empty-note">Todavía no hay movimientos en las cuentas de tus clientes.</p>}</section>;
-}
-
 function AccountLevelsPage() {
   const queryClient = useQueryClient(); const [editing, setEditing] = useState<AccountLevel | null>(null); const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState(''); const [description, setDescription] = useState(''); const [priority, setPriority] = useState('0'); const [badgeColor, setBadgeColor] = useState('#64748b'); const [benefits, setBenefits] = useState(''); const [maxOpenPositions, setMaxOpenPositions] = useState(''); const [maxLeverage, setMaxLeverage] = useState(''); const [maxDailyLoss, setMaxDailyLoss] = useState(''); const [marginWarning, setMarginWarning] = useState('150'); const [marginCall, setMarginCall] = useState('100'); const [criticalMargin, setCriticalMargin] = useState('50'); const [stopLossAllowed, setStopLossAllowed] = useState(true);
@@ -219,7 +208,7 @@ function Dashboard({ user }: { user: SessionUser }) {
   const signout = useMutation({ mutationFn: logout, onSettled: () => { queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'session' }); queryClient.setQueryData(['session'], null); navigate('/login', { replace: true }); } });
   const manager = user.role === 'MANAGER';
   const navigation = [
-    { label: 'Resumen', icon: ChartNoAxesCombined, path: '/', enabled: true },
+    { label: 'Dashboard', icon: ChartNoAxesCombined, path: '/', enabled: true },
     { label: 'Clientes', icon: Users, path: '/customers', enabled: manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR' },
     { label: 'Equipos', icon: Users, path: '/teams', enabled: manager || user.role === 'TEAM_LEADER' },
     { label: 'Operaciones', icon: BriefcaseBusiness, path: '/operations', enabled: manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR' },
@@ -229,7 +218,7 @@ function Dashboard({ user }: { user: SessionUser }) {
     { label: 'Comunicaciones', icon: CircleHelp, phase: 'Fase 10' },
   ];
   const customerProfileId = location.pathname.match(/^\/customers\/([^/]+)$/)?.[1];
-  const pageTitle = customerProfileId ? 'Perfil del cliente' : location.pathname === '/customers' ? 'Clientes' : location.pathname === '/teams' ? 'Equipos' : location.pathname === '/account-levels' ? 'Niveles de cuenta' : location.pathname === '/operations' ? 'Operaciones' : location.pathname === '/risk' ? 'Risk Management' : location.pathname === '/market' ? 'Mercado' : 'Resumen';
+  const pageTitle = customerProfileId ? 'Perfil del cliente' : location.pathname === '/customers' ? 'Clientes' : location.pathname === '/teams' ? 'Equipos' : location.pathname === '/account-levels' ? 'Niveles de cuenta' : location.pathname === '/operations' ? 'Operaciones' : location.pathname === '/risk' ? 'Risk Management' : location.pathname === '/market' ? 'Mercado' : 'Dashboard';
   let pageContent;
   if (customerProfileId && (manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR')) pageContent = <CustomerProfilePage customerId={customerProfileId} role={user.role}/>;
   else if (location.pathname === '/customers' && (manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR')) pageContent = <CustomersPage role={user.role}/>;
@@ -238,7 +227,7 @@ function Dashboard({ user }: { user: SessionUser }) {
   else if (location.pathname === '/risk' && (manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR')) pageContent = <RiskPage/>;
   else if (location.pathname === '/market') pageContent = <MarketPage/>;
   else if (location.pathname === '/account-levels' && manager) pageContent = <AccountLevelsPage/>;
-  else pageContent = <><div className="welcome-row"><div><p className="eyebrow">CENTRO DE OPERACIONES</p><h1>Resumen</h1></div><span className="role-pill"><ShieldCheck size={15}/>{user.role.replace('_', ' ')}</span></div>{manager ? <GlobalMovementsPanel/> : user.role === 'OPERATOR' || user.role === 'TEAM_LEADER' ? <AssignedMovementsPanel/> : <p className="empty-note">No hay datos operativos todavía.</p>}</>;
+  else pageContent = <DashboardPage/>;
   const visibleNavigation = navigation.filter(({ path, enabled }) => Boolean(path && enabled));
   return <div className="app-shell"><aside className="sidebar"><a className="brand" href="/"><span className="brand-mark"><Activity size={18}/></span><span>NEXUS<span className="brand-accent">CHART</span></span></a><div className="workspace"><span className="workspace-dot"/> Workspace interno <span className="chevron">⌄</span></div><p className="nav-label">ESPACIO DE TRABAJO</p><nav>{visibleNavigation.map(({ label, icon: Icon, path }) => { const active = location.pathname === path || (path === '/customers' && Boolean(customerProfileId)); return <Link key={label} to={path!} className={`nav-item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}><Icon size={17}/>{label}</Link>; })}</nav><div className="sidebar-footer"><div className="avatar">{user.email[0]?.toUpperCase()}</div><div className="user-label"><strong>{user.email}</strong><span>{user.role.replace('_', ' ')}</span></div><button className="icon-button" title="Cerrar sesión" onClick={() => signout.mutate()}><LogOut size={17}/></button></div></aside>
     <main className="main-area"><header className="topbar"><div><span className="breadcrumb">NEXUSCHART <span>/</span> {pageTitle}</span></div><div className="top-actions"><span className="environment"><i/> Entorno de desarrollo</span></div></header><div className="page-content">{pageContent}</div></main></div>;

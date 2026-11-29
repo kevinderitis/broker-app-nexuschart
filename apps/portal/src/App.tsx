@@ -1,19 +1,50 @@
 import axios from 'axios';
-import { createChart, CandlestickSeries, ColorType } from 'lightweight-charts';
-import { Activity, ArrowRight, CircleHelp, LogOut, ShieldCheck, WalletCards } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import { Activity, ChartCandlestick, LayoutDashboard, LogOut, ScrollText, WalletCards } from 'lucide-react';
+import type { BalancePoint } from './BalanceChart';
+import type { PriceCandle } from './PriceChart';
+
+const BalanceChart = lazy(() => import('./BalanceChart'));
+const PriceChart = lazy(() => import('./PriceChart'));
 
 interface SessionUser { id: string; email: string; role: string; }
 interface AuthResponse { accessToken: string; user: SessionUser; }
 interface LedgerItem { id: string; type: string; direction: string; amount: string; balanceAfter: string; currency: string; reason: string; createdAt: string; }
 interface RiskSummary { status: string; equity: string; balance: string; usedMargin: string; freeMargin: string; marginLevelPercent: string | null; openPositions: number; thresholds: { marginWarningPercent: number; marginCallPercent: number; criticalMarginPercent: number }; calculatedAt: string; }
 interface RiskAlertItem { id: string; previousStatus: string; status: string; marginLevelPercent: string | null; occurredAt: string; }
-interface MarketAsset { id: string; symbol: string; name: string; currentPrice: number | null; }
-interface MarketCandle { time: number; open: number; high: number; low: number; close: number; }
-interface MarketOhlc { asset: string; provider: string; vsCurrency: string; days: number; granularity: string; candles: MarketCandle[]; }
 interface PositionItem { id: string; symbol: string; side: 'LONG' | 'SHORT'; volume: string; leverage: string; entryPrice: string; currentPrice: string; currency: string | null; stopLoss: string | null; takeProfit: string | null; status: 'OPEN' | 'CLOSED'; pnl: string; createdAt: string; closedAt: string | null; }
 interface CustomerAccount { id: string; email: string; firstName: string; lastName: string; status: string; account: { id: string; accountNumber: string; balance: string; currency: string; status: string; level: null | { name: string; description: string; badgeColor: string; benefits: string[]; limits: Record<string, unknown> | null }; individualLimits: Record<string, unknown> | null }; }
+interface MarketAsset { id: string; symbol: string; name: string; currentPrice: number | null; }
+interface MarketOhlc { asset: string; provider: string; vsCurrency: string; days: number; granularity: string; candles: PriceCandle[]; }
+interface MarketPrice { id: string; price: number | null; change24h: number | null; }
+
+type Section = 'dashboard' | 'chart' | 'positions' | 'trades' | 'deposits';
+
+const SECTION_NAMES: Record<Section, string> = {
+  dashboard: 'Dashboard',
+  chart: 'Charts',
+  positions: 'Open Positions',
+  trades: 'Trade History',
+  deposits: 'Deposits & Withdrawals',
+};
+
+const SECTION_ICONS = {
+  dashboard: LayoutDashboard,
+  chart: ChartCandlestick,
+  positions: Activity,
+  trades: ScrollText,
+  deposits: WalletCards,
+} satisfies Record<Section, typeof LayoutDashboard>;
+
+const formatMoney = (value: number | string, currency = 'USD') => new Intl.NumberFormat('es', {
+  maximumFractionDigits: 2,
+}).format(Number(value)) + ` ${currency}`;
+
+const formatPrice = (value: number | string | null | undefined) => value == null
+  ? '—'
+  : new Intl.NumberFormat('es', { maximumFractionDigits: 8 }).format(Number(value));
+
 const api = axios.create({ baseURL: '/api/v1', withCredentials: true });
 let accessToken: string | undefined;
 api.interceptors.request.use((request) => { if (accessToken) request.headers.Authorization = `Bearer ${accessToken}`; return request; });
@@ -39,72 +70,33 @@ export default function App() {
   const [riskSummary, setRiskSummary] = useState<RiskSummary | null>(null);
   const [riskAlerts, setRiskAlerts] = useState<RiskAlertItem[]>([]);
   const [riskError, setRiskError] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [firstName, setFirstName] = useState(''); const [lastName, setLastName] = useState(''); const [registering, setRegistering] = useState(false); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+
   const [marketAssets, setMarketAssets] = useState<MarketAsset[]>([]);
   const [marketAsset, setMarketAsset] = useState('bitcoin');
   const [marketDays, setMarketDays] = useState('30');
   const [marketOhlc, setMarketOhlc] = useState<MarketOhlc | null>(null);
   const [marketLoading, setMarketLoading] = useState(false);
   const [marketError, setMarketError] = useState(false);
-  const marketChartRef = useRef<HTMLDivElement | null>(null);
-  const marketChartInstance = useRef<ReturnType<typeof createChart> | null>(null);
-  const marketSeriesInstance = useRef<ReturnType<ReturnType<typeof createChart>['addSeries']> | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [firstName, setFirstName] = useState(''); const [lastName, setLastName] = useState(''); const [registering, setRegistering] = useState(false); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+  const [marketPrice, setMarketPrice] = useState<MarketPrice | null>(null);
+
+  const [section, setSection] = useState<Section>('dashboard');
+  const [clock, setClock] = useState('');
+
   useEffect(() => {
     api.post<AuthResponse>('/auth/refresh').then(({ data }) => {
       if (data.user.role === 'CUSTOMER') { accessToken = data.accessToken; setUser(data.user); }
       else void api.post('/auth/logout');
     }).catch(() => undefined).finally(() => setLoading(false));
   }, []);
+
   useEffect(() => {
     if (!user) return;
     setAccountLoading(true);
     api.get<CustomerAccount>('/accounts/me').then(async ({ data }) => { setAccount(data); setAccountError(null); try { const result = await api.get<{ items: LedgerItem[] }>('/transactions/me', { params: { page: 1, pageSize: 50 } }); setMovements(result.data.items); } catch { setMovementsError(true); } try { const result = await api.get<{ items: PositionItem[] }>('/positions/me', { params: { page: 1, pageSize: 50 } }); setPositions(result.data.items); } catch { setPositionsError(true); } }).catch((caught: unknown) => { setAccountError(requestErrorMessage(caught)); }).finally(() => setAccountLoading(false));
   }, [user]);
-  useEffect(() => {
-    let cancelled = false;
-    api.get<MarketAsset[]>('/market/assets', { params: { limit: 25 } }).then(({ data }) => { if (!cancelled) setMarketAssets(data); }).catch(() => undefined);
-    return () => { cancelled = true; };
-  }, []);
-  useEffect(() => {
-    if (!marketAsset) return;
-    setMarketLoading(true); setMarketError(false);
-    api.get<MarketOhlc>('/market/ohlc', { params: { asset: marketAsset, days: marketDays } }).then(({ data }) => { setMarketOhlc(data); }).catch(() => { setMarketError(true); }).finally(() => setMarketLoading(false));
-  }, [marketAsset, marketDays]);
-  useEffect(() => {
-    const container = marketChartRef.current;
-    if (!container || marketChartInstance.current) return;
-    const chart = createChart(container, {
-      layout: { background: { type: ColorType.Solid, color: '#131722' }, textColor: '#d1d4dc', attributionLogo: true },
-      grid: { vertLines: { color: '#1e222d' }, horzLines: { color: '#1e222d' } },
-      crosshair: { mode: 1 },
-      rightPriceScale: { borderColor: '#2a2e39' },
-      timeScale: { borderColor: '#2a2e39', timeVisible: true, secondsVisible: false },
-      handleScroll: true,
-      handleScale: true,
-    });
-    const series = chart.addSeries(CandlestickSeries, { upColor: '#26a69a', downColor: '#ef5350', borderVisible: false, wickUpColor: '#26a69a', wickDownColor: '#ef5350' });
-    marketChartInstance.current = chart;
-    marketSeriesInstance.current = series;
-    const ro = new ResizeObserver(() => {
-      if (container && marketChartInstance.current) {
-        marketChartInstance.current.applyOptions({ width: container.clientWidth });
-      }
-    });
-    ro.observe(container);
-    chart.applyOptions({ width: container.clientWidth, height: 360 });
-    return () => {
-      ro.disconnect();
-      chart.remove();
-      marketChartInstance.current = null;
-      marketSeriesInstance.current = null;
-    };
-  }, []);
-  useEffect(() => {
-    if (!marketSeriesInstance.current || !marketOhlc?.candles?.length) return;
-    marketSeriesInstance.current.setData(marketOhlc.candles.map((candle) => ({ time: candle.time as unknown as any, open: candle.open, high: candle.high, low: candle.low, close: candle.close })));
-    marketChartInstance.current?.timeScale().fitContent();
-  }, [marketOhlc]);
+
   useEffect(() => {
     if (!user) return;
     const refreshRisk = async () => {
@@ -114,6 +106,44 @@ export default function App() {
     const timer = window.setInterval(() => void refreshRisk(), 60_000);
     return () => window.clearInterval(timer);
   }, [user]);
+
+  useEffect(() => {
+    const tick = () => setClock(new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.get<MarketAsset[]>('/market/assets', { params: { limit: 25 } }).then(({ data }) => { if (!cancelled) setMarketAssets(data); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!marketAsset) return;
+    setMarketOhlc(null);
+    setMarketLoading(true); setMarketError(false);
+    api.get<MarketOhlc>('/market/ohlc', { params: { asset: marketAsset, days: marketDays } }).then(({ data }) => { if (!cancelled) setMarketOhlc(data); }).catch(() => { if (!cancelled) setMarketError(true); }).finally(() => { if (!cancelled) setMarketLoading(false); });
+    return () => { cancelled = true; };
+  }, [marketAsset, marketDays]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!marketAsset) return;
+    setMarketPrice(null);
+    api.get<MarketPrice[]>('/market/price', { params: { ids: marketAsset } }).then(({ data }) => {
+      if (!cancelled) setMarketPrice(data[0] ?? null);
+    }).catch(() => { if (!cancelled) setMarketPrice(null); });
+    const timer = window.setInterval(() => {
+      api.get<MarketPrice[]>('/market/price', { params: { ids: marketAsset } }).then(({ data }) => {
+        if (!cancelled) setMarketPrice(data[0] ?? null);
+      }).catch(() => undefined);
+    }, 60_000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [marketAsset]);
+
   async function submit(event: FormEvent) {
     event.preventDefault(); setError(''); setBusy(true);
     try {
@@ -128,7 +158,161 @@ export default function App() {
   async function signout() { try { await api.post('/auth/logout'); } finally { accessToken = undefined; setUser(null); } }
 
   if (loading) return <div className="loading"><span/>Cargando sesión segura…</div>;
-  if (!user) return <main className="login-shell"><section className="login-card"><a className="brand" href="/"><span className="mark"><Activity size={20}/></span>NEXUS<span>CHART</span></a><p className="eyebrow">PORTAL DE CLIENTES</p><h1>{registering ? 'Crea tu perfil.' : 'Tu cuenta, en un solo lugar.'}</h1><p className="muted">{registering ? 'Regístrate con tu correo para crear tu perfil de cliente.' : 'Consulta la información de tu cuenta y comunícate con nuestro equipo.'}</p><form onSubmit={submit}>{registering && <><label>Nombre<input autoComplete="given-name" required maxLength={80} value={firstName} onChange={(event) => setFirstName(event.target.value)}/></label><label>Apellido<input autoComplete="family-name" required maxLength={80} value={lastName} onChange={(event) => setLastName(event.target.value)}/></label></>}<label>Correo electrónico<input type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)}/></label><label>Contraseña<input type="password" autoComplete={registering ? 'new-password' : 'current-password'} minLength={registering ? 12 : undefined} required value={password} onChange={(event) => setPassword(event.target.value)}/></label>{error && <p className="error" role="alert">{error}</p>}<button disabled={busy}>{busy ? (registering ? 'Creando perfil…' : 'Verificando…') : registering ? 'Crear perfil' : 'Iniciar sesión'}<ArrowRight size={16}/></button></form><button className="mode-toggle" type="button" onClick={() => { setRegistering((current) => !current); setError(''); }}>{registering ? 'Ya tengo una cuenta · Iniciar sesión' : '¿Eres nuevo? Crear perfil'}</button><p className="security"><ShieldCheck size={15}/> Acceso seguro y privado</p></section><p className="footnote">NEXUSCHART es una plataforma de gestión y simulación interna; no ejecuta operaciones en mercados.</p></main>;
-  return <div className="portal"><header><a className="brand" href="/"><span className="mark"><Activity size={18}/></span>NEXUS<span>CHART</span></a><div className="header-actions"><span>{user.email}</span><button className="icon" aria-label="Cerrar sesión" onClick={() => void signout()}><LogOut size={18}/></button></div></header><main><p className="eyebrow">PORTAL DE CLIENTES</p><h1>Hola, {account?.firstName || user.email.split('@')[0]}</h1><p className="muted">Resumen de la cuenta asociada a tu perfil.</p>{accountLoading ? <p className="empty">Cargando información de la cuenta…</p> : accountError || !account ? <section className="portal-empty"><WalletCards/><h2>No hay información de cuenta disponible</h2><p>{accountError ?? 'Tu perfil todavía no tiene una cuenta operativa asociada.'}</p><p>Contacta con tu representante para obtener ayuda.</p></section> : <><section className="account-summary"><div><span>NÚMERO DE CUENTA</span><strong>{account.account.accountNumber}</strong></div><div><span>SALDO DISPONIBLE</span><strong>{account.account.balance} {account.account.currency}</strong></div><div><span>ESTADO</span><strong className="account-status">{account.account.status === 'ACTIVE' ? 'Activa' : account.account.status}</strong></div><div><span>NIVEL</span><strong>{account.account.level?.name ?? 'Sin nivel asignado'}</strong></div></section>{account.account.level?.benefits?.length ? <section className="benefit-card"><h2>Beneficios de tu nivel</h2><ul>{account.account.level.benefits.map((benefit) => <li key={benefit}>{benefit}</li>)}</ul></section> : null}<section className="benefit-card risk-summary"><h2>Riesgo de cuenta</h2>{riskError || !riskSummary ? <p className="muted">No se pudo consultar el estado de margen.</p> : <><span className={`portal-risk-status ${riskSummary.status.toLowerCase()}`}>{riskSummary.status === 'HEALTHY' ? 'Saludable' : riskSummary.status.replaceAll('_', ' ')}</span><div className="portal-risk-metrics"><div><span>Equity</span><strong>{riskSummary.equity} {account.account.currency}</strong></div><div><span>Margen usado</span><strong>{riskSummary.usedMargin} {account.account.currency}</strong></div><div><span>Margen libre</span><strong>{riskSummary.freeMargin} {account.account.currency}</strong></div><div><span>Nivel de margen</span><strong>{riskSummary.marginLevelPercent ? `${Number(riskSummary.marginLevelPercent).toLocaleString('es', { maximumFractionDigits: 2 })}%` : '—'}</strong></div></div>{riskAlerts.length > 0 && <div className="portal-risk-alerts"><h3>Alertas recientes</h3>{riskAlerts.map((alert) => <p key={alert.id}>{alert.status === 'HEALTHY' ? 'Recuperación' : alert.status.replaceAll('_', ' ')} · {alert.marginLevelPercent ? `${alert.marginLevelPercent}%` : '—'} · {new Date(alert.occurredAt).toLocaleString('es')}</p>)}</div>}<small>Umbrales: warning {riskSummary.thresholds.marginWarningPercent}% · call {riskSummary.thresholds.marginCallPercent}% · critical {riskSummary.thresholds.criticalMarginPercent}%</small></>}</section><section className="benefit-card"><h2>Mis posiciones</h2>{positionsError ? <p className="muted">No se pudo cargar el historial de posiciones.</p> : positions.length ? <div className="movement-list">{positions.map((position) => <article key={position.id}><div><strong>{position.symbol} · {position.side === 'LONG' ? 'Compra' : 'Venta'} · {position.status === 'OPEN' ? 'Abierta' : 'Cerrada'}</strong><span>Volumen {position.volume} · Apalancamiento {position.leverage}× · Entrada {position.entryPrice} · Referencia {position.currentPrice}</span><span>Stop Loss {position.stopLoss ?? '—'} · Take Profit {position.takeProfit ?? '—'}</span></div><div className="movement-amount"><strong>{Number(position.pnl).toLocaleString('es', { maximumFractionDigits: 8 })} {position.currency}</strong><span>{position.status === 'OPEN' ? 'P/L estimado' : 'P/L al cierre'}</span></div></article>)}</div> : <p className="muted">Todavía no hay posiciones registradas.</p>}</section><section className="benefit-card"><h2>Mercado</h2><div className="market-controls"><label>Activo<select value={marketAsset} onChange={(event) => setMarketAsset(event.target.value)}>{marketAssets.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.symbol})</option>)}</select></label><label>Temporalidad<select value={marketDays} onChange={(event) => setMarketDays(event.target.value)}><option value="1">1 día</option><option value="7">7 días</option><option value="30">30 días</option><option value="90">90 días</option><option value="365">365 días</option></select></label></div>{marketOhlc && <p className="muted">Granularidad real: {marketOhlc.granularity} · {marketOhlc.candles.length} velas · {marketOhlc.provider}</p>}{marketError && <p className="error" role="alert">No se pudieron cargar los datos de mercado.</p>}{marketLoading && <p className="muted">Cargando velas…</p>}<div ref={marketChartRef} className="market-chart"/><p className="muted market-attribution">Gráfico por <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView</a> (Lightweight Charts, Apache 2.0). Datos por CoinGecko.</p></section>
-<section className="benefit-card"><h2>Movimientos de saldo</h2>{movementsError ? <p className="muted">No se pudo cargar el historial de movimientos.</p> : movements.length ? <div className="movement-list">{movements.map((item) => <article key={item.id}><div><strong>{item.type === 'CORRECTION' ? 'Corrección' : item.direction === 'CREDIT' ? 'Acreditación' : 'Débito'}</strong><span>{item.reason} · {new Date(item.createdAt).toLocaleString('es')}</span></div><div className="movement-amount"><strong>{item.direction === 'DEBIT' ? '−' : '+'}{item.amount} {item.currency}</strong><span>Saldo: {item.balanceAfter} {item.currency}</span></div></article>)}</div> : <p className="muted">Todavía no hay movimientos registrados.</p>}</section></>}<section className="cards"><article><CircleHelp/><h2>Ayuda</h2><p>El centro de comunicaciones se habilitará en la fase de chat y soporte.</p></article></section><p className="empty">La plataforma no ejecuta operaciones en mercados financieros.</p></main></div>;
+  if (!user) return <main className="login-shell"><section className="login-card"><a className="brand" href="/"><span className="mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3v18h18"/><path d="M7 14l3-3 3 2 4-5"/></svg></span>NEXUS<span>CHART</span></a><p className="eyebrow">PORTAL DE CLIENTES</p><h1>{registering ? 'Crea tu perfil.' : 'Tu cuenta, en un solo lugar.'}</h1><p className="muted">{registering ? 'Regístrate con tu correo para crear tu perfil de cliente.' : 'Consulta la información de tu cuenta y comunícate con nuestro equipo.'}</p><form onSubmit={submit}>{registering && <><label>Nombre<input autoComplete="given-name" required maxLength={80} value={firstName} onChange={(event) => setFirstName(event.target.value)}/></label><label>Apellido<input autoComplete="family-name" required maxLength={80} value={lastName} onChange={(event) => setLastName(event.target.value)}/></label></>}<label>Correo electrónico<input type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)}/></label><label>Contraseña<input type="password" autoComplete={registering ? 'new-password' : 'current-password'} minLength={registering ? 12 : undefined} required value={password} onChange={(event) => setPassword(event.target.value)}/></label>{error && <p className="error" role="alert">{error}</p>}<button disabled={busy}>{busy ? (registering ? 'Creando perfil…' : 'Verificando…') : registering ? 'Crear perfil' : 'Iniciar sesión'}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button></form><button className="mode-toggle" type="button" onClick={() => { setRegistering((current) => !current); setError(''); }}>{registering ? 'Ya tengo una cuenta · Iniciar sesión' : '¿Eres nuevo? Crear perfil'}</button><p className="security"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Acceso seguro y privado</p></section><p className="footnote">NEXUSCHART es una plataforma de gestión y simulación interna; no ejecuta operaciones en mercados.</p></main>;
+
+  const openPositions = positions.filter((position) => position.status === 'OPEN');
+  const closedPositions = positions.filter((position) => position.status === 'CLOSED');
+  const totalFloatingPnl = openPositions.reduce((sum, position) => sum + Number(position.pnl), 0);
+  const realizedProfit = closedPositions.reduce((sum, position) => sum + Math.max(Number(position.pnl), 0), 0);
+  const realizedLoss = closedPositions.reduce((sum, position) => sum + Math.min(Number(position.pnl), 0), 0);
+  const balancePoints: BalancePoint[] = [...movements]
+    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+    .reduce<BalancePoint[]>((points, movement) => {
+      const time = Math.floor(new Date(movement.createdAt).getTime() / 1000);
+      const value = Number(movement.balanceAfter);
+      if (!Number.isFinite(time) || !Number.isFinite(value)) return points;
+      const lastPoint = points.at(-1);
+      if (lastPoint?.time === time) lastPoint.value = value;
+      else points.push({ time, value });
+      return points;
+    }, []);
+  const selectedMarketAsset = marketAssets.find((item) => item.id === marketAsset);
+  const currentMarketPrice = marketPrice?.price ?? selectedMarketAsset?.currentPrice ?? null;
+  const currency = account?.account.currency ?? 'USD';
+
+  const renderSection = () => {
+    switch (section) {
+      case 'dashboard':
+        return (
+          <>
+            <div className="portal-page-header">
+              <div><p className="eyebrow">PORTAL DE CLIENTES</p><h1>Hola, {account?.firstName || user.email.split('@')[0]}</h1><p className="muted">Resumen de la cuenta · Actualizado {clock}</p></div>
+              {account?.account && <span className="portal-account-pill">Cuenta {account.account.accountNumber} · {account.account.status === 'ACTIVE' ? 'Activa' : account.account.status}</span>}
+            </div>
+            {accountLoading ? <p className="empty">Cargando información de la cuenta…</p> : accountError || !account ? <section className="portal-empty"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4h-4z"/></svg><h2>No hay información de cuenta disponible</h2><p>{accountError ?? 'Tu perfil todavía no tiene una cuenta operativa asociada.'}</p><p>Contacta con tu representante para obtener ayuda.</p></section> : <>
+              <div className="portal-summary-grid">
+                <article className="portal-summary-card gold"><span className="portal-card-label">Balance</span><strong className="portal-card-value">{formatMoney(account.account.balance, currency)}</strong><small className="portal-card-sub">Saldo de ledger</small></article>
+                <article className="portal-summary-card green"><span className="portal-card-label">Floating P&amp;L</span><strong className={`portal-card-value ${totalFloatingPnl >= 0 ? 'pos' : 'neg'}`}>{formatMoney(totalFloatingPnl, currency)}</strong><small className="portal-card-sub">{openPositions.length} posiciones abiertas</small></article>
+                <article className="portal-summary-card blue"><span className="portal-card-label">Used Margin</span><strong className="portal-card-value">{riskSummary ? formatMoney(riskSummary.usedMargin, currency) : '—'}</strong><small className="portal-card-sub">Free: {riskSummary ? formatMoney(riskSummary.freeMargin, currency) : '—'}</small></article>
+                <article className="portal-summary-card red"><span className="portal-card-label">Open Positions</span><strong className="portal-card-value">{openPositions.length}</strong><small className="portal-card-sub">{openPositions.filter((position) => Number(position.pnl) < 0).length} en pérdida</small></article>
+              </div>
+
+              <div className="portal-dashboard-grid">
+                <section className="portal-panel">
+                  <header className="portal-panel-header"><h2 className="portal-panel-title">Balance Evolution</h2><span className="portal-panel-meta">Últimos movimientos · {currency}</span></header>
+                  {balancePoints.length >= 2 ? <Suspense fallback={<div className="portal-chart-empty">Preparando gráfico…</div>}><BalanceChart points={balancePoints} currency={currency} /></Suspense> : <div className="portal-chart-empty">El gráfico aparecerá cuando haya al menos dos movimientos de saldo registrados.</div>}
+                </section>
+                <section className="portal-panel portal-account-panel">
+                  <header className="portal-panel-header"><h2 className="portal-panel-title">Account Summary</h2><span className={`portal-risk-status ${riskSummary?.status.toLowerCase() ?? 'healthy'}`}>{riskSummary?.status === 'HEALTHY' ? 'Healthy' : riskSummary?.status?.replaceAll('_', ' ') ?? '—'}</span></header>
+                  <div className="portal-panel-body">
+                    <div className="portal-account-level"><span>Account Level</span><strong>{account.account.level?.name ?? 'Sin nivel asignado'}</strong></div>
+                    <div className="portal-info-row"><span className="portal-info-label">Equity</span><strong className="portal-info-value">{riskSummary ? formatMoney(riskSummary.equity, currency) : '—'}</strong></div>
+                    <div className="portal-info-row"><span className="portal-info-label">Free Margin</span><strong className="portal-info-value">{riskSummary ? formatMoney(riskSummary.freeMargin, currency) : '—'}</strong></div>
+                    <div className="portal-info-row"><span className="portal-info-label">Margin Level</span><strong className="portal-info-value">{riskSummary?.marginLevelPercent ? `${Number(riskSummary.marginLevelPercent).toLocaleString('es', { maximumFractionDigits: 2 })}%` : '—'}</strong></div>
+                    <div className="portal-info-row"><span className="portal-info-label">Estado</span><strong className="portal-info-value">{account.account.status === 'ACTIVE' ? 'Activa' : account.account.status}</strong></div>
+                  </div>
+                  {riskAlerts.length > 0 && <div className="portal-risk-alerts"><h3>Alertas recientes</h3>{riskAlerts.slice(0, 3).map((alert) => <p key={alert.id}>{alert.status === 'HEALTHY' ? 'Recuperación' : alert.status.replaceAll('_', ' ')} · {alert.marginLevelPercent ? `${alert.marginLevelPercent}%` : '—'} · {new Date(alert.occurredAt).toLocaleString('es')}</p>)}</div>}
+                  {riskError && <p className="portal-panel-hint">No se pudo consultar el estado actualizado del margen.</p>}
+                </section>
+              </div>
+
+              <section className="portal-panel portal-dashboard-positions">
+                <header className="portal-panel-header"><h2 className="portal-panel-title">Open Positions</h2><button className="portal-tab-btn" onClick={() => setSection('positions')}>Ver todas →</button></header>
+                {positionsError ? <p className="portal-panel-hint">No se pudo cargar el historial de posiciones.</p> : openPositions.length ? <div className="portal-table-scroll"><table className="portal-table"><thead><tr><th>Instrumento</th><th>Tipo</th><th>Volumen</th><th>Entrada</th><th>Precio actual</th><th>Stop Loss</th><th>Take Profit</th><th>P&amp;L</th></tr></thead><tbody>
+                  {openPositions.slice(0, 5).map((position) => <tr key={position.id}><td className="primary">{position.symbol}</td><td><span className={`portal-badge ${position.side === 'LONG' ? 'portal-badge-buy' : 'portal-badge-sell'}`}>{position.side}</span></td><td className="mono">{position.volume} · {position.leverage}×</td><td className="mono">{formatPrice(position.entryPrice)}</td><td className="mono">{formatPrice(position.currentPrice)}</td><td className="mono">{formatPrice(position.stopLoss)}</td><td className="mono">{formatPrice(position.takeProfit)}</td><td className={Number(position.pnl) >= 0 ? 'pos' : 'neg'}>{formatMoney(position.pnl, position.currency ?? currency)}</td></tr>)}
+                </tbody></table></div> : <p className="portal-panel-hint">No hay posiciones abiertas.</p>}
+              </section>
+            </>}
+          </>
+        );
+      case 'chart':
+        return (
+          <>
+            <div className="portal-page-header"><div><p className="eyebrow">MERCADO</p><h1>Charts</h1><p className="muted">Precios y velas disponibles del proveedor de mercado.</p></div><span className="portal-account-pill">Solo lectura · {marketOhlc?.provider ?? 'CoinGecko'}</span></div>
+            <section className="portal-panel portal-market-terminal">
+              <header className="portal-market-instrument">
+                <label>Instrumento<select value={marketAsset} onChange={(event) => setMarketAsset(event.target.value)} disabled={!marketAssets.length}><option value="bitcoin">BTC · Bitcoin</option>{marketAssets.filter((item) => item.id !== 'bitcoin').map((item) => <option key={item.id} value={item.id}>{item.symbol} · {item.name}</option>)}</select></label>
+                <div className="portal-market-quote"><strong>{currentMarketPrice == null ? '—' : formatMoney(currentMarketPrice, 'USD')}</strong><span className={marketPrice?.change24h == null ? '' : marketPrice.change24h >= 0 ? 'quote-positive' : 'quote-negative'}>{marketPrice?.change24h == null ? 'Cambio 24 h no disponible' : `${marketPrice.change24h >= 0 ? '+' : ''}${marketPrice.change24h.toFixed(2)}% · 24 h`}</span></div>
+                {marketOhlc?.candles.length ? <div className="portal-market-ohlc">{(['open', 'high', 'low', 'close'] as const).map((key) => <span key={key}><small>{key[0].toUpperCase()}</small>{formatPrice(marketOhlc.candles.at(-1)?.[key])}</span>)}</div> : null}
+              </header>
+              <div className="portal-market-toolbar"><div className="portal-periods" role="group" aria-label="Período del gráfico">{[{ label: '24H', days: '1' }, { label: '7D', days: '7' }, { label: '14D', days: '14' }, { label: '30D', days: '30' }, { label: '90D', days: '90' }, { label: '1Y', days: '365' }].map((period) => <button key={period.days} type="button" className={marketDays === period.days ? 'active' : ''} aria-pressed={marketDays === period.days} onClick={() => setMarketDays(period.days)}>{period.label}</button>)}</div><span>{marketOhlc ? `${marketOhlc.candles.length} velas · ${marketOhlc.granularity}` : 'Granularidad según proveedor'}</span></div>
+              <Suspense fallback={<div className="price-chart-frame"><div className="price-chart-state">Preparando gráfico…</div></div>}><PriceChart candles={marketOhlc?.candles ?? []} loading={marketLoading} error={marketError} currency={marketOhlc?.vsCurrency ?? 'USD'} granularity={marketOhlc?.granularity ?? ''} /></Suspense>
+              <footer className="portal-chart-footer">Fuente: {marketOhlc?.provider ?? 'CoinGecko'} · Solo se muestran datos devueltos por el proveedor.</footer>
+            </section>
+          </>
+        );
+      case 'positions':
+        return (
+          <>
+            <div className="portal-page-header"><div><p className="eyebrow">TRADING</p><h1>Open Positions</h1><p className="muted">Posiciones internas abiertas en tu cuenta.</p></div></div>
+            <div className="portal-summary-grid portal-summary-grid-three"><article className="portal-summary-card green"><span className="portal-card-label">Floating P&amp;L</span><strong className={`portal-card-value ${totalFloatingPnl >= 0 ? 'pos' : 'neg'}`}>{formatMoney(totalFloatingPnl, currency)}</strong><small className="portal-card-sub">{openPositions.filter((position) => Number(position.pnl) > 0).length} rentables</small></article><article className="portal-summary-card red"><span className="portal-card-label">Floating Loss</span><strong className="portal-card-value neg">{formatMoney(openPositions.reduce((sum, position) => sum + Math.min(Number(position.pnl), 0), 0), currency)}</strong><small className="portal-card-sub">{openPositions.filter((position) => Number(position.pnl) < 0).length} en pérdida</small></article><article className="portal-summary-card blue"><span className="portal-card-label">Posiciones abiertas</span><strong className="portal-card-value">{openPositions.length}</strong><small className="portal-card-sub">Volumen {openPositions.reduce((sum, position) => sum + Number(position.volume), 0).toLocaleString('es', { maximumFractionDigits: 4 })}</small></article></div>
+            <section className="portal-panel"><header className="portal-panel-header"><h2 className="portal-panel-title">Open Orders</h2></header>{positionsError ? <p className="portal-panel-hint">No se pudo cargar el historial de posiciones.</p> : openPositions.length ? <div className="portal-table-scroll"><table className="portal-table"><thead><tr><th>Instrumento</th><th>Tipo</th><th>Fecha</th><th>Volumen</th><th>Entrada</th><th>Actual</th><th>Stop Loss</th><th>Take Profit</th><th>P&amp;L</th></tr></thead><tbody>{openPositions.map((position) => <tr key={position.id}><td className="primary">{position.symbol}</td><td><span className={`portal-badge ${position.side === 'LONG' ? 'portal-badge-buy' : 'portal-badge-sell'}`}>{position.side}</span></td><td className="mono">{new Date(position.createdAt).toLocaleString('es')}</td><td className="mono">{position.volume} · {position.leverage}×</td><td className="mono">{formatPrice(position.entryPrice)}</td><td className="mono">{formatPrice(position.currentPrice)}</td><td className="mono">{formatPrice(position.stopLoss)}</td><td className="mono">{formatPrice(position.takeProfit)}</td><td className={Number(position.pnl) >= 0 ? 'pos' : 'neg'}>{formatMoney(position.pnl, position.currency ?? currency)}</td></tr>)}</tbody></table></div> : <p className="portal-panel-hint">No hay posiciones abiertas.</p>}</section>
+          </>
+        );
+      case 'trades':
+        return (
+          <>
+            <div className="portal-page-header"><div><p className="eyebrow">TRADING</p><h1>Trade History</h1><p className="muted">Posiciones internas cerradas.</p></div></div>
+            <div className="portal-summary-grid"><article className="portal-summary-card green"><span className="portal-card-label">Total Profit</span><strong className="portal-card-value pos">{formatMoney(realizedProfit, currency)}</strong><small className="portal-card-sub">{closedPositions.filter((position) => Number(position.pnl) > 0).length} operaciones positivas</small></article><article className="portal-summary-card red"><span className="portal-card-label">Total Loss</span><strong className="portal-card-value neg">{formatMoney(realizedLoss, currency)}</strong><small className="portal-card-sub">{closedPositions.filter((position) => Number(position.pnl) < 0).length} operaciones negativas</small></article><article className="portal-summary-card gold"><span className="portal-card-label">Net P&amp;L</span><strong className={`portal-card-value ${realizedProfit + realizedLoss >= 0 ? 'pos' : 'neg'}`}>{formatMoney(realizedProfit + realizedLoss, currency)}</strong><small className="portal-card-sub">{closedPositions.length} operaciones cerradas</small></article><article className="portal-summary-card blue"><span className="portal-card-label">Win Rate</span><strong className="portal-card-value">{closedPositions.length ? `${Math.round(closedPositions.filter((position) => Number(position.pnl) > 0).length / closedPositions.length * 100)}%` : '—'}</strong><small className="portal-card-sub">Sobre operaciones cerradas cargadas</small></article></div>
+            <section className="portal-panel"><header className="portal-panel-header"><h2 className="portal-panel-title">Closed Trades</h2><span className="portal-panel-meta">{closedPositions.length} operaciones</span></header>{positionsError ? <p className="portal-panel-hint">No se pudo cargar el historial de operaciones.</p> : closedPositions.length ? <div className="portal-table-scroll"><table className="portal-table"><thead><tr><th>Instrumento</th><th>Tipo</th><th>Apertura</th><th>Cierre</th><th>Volumen</th><th>Precio entrada</th><th>Precio salida</th><th>Duración</th><th>P&amp;L</th></tr></thead><tbody>{closedPositions.map((position) => { const closedAt = position.closedAt ? new Date(position.closedAt) : null; const duration = closedAt ? Math.max(0, closedAt.getTime() - new Date(position.createdAt).getTime()) : 0; return <tr key={position.id}><td className="primary">{position.symbol}</td><td><span className={`portal-badge ${position.side === 'LONG' ? 'portal-badge-buy' : 'portal-badge-sell'}`}>{position.side}</span></td><td className="mono">{new Date(position.createdAt).toLocaleString('es')}</td><td className="mono">{closedAt?.toLocaleString('es') ?? '—'}</td><td className="mono">{position.volume}</td><td className="mono">{formatPrice(position.entryPrice)}</td><td className="mono">{formatPrice(position.currentPrice)}</td><td className="mono">{closedAt ? `${Math.floor(duration / 3_600_000)}h ${Math.floor((duration % 3_600_000) / 60_000)}m` : '—'}</td><td className={Number(position.pnl) >= 0 ? 'pos' : 'neg'}>{formatMoney(position.pnl, position.currency ?? currency)}</td></tr>; })}</tbody></table></div> : <p className="portal-panel-hint">Todavía no hay operaciones cerradas.</p>}</section>
+          </>
+        );
+      case 'deposits':
+        return (
+          <>
+            <div className="portal-page-header"><div><p className="eyebrow">FINANZAS</p><h1>Deposits &amp; Withdrawals</h1><p className="muted">Movimientos contabilizados en el ledger de tu cuenta.</p></div></div>
+            {(() => {
+              const deposits = movements.filter((item) => item.type === 'DEPOSIT');
+              const withdrawals = movements.filter((item) => item.type === 'WITHDRAWAL');
+              const depositTotal = deposits.reduce((sum, item) => sum + Number(item.amount), 0);
+              const withdrawalTotal = withdrawals.reduce((sum, item) => sum + Number(item.amount), 0);
+              return <>
+                <div className="portal-summary-grid portal-summary-grid-three"><article className="portal-summary-card green"><span className="portal-card-label">Total Deposited</span><strong className="portal-card-value">{formatMoney(depositTotal, currency)}</strong><small className="portal-card-sub">{deposits.length} depósitos en el historial cargado</small></article><article className="portal-summary-card red"><span className="portal-card-label">Total Withdrawn</span><strong className="portal-card-value">{formatMoney(withdrawalTotal, currency)}</strong><small className="portal-card-sub">{withdrawals.length} retiros en el historial cargado</small></article><article className="portal-summary-card gold"><span className="portal-card-label">Net Movement</span><strong className="portal-card-value">{formatMoney(depositTotal - withdrawalTotal, currency)}</strong><small className="portal-card-sub">Sin incluir movimientos correctivos</small></article></div>
+                <section className="portal-panel"><header className="portal-panel-header"><h2 className="portal-panel-title">Transactions</h2><span className="portal-panel-meta">Últimos {movements.length} movimientos</span></header>{movementsError ? <p className="portal-panel-hint">No se pudo cargar el historial financiero.</p> : movements.length ? <div className="portal-table-scroll"><table className="portal-table"><thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th>Estado</th><th>Valor</th><th>Saldo posterior</th></tr></thead><tbody>{movements.map((item) => { const isDeposit = item.direction === 'CREDIT'; const label = item.type === 'CORRECTION' ? 'Corrección' : item.type === 'DEPOSIT' ? 'Depósito' : 'Retiro'; return <tr key={item.id}><td className="mono">{new Date(item.createdAt).toLocaleString('es')}</td><td><span className={`portal-badge ${isDeposit ? 'portal-badge-buy' : 'portal-badge-sell'}`}>{label}</span></td><td>{item.reason}</td><td><span className="portal-badge portal-badge-completed">Contabilizado</span></td><td className={isDeposit ? 'pos' : 'neg'}>{isDeposit ? '+' : '−'}{formatMoney(item.amount, item.currency)}</td><td className="mono">{formatMoney(item.balanceAfter, item.currency)}</td></tr>; })}</tbody></table></div> : <p className="portal-panel-hint">Todavía no hay movimientos registrados.</p>}</section>
+              </>;
+            })()}
+          </>
+        );
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <div className="portal-shell">
+      <aside className="portal-sidebar">
+        <div className="portal-sidebar-logo">
+          <div className="portal-logo-mark"><Activity size={18} aria-hidden="true" /></div>
+          <div>
+            <div className="portal-logo-text">NEXUSCHART</div>
+            <div className="portal-logo-sub">Client workspace</div>
+          </div>
+        </div>
+        <nav className="portal-nav" aria-label="Navegación del portal">
+          {(Object.keys(SECTION_NAMES) as Section[]).map((key) => {
+            const Icon = SECTION_ICONS[key];
+            return <button key={key} type="button" className={`portal-nav-item ${section === key ? 'active' : ''}`} aria-current={section === key ? 'page' : undefined} onClick={() => setSection(key)}>
+              <Icon size={17} aria-hidden="true" />
+              <span>{SECTION_NAMES[key]}</span>
+            </button>;
+          })}
+        </nav>
+        <div className="portal-sidebar-user">
+          <div className="portal-user-avatar">{user.email[0]?.toUpperCase()}</div>
+          <div>
+            <div className="portal-user-name">{account?.firstName ? `${account.firstName} ${account.lastName}` : user.email}</div>
+            <div className="portal-user-id">{account?.account?.accountNumber ?? user.id.slice(0, 8)}</div>
+          </div>
+        </div>
+      </aside>
+      <main className="portal-main">
+        <div className="portal-topbar">
+          <div className="portal-breadcrumb">NEXUSCHART <span>/</span> {SECTION_NAMES[section]}</div>
+          <div className="portal-topbar-time">{clock}</div>
+          <button className="portal-signout" onClick={() => void signout()} aria-label="Cerrar sesión"><LogOut size={16} /><span>Salir</span></button>
+        </div>
+        <div className="portal-content">{renderSection()}</div>
+      </main>
+    </div>
+  );
 }
