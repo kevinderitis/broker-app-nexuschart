@@ -37,6 +37,7 @@ export async function refresh() {
 export async function logout() {
   try { await api.post('/auth/logout'); } finally { accessToken = undefined; }
 }
+export function clearAccessToken() { accessToken = undefined; }
 export async function me() {
   const { data } = await api.get<SessionUser>('/auth/me');
   return data;
