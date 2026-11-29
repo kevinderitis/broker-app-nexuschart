@@ -28,6 +28,7 @@ export class AccountManagementService {
   }
 
   async createLevel(dto: CreateAccountLevelDto, actor: AuditActor) {
+    this.ensureMarginThresholds(dto.limits);
     const levelId = new Types.ObjectId();
     return this.audited(actor, 'account_level.create', 'account_level', levelId.toHexString(), { name: dto.name }, async () => {
       try {
@@ -42,6 +43,7 @@ export class AccountManagementService {
 
   async updateLevel(id: string, dto: CreateAccountLevelDto, actor: AuditActor) {
     this.ensureObjectId(id, 'Nivel');
+    this.ensureMarginThresholds(dto.limits);
     return this.audited(actor, 'account_level.update', 'account_level', id, { name: dto.name }, async () => {
       try {
         const level = await this.levels.findByIdAndUpdate(id, { ...dto, limits: this.toLimits(dto.limits) }, { new: true, runValidators: true }).lean();
@@ -206,8 +208,20 @@ export class AccountManagementService {
 
   async updateIndividualLimits(customerId: string, limits: AccountLimitsDto, actor: AuditActor) {
     this.ensureObjectId(customerId, 'Cliente');
+    const customerObjectId = new Types.ObjectId(customerId);
+    const currentAccount = await this.accounts.findOne({ userId: customerObjectId }).select('levelId individualLimits').lean();
+    if (!currentAccount) throw new NotFoundException('Cuenta de cliente no encontrada');
+    const inheritedLevel = currentAccount?.levelId ? await this.levels.findById(currentAccount.levelId).lean() : null;
+    const effectiveLimits = {
+      ...((inheritedLevel?.limits ?? {}) as Record<string, unknown>),
+      ...((currentAccount?.individualLimits ?? {}) as Record<string, unknown>),
+      ...limits,
+    };
+    this.ensureMarginThresholds(limits, effectiveLimits);
     return this.audited(actor, 'customer.account_limits.update', 'customer', customerId, { limits }, async () => {
-    const account = await this.accounts.findOneAndUpdate({ userId: customerId }, { $set: { individualLimits: this.toLimits(limits) } }, { new: true }).populate('levelId').lean();
+    const limitPatch = Object.fromEntries(Object.entries(this.toLimits(limits) ?? {}).filter(([, value]) => value !== undefined));
+    const mergedLimits = { ...((currentAccount?.individualLimits ?? {}) as Record<string, unknown>), ...limitPatch };
+    const account = await this.accounts.findOneAndUpdate({ _id: currentAccount._id }, { $set: { individualLimits: mergedLimits } }, { new: true }).populate('levelId').lean();
     if (!account) throw new NotFoundException('Cuenta de cliente no encontrada');
     const customer = await this.users.findOne({ _id: customerId, role: Role.CUSTOMER }).lean();
     if (!customer) throw new NotFoundException('Cliente no encontrado');
@@ -216,11 +230,12 @@ export class AccountManagementService {
   }
 
   async getOwnAccount(userId: string) {
-    const [customer, account] = await Promise.all([
-      this.users.findOne({ _id: userId, role: Role.CUSTOMER, status: 'ACTIVE' }).lean(),
-      this.accounts.findOne({ userId, status: 'ACTIVE' }).populate('levelId').lean(),
-    ]);
-    if (!customer || !account) throw new NotFoundException('No hay una cuenta activa asociada a este usuario');
+    const customer = await this.users.findOne({ _id: userId, role: Role.CUSTOMER, status: 'ACTIVE' }).lean();
+    if (!customer) throw new NotFoundException('No se encontró el perfil de cliente activo');
+    // Account status controls trading access, not whether the customer can view
+    // their profile, balance, limits, and account history.
+    const account = await this.accounts.findOne({ userId: customer._id }).populate('levelId').lean();
+    if (!account) throw new NotFoundException('No se encontró una cuenta asociada a este cliente');
     return this.customerView(customer, account);
   }
 
@@ -232,6 +247,21 @@ export class AccountManagementService {
       if (typeof decimal === 'string') value[key] = Types.Decimal128.fromString(decimal);
     }
     return value as AccountLimits;
+  }
+
+  private ensureMarginThresholds(input?: AccountLimitsDto, inherited?: Record<string, unknown>) {
+    // Unrelated account-limit updates must not be blocked by inherited legacy
+    // thresholds. Validate ordering when the caller explicitly configures at
+    // least one of the three risk thresholds.
+    const configuresThreshold = input?.marginWarningPercent !== undefined
+      || input?.marginCallPercent !== undefined
+      || input?.criticalMarginPercent !== undefined;
+    if (!configuresThreshold) return;
+
+    const warning = Number(input?.marginWarningPercent ?? inherited?.marginWarningPercent ?? 150);
+    const call = Number(input?.marginCallPercent ?? inherited?.marginCallPercent ?? 100);
+    const critical = Number(input?.criticalMarginPercent ?? inherited?.criticalMarginPercent ?? 50);
+    if (!(warning > call && call > critical && critical >= 0)) throw new UnprocessableEntityException('Los umbrales deben cumplir: warning > call > critical');
   }
 
   private levelView(level: AccountLevel & { _id: Types.ObjectId; createdAt?: Date; updatedAt?: Date }) {

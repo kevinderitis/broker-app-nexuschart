@@ -15,7 +15,9 @@ export class LedgerEntry {
   @Prop({ required: true, immutable: true, maxlength: 500 }) reason!: string;
   @Prop({ type: Types.ObjectId, required: true, immutable: true, index: true }) actorId!: Types.ObjectId;
   @Prop({ required: true, immutable: true }) actorRole!: string;
-  @Prop({ type: Types.ObjectId, immutable: true, default: null, unique: true, sparse: true, ref: 'LedgerEntry' }) correctionOf?: Types.ObjectId | null;
+  // Leave this field absent on ordinary movements. A sparse unique index still
+  // indexes an explicit `null`, which would allow only one uncorrected entry.
+  @Prop({ type: Types.ObjectId, immutable: true, unique: true, sparse: true, ref: 'LedgerEntry' }) correctionOf?: Types.ObjectId;
   @Prop({ required: true, immutable: true, unique: true, sparse: true }) idempotencyKey!: string;
 }
 

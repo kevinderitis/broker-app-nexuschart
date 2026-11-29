@@ -12,6 +12,9 @@ export class AccountLimits {
   @Prop({ min: 0, max: 100 }) maxDrawdownPercent?: number;
   @Prop({ min: 1, max: 1000 }) maxLeverage?: number;
   @Prop({ min: 0 }) minMarginLevel?: number;
+  @Prop({ min: 0, max: 100000 }) marginWarningPercent?: number;
+  @Prop({ min: 0, max: 100000 }) marginCallPercent?: number;
+  @Prop({ min: 0, max: 100000 }) criticalMarginPercent?: number;
   @Prop({ default: true }) stopLossAllowed?: boolean;
 }
 export const AccountLimitsSchema = SchemaFactory.createForClass(AccountLimits);

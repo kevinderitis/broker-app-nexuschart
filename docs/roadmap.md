@@ -1,86 +1,96 @@
 # NEXUSCHART: roadmap de desarrollo
 
-Cada fase se implementa, verifica, documenta y confirma por separado. Al cerrar una fase se detiene el trabajo hasta recibir la siguiente asignación.
+## Estado actual
 
-| Fase | Alcance | Prioridad |
-|---:|---|---|
-| 0 | Inspección y arquitectura | Fundamental |
-| 1 | Autenticación y roles | Fundamental |
-| 2 | Usuarios, cuentas y niveles | Fundamental |
-| 3 | Ledger y balances internos | Fundamental |
-| 4 | CRM de clientes | Fundamental |
-| 5 | Leads y equipos | Alta |
-| 6 | Gestión de posiciones | Fundamental |
-| 7 | Risk Management y Margin Call | Alta |
-| 8 | Gráficos CoinGecko | Alta |
-| 9 | Operations Dashboard | Alta |
-| 10 | Chat y comunicaciones | Media |
-| 11 | Promociones y notificaciones | Media |
-| 12 | Acceso administrativo a cuentas (impersonación auditada) | Alta |
-| 13 | QA y producción | Fundamental |
+- **Fase actual:** 7 — Risk Management y Margin Call, en cierre y validación manual.
+- **Siguiente fase:** 8 — Gráficos y datos de mercado CoinGecko.
+- **Avance por fases:** fases 0–6 implementadas; fase 7 implementada en código y pendiente de confirmación funcional en el portal/CRM. Las fases 8–13 siguen pendientes.
+- **Trabajo local incluido en el último cambio:** implementación de riesgo, ajustes de límites, corrección de errores reportados en movimientos y consulta de cuenta, y mejoras del portal/CRM. Este conjunto necesita revisión local y todavía no debe contarse como validado por el usuario.
 
-## Entregables y condiciones por fase
+Una fase se considera cerrada cuando su implementación y documentación están listas y el usuario confirma la revisión funcional. No se inicia la siguiente fase hasta cerrar la actual.
+
+| Fase | Alcance | Prioridad | Estado |
+|---:|---|---|---|
+| 0 | Inspección y arquitectura | Fundamental | Completada |
+| 1 | Autenticación y roles | Fundamental | Implementada |
+| 2 | Usuarios, cuentas y niveles | Fundamental | Implementada |
+| 3 | Ledger y balances internos | Fundamental | Implementada; revisión manual previa realizada, correcciones incluidas en el cambio actual |
+| 4 | CRM de clientes | Fundamental | Implementada; revisión manual previa realizada |
+| 5 | Leads y equipos | Alta | Implementada; revisión manual previa realizada |
+| 6 | Gestión de posiciones | Fundamental | Implementada; revisión manual previa realizada |
+| 7 | Risk Management y Margin Call | Alta | Implementada en código; falta validación final en el portal y CRM |
+| 8 | Gráficos y datos CoinGecko | Alta | Pendiente; siguiente fase |
+| 9 | Operations Dashboard | Alta | Pendiente |
+| 10 | Chat y comunicaciones | Media | Pendiente |
+| 11 | Promociones y notificaciones | Media | Pendiente |
+| 12 | Acceso administrativo a cuentas (impersonación auditada) | Alta | Pendiente |
+| 13 | QA y producción | Fundamental | Pendiente |
+
+## Entregables por fase
 
 ### Fase 0 — Inspección y arquitectura
 
-Inspección de código, dependencias e historial; definición de arquitectura, estrategia MongoDB, evaluación de gráficos y CoinGecko. Entregables: `docs/architecture.md` y este roadmap. Completada el 2026-11-29; el repositorio no tenía código ni historial previo.
+Inspección inicial y definición de arquitectura, estrategia MongoDB, evaluación de gráficos y proveedor de precios. Entregables: `docs/architecture.md` y este roadmap. Completada el 2026-11-29.
 
 ### Fase 1 — Autenticación y roles
 
-Fundación React/Vite para CRM y portal como frontends separados, API NestJS, configuración MongoDB y entornos, comunicación frontend/API, sesiones seguras, `MANAGER`/`TEAM_LEADER`/`OPERATOR` y `CUSTOMER`, permisos backend, rutas protegidas y navegación inicial. Implementada; requiere configurar MongoDB y secretos para ejecutarse localmente.
+API NestJS, CRM y portal de clientes como frontends separados, sesiones, roles `MANAGER`, `TEAM_LEADER`, `OPERATOR` y `CUSTOMER`, rutas protegidas y autorización en backend. Implementada. Para ejecutarla localmente se requieren MongoDB y secretos configurados.
 
 ### Fase 2 — Usuarios, cuentas y niveles
 
-Perfiles y cuentas persistentes, estado y asignación, niveles y beneficios configurables, límites por nivel e individuales, vista del cliente y aislamiento de datos. Los niveles son etiquetas configurables, no categorías fijas del producto. Completada el 2026-11-30; balances y movimientos quedan para la fase 3.
+Perfiles persistentes, cuentas, estado y asignaciones, niveles configurables y límites heredados o individuales. El customer del CRM y el usuario del portal son la misma entidad; cada cliente se vincula a una cuenta. Implementada.
 
 ### Fase 3 — Ledger y balances internos
 
-Movimientos internos, consultas e historial, consistencia e idempotencia. Ledger inmutable: toda rectificación genera un asiento compensatorio enlazado; ninguna transacción histórica se elimina o modifica. Sin pagos externos. Implementada el 2026-11-30; pendiente de prueba manual del usuario.
+Movimientos internos e historial paginado. Ledger inmutable: las correcciones se registran con asientos compensatorios, sin borrar el registro original. Incluye idempotencia y proyección de saldo. Implementada. En el cambio actual se corrigió el índice único disperso para movimientos ordinarios y se habilitó consultar movimientos de cuentas cuyo estado no sea `ACTIVE`.
 
 ### Fase 4 — CRM de clientes
 
-CRM operativo de clientes: búsqueda, filtros por estado, perfil, estado de cuenta, notas internas y timeline de auditoría y notas. Los datos privados del CRM nunca se exponen al portal. Implementada el 2026-11-30; pendiente de prueba manual del usuario.
+Clientes, filtros y búsqueda, perfil, saldo, asignación, límites, notas internas y actividad. Las notas pertenecen al mismo identificador de cliente que el usuario del portal, pero permanecen privadas del CRM. Implementada.
 
 ### Fase 5 — Leads y equipos
 
-Clientes/leads unificados, equipos, asignación y reasignación de responsables, seguimiento e historial, con aislamiento por equipo. Implementada; pendiente de prueba manual.
+Lead y customer se modelan como una misma entidad. Incluye personal interno, equipos, asignación y reasignación, aislamiento de clientes por operador y visibilidad ampliada para team leader y administrador. Implementada.
 
 ### Fase 6 — Gestión de posiciones
 
-Creación, modificación y cierre de posiciones internas, historial de cambios auditado, precios de referencia, volumen, Stop Loss/Take Profit y P/L, con controles por rol, equipo y cuenta. Las referencias son manuales hasta conectar datos de mercado en fase 8; ninguna orden se envía a un mercado. Implementada; pendiente de prueba manual.
+Posiciones internas, apertura, edición, cierre, historial, precios de referencia, volumen, Stop Loss/Take Profit y P/L; no se envían órdenes a mercados. Implementada. Los precios se mantienen manuales hasta la integración de mercado de fase 8.
 
 ### Fase 7 — Risk Management y Margin Call
 
-Límites por cuenta/nivel/cliente, cálculos de equity, margen usado/libre y nivel de margen; umbrales configurables para `Margin Warning`, `Margin Call` y `Critical Margin`, alertas e historial. No liquidación automática.
+Límites de riesgo por nivel y cliente; cálculo de equity, margen usado/libre y nivel de margen; estados `Margin Warning`, `Margin Call` y `Critical Margin`; alertas persistidas ante transiciones y monitor backend periódico. La validación configurable exige `warning > call > critical`. No hay liquidación automática.
 
-### Fase 8 — Gráficos CoinGecko
+La implementación incluye endpoints de riesgo y vistas del CRM/portal. Se ajustó la actualización parcial de límites para conservar los valores existentes y validar umbrales solo cuando se modifican; también se corrigieron consultas de cuenta, ledger y riesgo para que el estado operativo de una cuenta no oculte su perfil o historial. **Validación pendiente:** volver a abrir el portal con el usuario customer y confirmar que carga perfil, cuenta, saldo, límites y movimientos; confirmar en CRM la edición de límites y la vista de riesgo.
 
-Adaptador de mercado backend, búsqueda de activos, datos OHLC históricos, instrumentos y temporalidades disponibles, gráficos y caché/rate limit. No mostrar precios inventados; mostrar atribución de proveedor y granularidad real. CoinGecko Demo solo para desarrollo/no comercial; confirmar licencia paga para producto comercial.
+### Fase 8 — Gráficos y datos de mercado CoinGecko
+
+Adaptador backend de mercado, activos, datos OHLC, temporalidades disponibles, gráficos, caché y límites de consulta. No se mostrarán precios inventados; se indicarán proveedor y granularidad reales. Antes de comercializar, confirmar plan y derechos de CoinGecko.
 
 ### Fase 9 — Operations Dashboard
 
-Vistas globales y particulares según permisos para clientes, operaciones, transacciones, leads, posiciones abiertas/cerradas, Margin Calls, actividad de operadores, comunicaciones y tareas. Métricas derivadas únicamente de registros persistidos.
+Vistas globales y particulares según permisos para clientes, operaciones, transacciones, posiciones, margin calls, actividad y comunicaciones. Métricas derivadas solo de datos persistidos.
 
 ### Fase 10 — Chat y comunicaciones
 
-Bandeja de soporte, conversaciones cliente/CRM, asignación, historial, estados y comentarios internos. Sin IA.
+Bandeja de soporte y conversaciones cliente/CRM, asignación, historial, estados y comentarios internos.
 
 ### Fase 11 — Promociones y notificaciones
 
-Campañas, targeting por nivel/cliente, frecuencia, dismissals y centro de notificaciones.
+Campañas, segmentación por nivel/cliente, límites de frecuencia, dismissals y centro de notificaciones.
 
 ### Fase 12 — Acceso administrativo a cuentas
 
-Impersonación administrativa segura y temporal: abrir la experiencia del cliente sin conocer su contraseña. Registrar administrador, cliente, inicio/fin y duración, motivo y acciones de sesión; permitir revocación y restringir operaciones sensibles. La sesión debe identificar al operador en todo momento y no debe convertirse en acceso anónimo.
+Impersonación temporal sin conocer la contraseña del cliente. Registrar administrador, cliente, motivo, inicio/fin, duración y acciones; revocar sesiones y restringir operaciones sensibles. La sesión siempre identifica al administrador.
 
 ### Fase 13 — QA y producción
 
-Revisión integral, seguridad, índices, accesibilidad, rendimiento y responsividad; pruebas, builds, Docker, despliegue y documentación API/operativa.
+Revisión integral de seguridad, índices, accesibilidad, rendimiento y responsividad; verificación de flujos, builds, Docker, despliegue y documentación operativa/API.
 
 ## Reglas transversales
 
-- El portal de clientes y el CRM son frontends separados que usan el mismo backend modular y la misma base MongoDB.
+- CRM y portal son aplicaciones separadas que usan el mismo backend modular y la misma base MongoDB.
+- Los permisos y el ámbito de asignación se comprueban en el backend, no solo en la interfaz.
 - No introducir datos ficticios de clientes, saldos, operaciones o mercado en entornos de producto.
-- Ningún permiso se aplica solo en frontend. Registrar las acciones administrativas y financieras.
-- No introducir trading real, brokers, pagos, pasarelas ni blockchain.
-- Usar commits descriptivos Conventional Commits por fase y detenerse al cierre de cada una.
+- Toda acción financiera y administrativa relevante deja auditoría. El ledger no se edita ni elimina.
+- No implementar trading real, brokers, pagos, pasarelas ni blockchain.
+- Cerrar y documentar cada fase antes de comenzar la siguiente; solicitar al usuario revisión local antes de dar una fase por validada.

@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsBoolean, IsEmail, IsInt, IsMongoId, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { IsBoolean, IsEmail, IsInt, IsMongoId, IsNumber, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
 export class AccountLimitsDto {
   @IsOptional() @IsInt() @Min(1) @Max(500) maxOpenPositions?: number;
@@ -9,6 +9,9 @@ export class AccountLimitsDto {
   @IsOptional() @Type(() => Number) @Min(0) @Max(100) maxDrawdownPercent?: number;
   @IsOptional() @Type(() => Number) @Min(1) @Max(1000) maxLeverage?: number;
   @IsOptional() @Type(() => Number) @Min(0) minMarginLevel?: number;
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100000) marginWarningPercent?: number;
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100000) marginCallPercent?: number;
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100000) criticalMarginPercent?: number;
   @IsOptional() @IsBoolean() stopLossAllowed?: boolean;
 }
 

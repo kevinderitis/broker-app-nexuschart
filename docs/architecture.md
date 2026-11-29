@@ -1,8 +1,8 @@
 # NEXUSCHART: arquitectura y decisiones técnicas
 
-**Estado:** fases 0–6 implementadas; fases 3–6 pendientes de validación manual
+**Estado:** fases 0–6 implementadas; fase 7 implementada en código y pendiente de validación funcional final. Fases 8–13 pendientes.
 
-**Fecha:** 2026-11-29
+**Actualizado:** 2026-11-30
 
 ## 1. Alcance y límites
 
@@ -10,11 +10,11 @@ NEXUSCHART será una plataforma independiente de gestión de cuentas, simulació
 
 El portal de clientes y el CRM administrativo serán aplicaciones frontend separadas. Compartirán una API backend modular y una única base de datos MongoDB. La lógica de negocio y autorización residirá en el backend; futuras aplicaciones móviles e integraciones podrán usar la misma API.
 
-## 2. Inspección del repositorio
+## 2. Estado del repositorio
 
-- El directorio de trabajo no contiene archivos de proyecto.
-- No hay `AGENTS.md`, manifiestos de dependencias, configuración, código, documentación previa ni historial Git.
-- Por tanto, no hay tecnología existente que preservar ni dependencias que auditar. La arquitectura de abajo es una propuesta inicial, no una descripción de código ya implementado.
+El repositorio ya contiene una aplicación en desarrollo organizada como monorepo npm: `apps/api` (NestJS/Mongoose), `apps/crm` (React/Vite) y `apps/portal` (React/Vite). Este documento describe la arquitectura implementada y las decisiones pendientes, no solo una propuesta inicial.
+
+El CRM y el portal son frontends separados, con una API y una base de datos comunes. La lógica y las reglas de acceso pertenecen a la API. El estado funcional por fase se mantiene en `docs/roadmap.md`: la fase 7 es la fase actual hasta que el usuario confirme la revisión del portal y CRM; fase 8 es la siguiente.
 
 ## 3. Arquitectura propuesta
 
@@ -28,9 +28,9 @@ El portal de clientes y el CRM administrativo serán aplicaciones frontend separ
 
 La separación frontend no es una frontera de seguridad: cada endpoint debe autorizar la acción y el alcance de datos. La autorización combinará roles y permisos granulares con el ámbito de asignación (equipo/cliente). El acceso del cliente autenticado se limitará a sus propios registros.
 
-### Módulos backend previstos
+### Módulos backend
 
-`auth`, `users`, `accounts`, `account-levels`, `ledger`, `crm`, `leads`, `positions`, `risk`, `market-data`, `communications`, `notifications`, `audit` y `admin-access`. La fase 2 separa las colecciones `users`, `accounts` y `account_levels`; las acciones de esta fase escriben eventos append-only en `audit_events`. Los módulos publicarán servicios y contratos API; no escribirán directamente en las colecciones de otros dominios.
+Módulos implementados: `auth`, `account-management` (usuarios, cuentas y niveles), `ledger`, `crm`, `leads` (asignación y equipos), `positions`, `risk` y `audit`. `market-data`, `communications`, `notifications` y `admin-access` son fases futuras. Las colecciones principales incluyen `users`, `accounts`, niveles de cuenta, asientos del ledger, notas CRM, posiciones, alertas de riesgo y eventos de auditoría. Los frontends consultan la API y no acceden directamente a MongoDB.
 
 ### Datos financieros y auditoría
 
@@ -43,9 +43,17 @@ La separación frontend no es una frontera de seguridad: cada endpoint debe auto
 - Los eventos de auditoría registrarán actor, sujeto afectado, acción, fecha/hora UTC, resultado y contexto suficiente. No guardar contraseñas, tokens ni secretos en logs.
 - La impersonación administrativa será una sesión temporal explícita, revocable y vinculada al administrador y cliente. El registro incluirá inicio, fin/duración, motivo, acciones realizadas y acciones sensibles restringidas. Nunca expone ni reutiliza la contraseña del cliente.
 
+La API conserva `accounts.balance` como proyección y actualiza el saldo junto al asiento del ledger en transacción. Los asientos usan una clave de idempotencia; las correcciones apuntan al movimiento original. Los movimientos normales no comparten un valor nulo en el índice único de `correctionOf`.
+
 ### Riesgo y posiciones
 
-Las posiciones son registros internos, no órdenes ejecutables en mercados. La fase 6 persiste apertura, modificaciones, cierre, Stop Loss/Take Profit y precios de referencia en una colección propia; las acciones quedan auditadas y el P/L se calcula con decimal escalado. Hasta integrar datos de mercado en fase 8, el precio de referencia se administra manualmente por un manager. Las validaciones de límites se ejecutan en backend. El monitoreo de margen calculará equity, margen utilizado, margen libre y nivel de margen a partir de datos internos y precios disponibles. Umbrales configurables podrán producir estados `Margin Warning`, `Margin Call` y `Critical Margin`; los umbrales podrán variar por nivel y cuenta. Las alertas y transiciones se guardarán como eventos. No se implementará liquidación automática.
+Las posiciones son registros internos, no órdenes ejecutables en mercados. La fase 6 persiste apertura, modificaciones, cierre, Stop Loss/Take Profit y precios de referencia en una colección propia; las acciones quedan auditadas y el P/L se calcula con decimal escalado. Hasta integrar datos de mercado en fase 8, el precio de referencia se administra manualmente.
+
+La fase 7 calcula equity, margen utilizado, margen libre y nivel de margen. Umbrales heredados por nivel o sobreescritos por cuenta generan `Margin Warning`, `Margin Call` y `Critical Margin`; el orden debe ser `warning > call > critical`. El monitor backend revisa las cuentas periódicamente y conserva las transiciones en `risk_alerts`. Los cálculos usan los precios de referencia disponibles y no convierten divisas. No se implementa liquidación automática.
+
+El estado de una cuenta (`ACTIVE`, `SUSPENDED` o `CLOSED`) regula su operativa, pero no debe borrar el acceso de su customer a la información de perfil, saldo, límites o historial. La consulta propia de cuenta, ledger y riesgo identifica primero el vínculo por `userId`; el estado se presenta como dato de la cuenta y no se utiliza como filtro de existencia.
+
+**Validación pendiente de fase 7:** comprobar en una sesión customer que el portal muestra información de cuenta, saldo, límites y movimientos; comprobar en CRM guardar límites individuales y revisar el cálculo/alertas. La compilación de API se realizó después de los últimos cambios de consulta de cuenta; la aceptación funcional aún depende de la revisión del usuario.
 
 ### Datos de mercado y gráficos
 

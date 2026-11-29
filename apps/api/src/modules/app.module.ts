@@ -9,6 +9,7 @@ import { LedgerModule } from './ledger/ledger.module';
 import { CrmModule } from './crm/crm.module';
 import { LeadsModule } from './leads/leads.module';
 import { PositionsModule } from './positions/positions.module';
+import { RiskModule } from './risk/risk.module';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { PositionsModule } from './positions/positions.module';
     CrmModule,
     LeadsModule,
     PositionsModule,
+    RiskModule,
     HealthModule,
   ],
 })
