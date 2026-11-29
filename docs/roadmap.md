@@ -23,11 +23,11 @@ Cada fase se implementa, verifica, documenta y confirma por separado. Al cerrar 
 
 ### Fase 0 — Inspección y arquitectura
 
-Inspección de código, dependencias e historial; definición de arquitectura, estrategia MongoDB, evaluación de gráficos y CoinGecko. Entregables: `docs/architecture.md` y este roadmap. Estado: documentada el 2026-11-29; repositorio inicial sin código ni historial previo.
+Inspección de código, dependencias e historial; definición de arquitectura, estrategia MongoDB, evaluación de gráficos y CoinGecko. Entregables: `docs/architecture.md` y este roadmap. Completada el 2026-11-29; el repositorio no tenía código ni historial previo.
 
 ### Fase 1 — Autenticación y roles
 
-Fundación React/Vite para CRM y portal como frontends separados, API NestJS, configuración MongoDB y entornos, comunicación frontend/API, sesiones seguras, `MANAGER`/`TEAM_LEADER`/`OPERATOR`, permisos backend, rutas protegidas y navegación inicial.
+Fundación React/Vite para CRM y portal como frontends separados, API NestJS, configuración MongoDB y entornos, comunicación frontend/API, sesiones seguras, `MANAGER`/`TEAM_LEADER`/`OPERATOR` y `CUSTOMER`, permisos backend, rutas protegidas y navegación inicial. Implementada; requiere configurar MongoDB y secretos para ejecutarse localmente.
 
 ### Fase 2 — Usuarios, cuentas y niveles
 

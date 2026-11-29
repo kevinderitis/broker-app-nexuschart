@@ -54,7 +54,7 @@ La integración con CoinGecko irá detrás de un adaptador backend con claves so
 
 - JWT de acceso de corta duración y refresh tokens rotatorios almacenados de forma segura (hash en servidor; cookie `HttpOnly`, `Secure`, `SameSite` donde aplique), revocables por sesión.
 - Contraseñas con Argon2id o bcrypt con parámetros revisados al implementar.
-- Roles iniciales: `MANAGER`, `TEAM_LEADER`, `OPERATOR`; permisos comprobados en backend y filtrado por asignaciones.
+- Roles iniciales: `MANAGER`, `TEAM_LEADER`, `OPERATOR` para el CRM y `CUSTOMER` para el portal; permisos comprobados en backend y filtrado por asignaciones.
 - MFA, protección contra fuerza bruta, validación de sesión, CSRF cuando se usen cookies, CORS restringido y rate limiting se definen en fase de autenticación/QA.
 - Acciones financieras, cambios de configuración, asignaciones y acceso administrativo a cuenta requieren auditoría.
 - El contenido del CRM (notas internas, comunicaciones, impersonación) se separa del portal mediante controles API y DTOs; ocultarlo solo en UI no basta.

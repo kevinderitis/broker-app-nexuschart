@@ -1,0 +1,18 @@
+{
+  "name": "nexuschart",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/api",
+    "apps/crm",
+    "apps/portal"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n api,crm,portal -c blue,green,magenta \"npm run start:dev -w @nexuschart/api\" \"npm run dev -w @nexuschart/crm\" \"npm run dev -w @nexuschart/portal\"",
+    "build": "npm run build -w @nexuschart/api && npm run build -w @nexuschart/crm && npm run build -w @nexuschart/portal",
+    "typecheck": "npm run typecheck -w @nexuschart/api && npm run typecheck -w @nexuschart/crm && npm run typecheck -w @nexuschart/portal"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}
