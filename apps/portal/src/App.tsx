@@ -462,7 +462,19 @@ export default function App() {
   }
 
   async function submitOrder() {
-    if (!orderPanel.instrumentId || !orderPanel.volume || !orderPanel.leverage) return;
+    console.log('[submitOrder] Iniciando', {
+      instrumentId: orderPanel.instrumentId,
+      symbol: orderPanel.symbol,
+      volume: orderPanel.volume,
+      leverage: orderPanel.leverage,
+      orderType: orderPanel.orderType,
+      accountId: account?.account?.id,
+    });
+
+    if (!orderPanel.instrumentId || !orderPanel.price || !orderPanel.volume || !orderPanel.leverage) {
+      console.log('[submitOrder] Datos incompletos');
+      return;
+    }
     // Refrescar precio de mercado justo antes de crear la orden
     try {
       const { data } = await api.get<MarketPrice[]>('/market/price', { params: { ids: orderPanel.instrumentId } });
