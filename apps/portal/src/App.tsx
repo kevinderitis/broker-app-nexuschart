@@ -482,13 +482,22 @@ export default function App() {
     setOrderPanel(prev => ({ ...prev, open: false }));
   }
 
-  async function confirmOrder() {
+    async function confirmOrder() {
+    console.log('[confirmOrder] Iniciando', {
+      instrumentId: orderConfirm.instrumentId,
+      symbol: orderConfirm.symbol,
+      accountId: account?.account?.id,
+      orderType: orderConfirm.orderType,
+      volume: orderConfirm.volume,
+      leverage: orderConfirm.leverage,
+    });
+
     if (!orderConfirm.instrumentId) {
       setOrderConfirm(prev => ({ ...prev, submitting: false, error: 'No hay instrumento seleccionado.' }));
       return;
     }
     if (!account?.account?.id) {
-      setOrderConfirm(prev => ({ ...prev, submitting: false, error: 'No hay una cuenta asociada a este cliente.' }));
+      setOrderConfirm(prev => ({ ...prev, submitting: false, error: 'No hay una cuenta asociada a este cliente. Intenta recargar la página.' }));
       return;
     }
     setOrderConfirm(prev => ({ ...prev, submitting: true, error: null }));
@@ -507,14 +516,19 @@ export default function App() {
       if (orderConfirm.orderType !== 'MARKET' && orderConfirm.triggerPrice != null) dto.triggerPrice = Number(orderConfirm.triggerPrice);
       if (orderConfirm.stopLoss) dto.stopLoss = Number(orderConfirm.stopLoss);
       if (orderConfirm.takeProfit) dto.takeProfit = Number(orderConfirm.takeProfit);
-      await api.post('/positions', dto);
+
+      console.log('[confirmOrder] Enviando POST /positions', dto);
+
+      const response = await api.post('/positions', dto);
+      console.log('[confirmOrder] Respuesta del servidor', response.data);
+
       setOrderConfirm(prev => ({ ...prev, open: false, submitting: false }));
       void refreshPositions();
     } catch (caught: any) {
       const msg = caught.response?.data?.message || caught.message || 'No se pudo crear la orden';
+      console.error('[confirmOrder] Error', caught.response?.status, caught.response?.data, caught.message);
       setOrderConfirm(prev => ({ ...prev, submitting: false, error: msg }));
     } finally {
-      // Safety net: siempre liberar submitting después de 15 segundos aunque falle todo
       setTimeout(() => setOrderConfirm(prev => ({ ...prev, submitting: false })), 15000);
     }
   }
