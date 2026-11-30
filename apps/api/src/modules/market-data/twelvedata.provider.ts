@@ -1,9 +1,10 @@
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MarketCategory, MarketDataProvider, NormalizedCandle, NormalizedInstrument, NormalizedPrice } from './market-data.provider';
 
 @Injectable()
 export class TwelvedataProvider implements MarketDataProvider {
+  private readonly logger = new Logger(TwelvedataProvider.name);
   readonly name = 'Twelve Data';
   private readonly base: string;
   private readonly apiKey: string | undefined;
@@ -29,59 +30,79 @@ export class TwelvedataProvider implements MarketDataProvider {
     const symbol = instrumentId.toUpperCase();
     if (!/^[A-Z]{1,12}[\/:\-]?[A-Z]{0,12}$/.test(symbol)) return null;
     const url = `${this.base}/price?symbol=${encodeURIComponent(symbol)}&apikey=${this.apiKey}`;
-    const data = await this.fetchJson(url);
-    if (!data || typeof data !== 'object') return null;
-    const row = data as Record<string, unknown>;
-    const price = typeof row.price === 'number' ? row.price : typeof row.price === 'string' ? Number(row.price) : null;
-    if (!price || !Number.isFinite(price)) return null;
-    const receivedAt = new Date().toISOString();
-    return {
-      instrumentId: symbol,
-      symbol,
-      name: String(row.name ?? symbol),
-      category: this.categoryBySymbol(symbol),
-      price,
-      change24h: typeof row.percent_change === 'number' ? row.percent_change : null,
-      high24h: typeof row.high === 'number' ? row.high : null,
-      low24h: typeof row.low === 'number' ? row.low : null,
-      volume: typeof row.volume === 'number' ? row.volume : null,
-      marketStatus: null,
-      quoteCurrency: this.quoteCurrencyBySymbol(symbol),
-      provider: this.name,
-      providerTimestamp: null,
-      receivedAt,
-      fresh: true,
-      contractSize: 1,
-      multiplier: 1,
-    };
+    try {
+      const data = await this.fetchJson(url);
+      if (!data || typeof data !== 'object') {
+        this.logger.warn(`Twelve Data price response invalid for ${symbol}: ${JSON.stringify(data).slice(0, 200)}`);
+        return null;
+      }
+      const row = data as Record<string, unknown>;
+      const price = typeof row.price === 'number' ? row.price : typeof row.price === 'string' ? Number(row.price) : null;
+      if (!price || !Number.isFinite(price)) {
+        this.logger.warn(`Twelve Data price invalid for ${symbol}: price=${row.price}`);
+        return null;
+      }
+      const receivedAt = new Date().toISOString();
+      return {
+        instrumentId: symbol,
+        symbol,
+        name: String(row.name ?? symbol),
+        category: this.categoryBySymbol(symbol),
+        price,
+        change24h: typeof row.percent_change === 'number' ? row.percent_change : null,
+        high24h: typeof row.high === 'number' ? row.high : null,
+        low24h: typeof row.low === 'number' ? row.low : null,
+        volume: typeof row.volume === 'number' ? row.volume : null,
+        marketStatus: null,
+        quoteCurrency: this.quoteCurrencyBySymbol(symbol),
+        provider: this.name,
+        providerTimestamp: null,
+        receivedAt,
+        fresh: true,
+        contractSize: 1,
+        multiplier: 1,
+      };
+    } catch (error) {
+      if (error instanceof HttpException) {
+        this.logger.warn(`Twelve Data price HTTP ${error.getStatus()} for ${symbol}`);
+      } else {
+        this.logger.warn(`Twelve Data price error for ${symbol}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      return null;
+    }
   }
 
   async getOhlc(instrumentId: string, days: number, _granularity?: string) {
     const symbol = instrumentId.toUpperCase();
     const url = `${this.base}/time_series?symbol=${encodeURIComponent(symbol)}&interval=1day&outputsize=${days}&apikey=${this.apiKey}`;
-    const data = await this.fetchJson(url);
-    if (!data || typeof data !== 'object') throw new HttpException('Respuesta inválida del proveedor de mercado', HttpStatus.BAD_GATEWAY);
-    const row = data as Record<string, unknown>;
-    const values = row.values as Array<Record<string, unknown>> | undefined;
-    if (!Array.isArray(values)) throw new HttpException('Respuesta inválida del proveedor de mercado', HttpStatus.BAD_GATEWAY);
-    const candles = values
-      .map((v) => ({
-        time: new Date(String(v.datetime)).getTime() / 1000,
-        open: Number(v.open),
-        high: Number(v.high),
-        low: Number(v.low),
-        close: Number(v.close),
-        volume: Number(v.volume) || undefined,
-      }))
-      .filter((c) => Number.isFinite(c.time) && Number.isFinite(c.open) && Number.isFinite(c.high) && Number.isFinite(c.low) && Number.isFinite(c.close));
-    return {
-      instrumentId: symbol,
-      provider: this.name,
-      vsCurrency: 'USD',
-      days,
-      granularity: '1d',
-      candles,
-    };
+    try {
+      const data = await this.fetchJson(url);
+      if (!data || typeof data !== 'object') throw new HttpException('Respuesta inválida del proveedor de mercado', HttpStatus.BAD_GATEWAY);
+      const row = data as Record<string, unknown>;
+      const values = row.values as Array<Record<string, unknown>> | undefined;
+      if (!Array.isArray(values)) throw new HttpException('Respuesta inválida del proveedor de mercado', HttpStatus.BAD_GATEWAY);
+      const candles = values
+        .map((v) => ({
+          time: new Date(String(v.datetime)).getTime() / 1000,
+          open: Number(v.open),
+          high: Number(v.high),
+          low: Number(v.low),
+          close: Number(v.close),
+          volume: Number(v.volume) || undefined,
+        }))
+        .filter((c) => Number.isFinite(c.time) && Number.isFinite(c.open) && Number.isFinite(c.high) && Number.isFinite(c.low) && Number.isFinite(c.close));
+      return {
+        instrumentId: symbol,
+        provider: this.name,
+        vsCurrency: 'USD',
+        days,
+        granularity: '1d',
+        candles,
+      };
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      throw new HttpException('No se pudo consultar el proveedor de mercado', HttpStatus.BAD_GATEWAY);
+    }
   }
 
   private async fetchJson(url: string): Promise<unknown> {

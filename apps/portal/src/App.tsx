@@ -300,12 +300,16 @@ export default function App() {
       ...prev,
       requiredMargin: requiredMargin.toFixed(2),
       exposure: exposure.toFixed(2),
+      availableMargin: available.toFixed(2),
       fees: null,
       error: requiredMargin > available ? 'Margen insuficiente' : null,
     }));
   };
 
   useEffect(() => {
+    // Siempre actualizar el margen disponible cuando cambie la cuenta
+    const available = account?.account.availableMargin ? Number(account.account.availableMargin) : Number(account?.account.balance ?? '0');
+    setOrderPanel(prev => ({ ...prev, availableMargin: available.toFixed(2) }));
     void computeOrderValues();
   }, [orderPanel.price, orderPanel.volume, orderPanel.leverage, account]);
 
@@ -480,10 +484,14 @@ export default function App() {
 
   async function confirmOrder() {
     if (!orderConfirm.instrumentId) return;
+    if (!account?.account?.id) {
+      setOrderConfirm(prev => ({ ...prev, submitting: false, error: 'No hay una cuenta asociada a este cliente.' }));
+      return;
+    }
     setOrderConfirm(prev => ({ ...prev, submitting: true, error: null }));
     try {
       const dto: any = {
-        accountId: account?.account.id ?? '',
+        accountId: account.account.id,
         instrumentId: orderConfirm.instrumentId,
         symbol: orderConfirm.symbol,
         category: orderPanel.category,
@@ -891,7 +899,7 @@ export default function App() {
                 {orderPanel.error && <p className="portal-error">{orderPanel.error}</p>}
                 <div className="portal-modal-actions">
                   <button className="portal-btn-secondary" onClick={() => setOrderPanel(prev => ({ ...prev, open: false }))}>Cancelar</button>
-                  <button className="portal-btn-primary" onClick={submitOrder} disabled={orderPanel.computing || !!orderPanel.error || !orderPanel.volume || !orderPanel.leverage}>{orderPanel.computing ? 'Calculando…' : 'Continuar'}</button>
+                  <button className="portal-btn-primary" onClick={submitOrder} disabled={orderPanel.computing || !!orderPanel.error || !orderPanel.volume || !orderPanel.leverage || !account?.account?.id}>{orderPanel.computing ? 'Calculando…' : 'Continuar'}</button>
                 </div>
               </div>
             </div>
@@ -921,7 +929,7 @@ export default function App() {
                 {orderConfirm.error && <p className="portal-error">{orderConfirm.error}</p>}
                 <div className="portal-modal-actions">
                   <button className="portal-btn-secondary" onClick={() => setOrderConfirm(prev => ({ ...prev, open: false }))}>Cancelar</button>
-                  <button className="portal-btn-primary" onClick={confirmOrder} disabled={orderConfirm.submitting || !!orderConfirm.error}>{orderConfirm.submitting ? 'Enviando…' : 'Confirmar orden'}</button>
+                  <button className="portal-btn-primary" onClick={confirmOrder} disabled={orderConfirm.submitting || !!orderConfirm.error || !account?.account?.id}>{orderConfirm.submitting ? 'Enviando…' : 'Confirmar orden'}</button>
                 </div>
               </div>
             </div>
