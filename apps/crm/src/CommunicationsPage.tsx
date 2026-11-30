@@ -88,7 +88,7 @@ export default function CommunicationsPage() {
   }
 
   return (
-    <div className="data-page">
+    <div className="data-page chat-page">
       <div className="chat-layout">
         <section className="management-panel chat-sidebar">
           <div className="chat-search-row">

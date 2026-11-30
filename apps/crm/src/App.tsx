@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
-import { Activity, ArrowRight, BriefcaseBusiness, Building2, ChartNoAxesCombined, CircleHelp, LogOut, Plus, Search, ShieldCheck, Users } from 'lucide-react';
+import { Activity, ArrowRight, Bell, BriefcaseBusiness, Building2, ChartNoAxesCombined, CircleHelp, LogOut, Megaphone, Plus, Search, ShieldCheck, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
@@ -209,6 +209,8 @@ function Dashboard({ user }: { user: SessionUser }) {
   const location = useLocation();
   const signout = useMutation({ mutationFn: logout, onSettled: () => { queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'session' }); queryClient.setQueryData(['session'], null); navigate('/login', { replace: true }); } });
   const manager = user.role === 'MANAGER';
+  const notifications = useQuery({ queryKey: ['notifications-received'], queryFn: async () => (await api.get<Array<{ id: string; status: string }>>('/notifications')).data, refetchInterval: 30_000 });
+  const unreadNotifications = (notifications.data ?? []).filter((n) => n.status === 'UNREAD').length;
   const navigation = [
     { label: 'Dashboard', icon: ChartNoAxesCombined, path: '/', enabled: true },
     { label: 'Clientes', icon: Users, path: '/customers', enabled: manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR' },
@@ -218,10 +220,10 @@ function Dashboard({ user }: { user: SessionUser }) {
     { label: 'Mercado', icon: ChartNoAxesCombined, path: '/market', enabled: true },
     { label: 'Niveles de cuenta', icon: Building2, path: '/account-levels', enabled: manager },
     { label: 'Chat', icon: CircleHelp, path: '/communications', enabled: true },
-    { label: 'Notificaciones', icon: CircleHelp, path: '/notifications', enabled: true },
+    { label: 'Notificaciones', icon: Bell, path: '/notifications', enabled: true },
+    { label: 'Campañas', icon: Megaphone, path: '/notifications/send', enabled: true },
   ];
   const customerProfileId = location.pathname.match(/^\/customers\/([^/]+)$/)?.[1];
-  const pageTitle = customerProfileId ? 'Perfil del cliente' : location.pathname === '/customers' ? 'Clientes' : location.pathname === '/teams' ? 'Equipos' : location.pathname === '/account-levels' ? 'Niveles de cuenta' : location.pathname === '/operations' ? 'Operaciones' : location.pathname === '/risk' ? 'Risk Management' : location.pathname === '/market' ? 'Mercado' : location.pathname === '/communications' ? 'Chat' : location.pathname === '/notifications' ? 'Notificaciones' : 'Dashboard';
   let pageContent;
   if (customerProfileId && (manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR')) pageContent = <CustomerProfilePage customerId={customerProfileId} role={user.role}/>;
   else if (location.pathname === '/customers' && (manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR')) pageContent = <CustomersPage role={user.role}/>;
@@ -230,12 +232,13 @@ function Dashboard({ user }: { user: SessionUser }) {
   else if (location.pathname === '/risk' && (manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR')) pageContent = <RiskPage/>;
   else if (location.pathname === '/market') pageContent = <MarketPage/>;
   else if (location.pathname === '/communications') pageContent = <CommunicationsPage/>;
-  else if (location.pathname === '/notifications') pageContent = <NotificationsPage/>;
+  else if (location.pathname === '/notifications') pageContent = <NotificationsPage mode="inbox"/>;
+  else if (location.pathname === '/notifications/send') pageContent = <NotificationsPage mode="send"/>;
   else if (location.pathname === '/account-levels' && manager) pageContent = <AccountLevelsPage/>;
   else pageContent = <DashboardPage/>;
   const visibleNavigation = navigation.filter(({ path, enabled }) => Boolean(path && enabled));
-  return <div className="app-shell"><aside className="sidebar"><a className="brand" href="/"><span className="brand-mark"><Activity size={18}/></span><span>NEXUS<span className="brand-accent">CHART</span></span></a><div className="workspace"><span className="workspace-dot"/> Workspace interno <span className="chevron">⌄</span></div><p className="nav-label">ESPACIO DE TRABAJO</p><nav>{visibleNavigation.map(({ label, icon: Icon, path }) => { const active = location.pathname === path || (path === '/customers' && Boolean(customerProfileId)); return <Link key={label} to={path!} className={`nav-item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}><Icon size={17}/>{label}</Link>; })}</nav><div className="sidebar-footer"><div className="avatar">{user.email[0]?.toUpperCase()}</div><div className="user-label"><strong>{user.email}</strong><span>{user.role.replace('_', ' ')}</span></div><button className="icon-button" title="Cerrar sesión" onClick={() => signout.mutate()}><LogOut size={17}/></button></div></aside>
-    <main className="main-area"><header className="topbar"><div><span className="breadcrumb">NEXUSCHART <span>/</span> {pageTitle}</span></div><div className="top-actions"><span className="environment"><i/> Entorno de desarrollo</span></div></header><div className="page-content">{pageContent}</div></main></div>;
+  return <div className="app-shell"><aside className="sidebar"><a className="brand" href="/"><span className="brand-mark"><Activity size={18}/></span><span>NEXUS<span className="brand-accent">CHART</span></span></a><p className="nav-label">ESPACIO DE TRABAJO</p><nav>{visibleNavigation.map(({ label, icon: Icon, path }) => { const active = location.pathname === path || (path === '/customers' && Boolean(customerProfileId)); return <Link key={label} to={path!} className={`nav-item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}><Icon size={17}/>{label}{path === '/notifications' && unreadNotifications > 0 && <span className="nav-badge">{unreadNotifications}</span>}</Link>; })}</nav><div className="sidebar-footer"><div className="avatar">{user.email[0]?.toUpperCase()}</div><div className="user-label"><strong>{user.email}</strong><span>{user.role.replace('_', ' ')}</span></div><button className="icon-button" title="Cerrar sesión" onClick={() => signout.mutate()}><LogOut size={17}/></button></div></aside>
+    <main className={`main-area ${location.pathname === '/communications' ? 'chat-mode' : ''}`}><div className="page-content">{pageContent}</div></main></div>;
 }
 
 export default function App() {

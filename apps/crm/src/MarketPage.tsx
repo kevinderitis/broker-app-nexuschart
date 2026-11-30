@@ -52,8 +52,7 @@ export default function MarketPage() {
   return (
     <div className="data-page market-page">
       <div className="data-heading market-page-heading">
-        <div><p className="eyebrow">MERCADO</p><h1>Charts</h1><p className="subtle">Gráficos propios con datos de mercado del proveedor.</p></div>
-        <span className="role-pill">Solo lectura · {ohlc.data?.provider ?? 'CoinGecko'}</span>
+        <div><p className="eyebrow">MERCADO</p><h1>Charts</h1></div>
       </div>
 
       <section className="management-panel market-terminal">
