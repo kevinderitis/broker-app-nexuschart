@@ -85,10 +85,14 @@ export default function App() {
   const [section, setSection] = useState<Section>('dashboard');
   const [chatOpen, setChatOpen] = useState(false);
   const [chatConvId, setChatConvId] = useState<string | null>(null);
+  const chatConvIdRef = useRef<string | null>(null);
   const [chatMessages, setChatMessages] = useState<Array<{ id: string; senderRole: string; body: string; createdAt: string; internal: boolean }>>([]);
   const [chatBody, setChatBody] = useState('');
+  useEffect(() => { if (chatMessagesRef.current) chatMessagesRef.current.scrollTop = chatMessagesRef.current.scrollHeight; }, [chatMessages, chatOpen]);
+  useEffect(() => { chatConvIdRef.current = chatConvId; }, [chatConvId]);
   const [chatSending, setChatSending] = useState(false);
   const chatSocketRef = useRef<Socket | null>(null);
+  const chatMessagesRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => { if (user && (section === 'trades' || section === 'deposits')) void refreshMovements(); }, [section, user]);
   const [clock, setClock] = useState('');
 
@@ -155,9 +159,7 @@ export default function App() {
   // chat: load conversations
   useEffect(() => {
     if (!chatOpen || !user) return;
-    api.get<Array<{ id: string; subject: string; status: string }>>('/conversations').then(({ data }) => {
-      if (data.length && !chatConvId) setChatConvId(data[0].id);
-    }).catch(() => undefined);
+    api.get<Array<{ id: string; subject: string; status: string }>>('/conversations').then(() => undefined).catch(() => undefined);
   }, [chatOpen, user]);
 
   // chat: load messages
@@ -397,9 +399,9 @@ export default function App() {
           <div className="portal-chat-panel">
             <div className="portal-chat-header">
               <strong>Soporte</strong>
-              <button onClick={() => setChatOpen(false)}>×</button>
+              <button onClick={() => { setChatOpen(false); setChatConvId(null); setChatMessages([]); }}>×</button>
             </div>
-            <div className="portal-chat-messages">
+            <div className="portal-chat-messages" ref={chatMessagesRef}>
               {chatMessages.map((m) => (
                 <div key={m.id} className={`portal-chat-msg ${m.senderRole === 'CUSTOMER' ? 'from-customer' : 'from-staff'}`}>
                   <div className="portal-chat-meta">{m.senderRole === 'CUSTOMER' ? 'Tú' : m.senderRole} · {new Date(m.createdAt).toLocaleTimeString('es')}</div>
@@ -409,8 +411,12 @@ export default function App() {
               {!chatMessages.length && <p className="muted">Inicia una conversación con soporte.</p>}
             </div>
             <div className="portal-chat-composer">
-              <textarea value={chatBody} onChange={(e) => setChatBody(e.target.value)} placeholder="Escribe un mensaje…" rows={2} />
-              <button className="primary-button compact" disabled={chatSending || !chatBody.trim()} onClick={() => void sendChat()}>{chatSending ? 'Enviando…' : 'Enviar'}</button>
+              <div className="portal-chat-input-row">
+                <textarea value={chatBody} onChange={(e) => setChatBody(e.target.value)} placeholder="Escribe un mensaje…" rows={1} />
+                <button className="portal-chat-send" disabled={chatSending || !chatBody.trim()} onClick={() => void sendChat()} aria-label="Enviar">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+                </button>
+              </div>
             </div>
           </div>
         )}

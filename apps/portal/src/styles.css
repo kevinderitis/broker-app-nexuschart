@@ -130,7 +130,7 @@
 .portal-chat-widget { position: fixed; right: 20px; bottom: 20px; z-index: 50; }
 .portal-chat-toggle { width: 56px; height: 56px; border-radius: 50%; border: 0; background: linear-gradient(135deg, #2962ff, #26a69a); color: #fff; font-size: 24px; cursor: pointer; box-shadow: 0 10px 30px rgba(0,0,0,.45); transition: transform .15s; }
 .portal-chat-toggle:hover { transform: scale(1.06); }
-.portal-chat-panel { position: absolute; right: 0; bottom: 70px; width: 360px; max-width: calc(100vw - 40px); background: #131722; border: 1px solid #2a2e39; border-radius: 14px; display: grid; grid-template-rows: auto 1fr auto; max-height: 520px; overflow: hidden; box-shadow: 0 16px 48px rgba(0,0,0,.55); }
+.portal-chat-panel { position: absolute; right: 0; bottom: 70px; width: 420px; max-width: calc(100vw - 40px); background: #131722; border: 1px solid #2a2e39; border-radius: 14px; display: grid; grid-template-rows: auto 1fr auto; height: 70vh; max-height: 720px; overflow: hidden; box-shadow: 0 16px 48px rgba(0,0,0,.55); }
 .portal-chat-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid #2a2e39; background: linear-gradient(135deg, #1e2a4a, #131722); color: #e7edf4; font-size: 14px; font-weight: 600; }
 .portal-chat-header button { border: 0; background: transparent; color: #8190a4; font-size: 20px; cursor: pointer; }
 .portal-chat-messages { padding: 14px; overflow: auto; display: grid; gap: 10px; background: #0b0e11; }
@@ -143,3 +143,8 @@
 .portal-chat-composer textarea:focus { border-color: #2962ff; outline: none; box-shadow: 0 0 0 2px #2962ff33; }
 .portal-chat-composer .primary-button { justify-self: end; width: auto; padding: 0 16px; height: 34px; }
 @media (max-width: 480px) { .portal-chat-panel { width: calc(100vw - 40px); } }
+
+.portal-chat-input-row { display: flex; gap: 8px; align-items: flex-end; }
+.portal-chat-input-row textarea { flex: 1; min-height: 38px; max-height: 100px; }
+.portal-chat-send { width: 36px; height: 36px; border: 0; border-radius: 50%; background: #2962ff; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+.portal-chat-send:disabled { opacity: .5; cursor: not-allowed; }

@@ -12,6 +12,8 @@ export default function CommunicationsPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [assignedFilter, setAssignedFilter] = useState('');
   const [body, setBody] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
   const [internal, setInternal] = useState(false);
   const [sending, setSending] = useState(false);
   const socketRef = useRef<Socket | null>(null);
@@ -77,15 +79,25 @@ export default function CommunicationsPage() {
 
   return (
     <div className="data-page">
-      <div className="data-heading"><div><p className="eyebrow">COMUNICACIONES</p><h1>Chat de soporte</h1></div><span className="role-pill">{conversations.data?.length ?? 0} conversaciones</span></div>
       <div className="chat-layout">
         <section className="management-panel chat-sidebar">
-          <div className="chat-filters">
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}><option value="">Todos los estados</option><option value="OPEN">Abiertas</option><option value="PENDING">Pendientes</option><option value="CLOSED">Cerradas</option></select>
-            <select value={assignedFilter} onChange={(e) => setAssignedFilter(e.target.value)}><option value="">Todos</option><option value="me">Asignadas a mí</option><option value="unassigned">Sin asignar</option></select>
+          <div className="chat-search-row">
+            <input type="text" placeholder="Buscar por nombre..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+            <button className="chat-filter-btn" onClick={() => setShowFilters((v) => !v)} aria-label="Filtros">⚙</button>
           </div>
+          {showFilters && (
+            <div className="chat-filter-popover">
+              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}><option value="">Todos los estados</option><option value="OPEN">Abiertas</option><option value="PENDING">Pendientes</option><option value="CLOSED">Cerradas</option></select>
+              <select value={assignedFilter} onChange={(e) => setAssignedFilter(e.target.value)}><option value="">Todos</option><option value="me">Asignadas a mí</option><option value="unassigned">Sin asignar</option></select>
+            </div>
+          )}
           <div className="chat-list">
-            {(conversations.data ?? []).map((conv) => (
+            {(conversations.data ?? []).filter((conv) => {
+              if (!searchQuery.trim()) return true;
+              const q = searchQuery.trim().toLowerCase();
+              const name = conv.customer ? `${conv.customer.firstName} ${conv.customer.lastName} ${conv.customer.email}`.toLowerCase() : '';
+              return name.includes(q) || (conv.subject || '').toLowerCase().includes(q);
+            }).map((conv) => (
               <button key={conv.id} className={`chat-list-item ${selectedId === conv.id ? 'active' : ''}`} onClick={() => setSelectedId(conv.id)}>
                 <strong>{conv.customer ? `${conv.customer.firstName} ${conv.customer.lastName}` : 'Cliente'}</strong>
                 <small>{conv.subject || 'Sin asunto'} · {conv.status}</small>
@@ -114,8 +126,12 @@ export default function CommunicationsPage() {
               </div>
               <div className="chat-composer">
                 <label className="checkbox-label"><input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} /> Nota interna</label>
-                <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Escribe un mensaje…" rows={3} />
-                <button className="primary-button compact" disabled={sending || !body.trim()} onClick={() => void send()}>{sending ? 'Enviando…' : 'Enviar'}</button>
+                <div className="chat-input-row">
+                  <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Escribe un mensaje…" rows={1} />
+                  <button className="chat-send-btn" disabled={sending || !body.trim()} onClick={() => void send()} aria-label="Enviar">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+                  </button>
+                </div>
               </div>
             </>
           )}
