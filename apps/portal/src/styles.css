@@ -223,11 +223,10 @@ select {
 }
 select::-ms-expand { display: none; }
 
-/* Fase 12 — banner de impersonación (solo lectura) */
+/* Fase 12 — banner de impersonación */
 .portal-impersonation-banner { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 10px clamp(16px,3vw,32px); background: #3a2a12; border-bottom: 1px solid #6b4f1d; color: #f3e3bd; z-index: 3; flex: none; }
 .portal-impersonation-text { display: grid; gap: 3px; min-width: 0; }
 .portal-impersonation-text strong { font-size: 12px; color: #ffe2a0; }
 .portal-impersonation-text span { font-size: 11px; line-height: 1.5; color: #e6d3a8; }
 .portal-impersonation-exit { border: 1px solid #8a6a2c; background: #4a3614; color: #ffe2a0; border-radius: 6px; padding: 8px 14px; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .portal-impersonation-exit:hover { background: #5a431a; }
-.portal-chat-readonly { padding: 10px 14px; font-size: 11px; }

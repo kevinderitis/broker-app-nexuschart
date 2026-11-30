@@ -18,7 +18,7 @@ export default function ImpersonationPage() {
   const items = sessions.data?.items ?? [];
 
   return <div className="data-page impersonation-page">
-    <div className="data-heading"><div><p className="eyebrow">ACCESO ADMINISTRATIVO</p><h1>Impersonación auditada</h1><p className="subtle">Sesiones temporales de solo lectura. Registran administrador, cliente, motivo, inicio, fin, duración y acciones. Revocables en cualquier momento.</p></div></div>
+    <div className="data-heading"><div><p className="eyebrow">ACCESO ADMINISTRATIVO</p><h1>Impersonación auditada</h1><p className="subtle">Sesiones temporales. Permiten hacer todo lo que el cliente puede hacer. Registran administrador, cliente, motivo, inicio, fin, duración y acciones. Revocables en cualquier momento.</p></div></div>
     <section className="management-panel impersonation-summary">
       <div><strong>{sessions.data?.active ?? 0}</strong><span>Sesiones activas</span></div>
       <div><strong>{sessions.data?.total ?? 0}</strong><span>Total registrado</span></div>

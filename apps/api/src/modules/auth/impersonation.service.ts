@@ -5,7 +5,7 @@ import { JwtService } from '@nestjs/jwt';
 import { createHash, randomBytes } from 'node:crypto';
 import { Model, Types } from 'mongoose';
 import { AuditService, AuditActor } from '../audit/audit.service';
-import { Role } from './roles';
+import { Role, RolePermissions } from './roles';
 import { User, UserDocument } from './user.schema';
 import { ExchangeImpersonationDto, StartImpersonationDto } from './impersonation.dto';
 import { ImpersonationSession, ImpersonationSessionDocument } from './impersonation-session.schema';
@@ -58,7 +58,7 @@ export class ImpersonationService {
       adminId,
       customerId: customerObjectId,
       reason,
-      readOnly: true,
+      readOnly: false,
       startedAt: now,
       expiresAt,
       adminTokenVersion: adminUser.tokenVersion ?? 0,
@@ -84,7 +84,7 @@ export class ImpersonationService {
         reason,
         ttlMinutes,
         expiresAt: expiresAt.toISOString(),
-        readOnly: true,
+        readOnly: false,
       },
     });
 
@@ -137,8 +137,8 @@ export class ImpersonationService {
         id: customer.id,
         email: customer.email,
         role: Role.CUSTOMER,
-        permissions: [],
-        impersonation: { sessionId: session.id, adminId: admin.id, readOnly: true },
+        permissions: RolePermissions[Role.CUSTOMER],
+        impersonation: { sessionId: session.id, adminId: admin.id, readOnly: false },
       },
     };
   }
@@ -269,7 +269,7 @@ export class ImpersonationService {
     return {
       id,
       status,
-      readOnly: true,
+      readOnly: false,
       reason: session.reason,
       startedAt,
       expiresAt,

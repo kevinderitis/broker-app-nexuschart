@@ -13,8 +13,8 @@ export class ImpersonationSession {
   // Motivo obligatorio y trazable.
   @Prop({ required: true, trim: true, minlength: 3, maxlength: 500 }) reason!: string;
 
-  // Modo de solo lectura siempre activo. No se expone ni reutiliza la contraseña del cliente.
-  @Prop({ required: true, default: true, immutable: true }) readOnly!: boolean;
+  // No se expone ni reutiliza la contraseña del cliente. La sesión permite todo lo que el cliente puede hacer.
+  @Prop({ required: true, default: false, immutable: true }) readOnly!: boolean;
 
   @Prop({ required: true, index: true }) startedAt!: Date;
   @Prop({ required: true, index: true }) expiresAt!: Date;

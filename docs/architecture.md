@@ -41,7 +41,7 @@ Módulos implementados: `auth`, `account-management` (usuarios, cuentas y nivele
 - La fase 3 mantiene `accounts.balance` como proyección de saldo actualizada junto al asiento y auditoría en una única transacción. Por eso MongoDB debe ejecutarse como Replica Set, incluso en desarrollo local.
 - Las notas internas del CRM se guardan en `customer_notes` como registros append-only. El portal no tiene endpoints para leerlas; el timeline del CRM combina esas notas con eventos exitosos de auditoría del cliente y su cuenta.
 - Los eventos de auditoría registrarán actor, sujeto afectado, acción, fecha/hora UTC, resultado y contexto suficiente. No guardar contraseñas, tokens ni secretos en logs.
-- La impersonación administrativa será una sesión temporal explícita, revocable y vinculada al administrador y cliente. El registro incluirá inicio, fin/duración, motivo, acciones realizadas y acciones sensibles restringidas. Nunca expone ni reutiliza la contraseña del cliente.
+- La impersonación administrativa será una sesión temporal explícita, revocable y vinculada al administrador y cliente. El registro incluirá inicio, fin/duración, motivo y acciones realizadas. La sesión mantiene el rol del cliente y permite todo lo que ese cliente puede hacer; sigue atribuyendo acciones al administrador. Nunca expone ni reutiliza la contraseña del cliente.
 
 La API conserva `accounts.balance` como proyección y actualiza el saldo junto al asiento del ledger en transacción. Los asientos usan una clave de idempotencia; las correcciones apuntan al movimiento original. Los movimientos normales no comparten un valor nulo en el índice único de `correctionOf`.
 

@@ -80,20 +80,20 @@ Campañas, segmentación por nivel/cliente, límites de frecuencia, dismissals y
 
 ### Fase 12 — Acceso administrativo a cuentas
 
-Impersonación temporal sin conocer la contraseña del cliente. Registrar administrador, cliente, motivo, inicio/fin, duración y acciones; revocar sesiones y restringir operaciones sensibles. La sesión siempre identifica al administrador.
+Impersonación temporal sin conocer la contraseña del cliente. Registrar administrador, cliente, motivo, inicio/fin, duración y acciones; revocar sesiones; la sesión permite todo lo que el cliente puede hacer (no es solo lectura). La sesión siempre identifica al administrador.
 
 Implementado:
 
-- `ImpersonationSession` (`impersonation_sessions`): administrador, cliente, motivo, `startedAt`, `expiresAt`, `endedAt`, `endReason`, `readOnly`, `adminTokenVersion`, `customerTokenVersion`, código de handoff de un solo uso (`handoffHash`/`handoffExpiresAt`/`handoffUsedAt`), `actionCount`, `lastActionAt`, IP/User-Agent opcionales.
+- `ImpersonationSession` (`impersonation_sessions`): administrador, cliente, motivo, `startedAt`, `expiresAt`, `endedAt`, `endReason`, `readOnly:false`, `adminTokenVersion`, `customerTokenVersion`, código de handoff de un solo uso (`handoffHash`/`handoffExpiresAt`/`handoffUsedAt`), `actionCount`, `lastActionAt`, IP/User-Agent opcionales.
 - `POST /api/v1/impersonation/sessions` (MANAGER): crea sesión con motivo obligatorio y duración acotada (`IMPERSONATION_TTL_MINUTES`, `IMPERSONATION_MAX_TTL_MINUTES`); no requiere ni expone la contraseña del cliente; devuelve `handoffCode` de vida corta y `portalUrl`. Revoca sesiones activas previas del mismo admin+cliente.
 - `GET /api/v1/impersonation/sessions` (`?status=active|ended|all`), `GET /api/v1/impersonation/sessions/:id`, `POST /api/v1/impersonation/sessions/:id/end` (MANAGER, revocar).
-- `POST /api/v1/auth/impersonation/exchange`: intercambio público de `handoffCode` (un solo uso) por token de acceso de solo lectura. No crea sesión de refresh.
+- `POST /api/v1/auth/impersonation/exchange`: intercambio público de `handoffCode` (un solo uso) por token de acceso temporal. No crea sesión de refresh.
 - `GET /api/v1/auth/impersonation/context` y `POST /api/v1/auth/impersonation/end` (token de impersonación).
 - Token JWT con `sub`/`role` del cliente + claims `imp: { sessionId, adminId, adminRole, adminVer }`; TTL acotado a la sesión. `JwtAuthGuard` revalida sesión activa y administrador activo en cada request.
-- **Solo lectura:** toda operación mutante (POST/PATCH/PUT/DELETE) está bloqueada (`403`) salvo `POST /auth/impersonation/end`. WebSocket `/chat` no se permite en impersonación.
+- **Mismos permisos que el cliente:** la sesión mantiene `role=CUSTOMER`; puede hacer todo lo que ese cliente puede hacer. No permite operaciones que el cliente no puede, ni acciones administrativas; `POST /auth/impersonation/end` permite cerrar la propia sesión. No es solo lectura.
 - **Auditoría:** la acción se atribuye siempre al administrador; se registra `impersonationSessionId`, `impersonatedCustomerId`, `impersonation`, `impersonatedRole`. Eventos `impersonation.start`, `impersonation.exchange`, `impersonation.access`, `impersonation.end`. `AuditService.impersonationSummary` / `listImpersonationActions`.
 - **CRM:** botón "Acceder como cliente" en el perfil (solo MANAGER, cliente activo) con modal de motivo + duración; abre el portal en pestaña nueva; sección "Accesos" con sesiones, estado, acciones, duración y "Revocar".
-- **Portal:** entrada `?impersonation=<handoffCode>`, recepción de token, sesión de solo lectura, banner con administrador/motivo/vencimiento y "Salir"; no usa refresh normal ni contraseña del cliente; chat deshabilitado.
+- **Portal:** entrada `?impersonation=<handoffCode>`, recepción de token, sesión temporal, banner con administrador/motivo/vencimiento y "Salir"; no usa refresh normal ni contraseña del cliente; chat habilitado como para el cliente.
 
 ### Fase 13 — QA y producción
 

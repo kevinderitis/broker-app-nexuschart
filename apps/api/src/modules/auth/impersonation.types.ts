@@ -9,5 +9,3 @@ export interface ImpersonationClaims {
   adminRole: Role;
   adminVer: number;
 }
-
-export const IMPERSONATION_READ_ONLY_MESSAGE = 'Sesión de impersonación de solo lectura: no se permiten operaciones sensibles.';

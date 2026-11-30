@@ -5,16 +5,11 @@ import { Model, Types } from 'mongoose';
 import { User } from './user.schema';
 import { Role } from './roles';
 import { ImpersonationSession } from './impersonation-session.schema';
-import { ImpersonationClaims, IMPERSONATION_READ_ONLY_MESSAGE } from './impersonation.types';
+import { ImpersonationClaims } from './impersonation.types';
 import { AuditService } from '../audit/audit.service';
 
 export interface TokenClaims { sub: string; role: Role; ver: number; imp?: ImpersonationClaims; }
 export const CurrentUser = createParamDecorator((_data: unknown, ctx: ExecutionContext): TokenClaims => ctx.switchToHttp().getRequest().user);
-
-// Rutas que una sesión de impersonación (solo lectura) puede invocar con métodos no-GET.
-const IMPERSONATION_WRITE_ALLOWLIST = [
-  '/auth/impersonation/end',
-];
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -37,7 +32,6 @@ export class JwtAuthGuard implements CanActivate {
       if (!active) throw new UnauthorizedException();
 
       if (claims.imp) await this.assertActiveImpersonation(claims);
-      this.assertReadOnly(request, claims);
       if (claims.imp) await this.auditImpersonation(request, claims);
 
       request.user = claims;
@@ -80,14 +74,4 @@ export class JwtAuthGuard implements CanActivate {
     });
   }
 
-  // Sesión de impersonación = solo lectura. Bloquear toda operación mutante salvo fin explícito.
-  private assertReadOnly(request: { method?: string; originalUrl?: string; url?: string; baseUrl?: string; path?: string }, claims: TokenClaims) {
-    if (!claims.imp) return;
-    const method = (request.method ?? 'GET').toUpperCase();
-    if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return;
-    const rawUrl = (request.originalUrl ?? request.url ?? request.path ?? '').split('?')[0];
-    const url = rawUrl.replace(/^\/api\/v1/, '');
-    if (IMPERSONATION_WRITE_ALLOWLIST.some((route) => url === route || url.endsWith(route))) return;
-    throw new ForbiddenException(IMPERSONATION_READ_ONLY_MESSAGE);
-  }
 }

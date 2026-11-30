@@ -68,10 +68,10 @@ export default function ImpersonationStarter({ customerId, customerName }: { cus
     <button type="button" className="secondary-button" onClick={() => setOpen(true)}>Acceder como cliente</button>
     {open && <Modal title={`Acceder como cliente${customerName ? `: ${customerName}` : ''}`} onClose={() => setOpen(false)}>
       <form className="management-panel level-form modal-form" onSubmit={submit}>
-        <p className="subtle">Se creará una <strong>sesión temporal de solo lectura</strong>. No se conoce ni se usa la contraseña del cliente. La sesión siempre identifica al administrador y queda registrada con motivo, inicio, fin, duración y acciones. Se abrirá el portal del cliente en una pestaña nueva.</p>
+        <p className="subtle">Se creará una <strong>sesión temporal</strong>. No se conoce ni se usa la contraseña del cliente. El acceso permite hacer todo lo que ese cliente puede hacer; la sesión siempre identifica al administrador y queda registrada con motivo, inicio, fin, duración y acciones. Se abrirá el portal del cliente en una pestaña nueva.</p>
         <label>Motivo (obligatorio)<textarea required minLength={3} maxLength={500} rows={3} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Ej.: revisar estado de cuenta reportado por el cliente"/></label>
         <label>Duración<select value={ttlMinutes} onChange={(event) => setTtlMinutes(Number(event.target.value))}>{TTL_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
-        <p className="form-help">Las operaciones sensibles están restringidas en modo impersonación; no se permiten cambios.</p>
+        <p className="form-help">La sesión permite todo lo que el cliente puede hacer; las acciones quedan auditadas y atribuidas al administrador.</p>
         {start.isError && <p className="error-message">{mutationErrorMessage(start.error, 'No se pudo iniciar la impersonación')}</p>}
         <div className="form-actions">
           <button type="button" className="secondary-button" onClick={() => setOpen(false)}>Cancelar</button>

@@ -7,6 +7,7 @@ import { Role } from '../auth/roles';
 import { Team } from '../leads/team.schema';
 import { Conversation, ConversationDocument } from './conversation.schema';
 import { Message, MessageDocument } from './message.schema';
+import type { AuditActor } from '../audit/audit.service';
 
 @Injectable()
 export class CommunicationsService {
@@ -18,7 +19,7 @@ export class CommunicationsService {
     private readonly jwt: JwtService,
   ) {}
 
-  async createConversation(customerId: string, subject: string, actor: { sub: string; role: Role }) {
+  async createConversation(customerId: string, subject: string, actor: AuditActor) {
     if (actor.role === Role.CUSTOMER && actor.sub !== customerId) throw new ForbiddenException('No autorizado');
     if (actor.role !== Role.CUSTOMER && actor.role !== Role.MANAGER && actor.role !== Role.TEAM_LEADER && actor.role !== Role.OPERATOR) throw new ForbiddenException('No autorizado');
     // Cada cliente tiene una única conversación: si existe, se reutiliza (reabriéndola si estaba cerrada).
@@ -41,7 +42,7 @@ export class CommunicationsService {
     return this.conversationView(conversation);
   }
 
-  async listConversations(actor: { sub: string; role: Role }, status?: string, assigned?: string) {
+  async listConversations(actor: AuditActor, status?: string, assigned?: string) {
     const filter: Record<string, unknown> = {};
     if (actor.role === Role.CUSTOMER) filter.customerId = new Types.ObjectId(actor.sub);
     else if (actor.role === Role.OPERATOR) {
@@ -66,14 +67,14 @@ export class CommunicationsService {
     }).map((row) => this.conversationView(row as Record<string, any>));
   }
 
-  async getConversation(id: string, actor: { sub: string; role: Role }) {
+  async getConversation(id: string, actor: AuditActor) {
     const conversation = await this.conversations.findById(id).populate('customerId', 'email firstName lastName').populate('assignedTo', 'email firstName lastName').lean();
     if (!conversation) throw new NotFoundException('Conversación no encontrada');
     await this.assertAccess(conversation as Record<string, any>, actor);
     return this.conversationView(conversation as Record<string, any>);
   }
 
-  async listMessages(conversationId: string, actor: { sub: string; role: Role }, limit = 10, before?: string) {
+  async listMessages(conversationId: string, actor: AuditActor, limit = 10, before?: string) {
     const conversation = await this.conversations.findById(conversationId).lean();
     if (!conversation) throw new NotFoundException('Conversación no encontrada');
     await this.assertAccess(conversation as Record<string, any>, actor);
@@ -95,7 +96,7 @@ export class CommunicationsService {
     return rows.map((row) => this.messageView(row as Record<string, any>));
   }
 
-  async sendMessage(conversationId: string, actor: { sub: string; role: Role }, body: string, internal = false) {
+  async sendMessage(conversationId: string, actor: AuditActor, body: string, internal = false) {
     if (!body || body.trim().length === 0 || body.length > 4000) throw new UnprocessableEntityException('Mensaje inválido');
     const conversation = await this.conversations.findById(conversationId).lean();
     if (!conversation) throw new NotFoundException('Conversación no encontrada');
@@ -117,7 +118,7 @@ export class CommunicationsService {
     return conversation.status === 'CLOSED' ? { ...view, reopened: true } : view;
   }
 
-  async assign(conversationId: string, operatorId: string | null, actor: { sub: string; role: Role }) {
+  async assign(conversationId: string, operatorId: string | null, actor: AuditActor) {
     if (actor.role === Role.CUSTOMER) throw new ForbiddenException('No autorizado');
     const conversation = await this.conversations.findById(conversationId).lean();
     if (!conversation) throw new NotFoundException('Conversación no encontrada');
@@ -130,7 +131,7 @@ export class CommunicationsService {
     return this.getConversation(conversationId, actor);
   }
 
-  async updateStatus(conversationId: string, status: 'OPEN' | 'PENDING' | 'CLOSED', actor: { sub: string; role: Role }) {
+  async updateStatus(conversationId: string, status: 'OPEN' | 'PENDING' | 'CLOSED', actor: AuditActor) {
     if (actor.role === Role.CUSTOMER && status !== 'CLOSED') throw new ForbiddenException('No autorizado');
     const conversation = await this.conversations.findById(conversationId).lean();
     if (!conversation) throw new NotFoundException('Conversación no encontrada');
@@ -157,7 +158,7 @@ export class CommunicationsService {
     }
   }
 
-  private async assertAccess(conversation: Record<string, any>, actor: { sub: string; role: Role }) {
+  private async assertAccess(conversation: Record<string, any>, actor: AuditActor) {
     if (actor.role === Role.MANAGER) return;
     if (actor.role === Role.CUSTOMER) {
       if (String(conversation.customerId?._id ?? conversation.customerId) !== actor.sub) throw new ForbiddenException('No autorizado');

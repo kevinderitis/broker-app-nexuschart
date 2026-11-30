@@ -36,7 +36,7 @@ export class ImpersonationController {
 export class ImpersonationAuthController {
   constructor(private readonly impersonation: ImpersonationService) {}
 
-  // Intercambio público de código de un solo uso por token de solo lectura. No expone credenciales del cliente.
+  // Intercambio público de código de un solo uso por token de impersonación. No expone credenciales del cliente.
   @Post('exchange')
   @HttpCode(200)
   exchange(@Body() dto: ExchangeImpersonationDto) { return this.impersonation.exchange(dto); }
