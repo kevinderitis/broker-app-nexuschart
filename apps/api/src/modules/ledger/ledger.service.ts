@@ -106,7 +106,7 @@ export class LedgerService {
   }
 
   async listForCustomer(userId: string, page?: string, pageSize?: string) {
-    const account = await this.accounts.findOne({ userId }).select('_id').lean();
+    const account = await this.accounts.findOne({ userId: new Types.ObjectId(userId) }).select('_id').lean();
     if (!account) throw new NotFoundException('No se encontró una cuenta asociada a este cliente');
     return this.list({ accountId: String(account._id), page, pageSize });
   }
