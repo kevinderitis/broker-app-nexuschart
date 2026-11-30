@@ -73,7 +73,7 @@
 @media(max-width:760px){.market-instrument-header{gap:15px;padding:13px}.market-asset-select{width:100%;min-width:0}.market-asset-select select{width:100%;min-width:0}.market-instrument-quote strong{font-size:18px}.market-ohlc-strip{width:100%;margin-left:0;justify-content:space-between}.market-chart-toolbar{align-items:flex-start;flex-direction:column;padding:8px 10px}.price-chart-frame{height:clamp(300px,50vh,480px)}.market-chart-footer{flex-direction:column;gap:5px}.market-page-heading{align-items:flex-start;flex-direction:column}}
 
 
-.chat-layout { display: grid; grid-template-columns: 300px 1fr; gap: 0; min-height: 560px; border: 1px solid #2a2e39; border-radius: 12px; overflow: hidden; background: #0b0e11; }
+.chat-layout { display: grid; grid-template-columns: 300px 1fr; gap: 0; height: 640px; border: 1px solid #2a2e39; border-radius: 12px; overflow: hidden; background: #0b0e11; }
 .chat-sidebar { display: grid; grid-template-rows: auto auto 1fr; gap: 10px; padding: 14px; background: #131722; border-right: 1px solid #2a2e39; }
 .chat-filters { display: grid; gap: 8px; }
 .chat-filters select { height: 34px; border: 1px solid #2a2e39; border-radius: 8px; background: #1e222d; color: #e8edf6; padding: 0 10px; font-size: 12px; }
@@ -108,3 +108,6 @@
 .chat-filter-btn { width: 34px; height: 34px; border: 1px solid #2a2e39; border-radius: 8px; background: #1e222d; color: #e8edf6; cursor: pointer; }
 .chat-filter-popover { display: grid; gap: 8px; padding: 8px; border: 1px solid #2a2e39; border-radius: 8px; background: #131722; }
 .chat-messages { max-height: 55vh; }
+
+.chat-list-item small { color: #8190a4; }
+.chat-list-item .unread { color: #ff6b6b; font-weight: 700; }

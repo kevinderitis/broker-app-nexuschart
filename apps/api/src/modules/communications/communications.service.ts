@@ -21,7 +21,15 @@ export class CommunicationsService {
   async createConversation(customerId: string, subject: string, actor: { sub: string; role: Role }) {
     if (actor.role === Role.CUSTOMER && actor.sub !== customerId) throw new ForbiddenException('No autorizado');
     if (actor.role !== Role.CUSTOMER && actor.role !== Role.MANAGER && actor.role !== Role.TEAM_LEADER && actor.role !== Role.OPERATOR) throw new ForbiddenException('No autorizado');
-    const conversation = await this.conversations.create({ customerId: new Types.ObjectId(customerId), subject: subject?.trim() ?? '', status: 'OPEN', lastMessageAt: new Date() });
+    if (actor.role === Role.CUSTOMER) {
+      const existing = await this.conversations.findOne({ customerId: new Types.ObjectId(customerId), status: { $in: ['OPEN', 'PENDING'] } }).sort({ updatedAt: -1 });
+      if (existing) {
+        await this.conversations.updateOne({ _id: existing._id }, { $set: { lastMessageAt: new Date() } });
+        const populated = await this.conversations.findById(existing._id).populate('customerId', 'email firstName lastName').populate('assignedTo', 'email firstName lastName').lean();
+        return this.conversationView(populated as Record<string, any>);
+      }
+    }
+    const conversation = await this.conversations.create({ customerId: new Types.ObjectId(customerId), subject: subject?.trim() ?? '', status: 'OPEN', lastMessageAt: new Date(), unreadCount: 0 });
     return this.conversationView(conversation);
   }
 
@@ -51,11 +59,16 @@ export class CommunicationsService {
     return this.conversationView(conversation as Record<string, any>);
   }
 
-  async listMessages(conversationId: string, actor: { sub: string; role: Role }) {
+  async listMessages(conversationId: string, actor: { sub: string; role: Role }, limit = 10, before?: string) {
     const conversation = await this.conversations.findById(conversationId).lean();
     if (!conversation) throw new NotFoundException('Conversación no encontrada');
     await this.assertAccess(conversation as Record<string, any>, actor);
-    const rows = await this.messages.find({ conversationId: new Types.ObjectId(conversationId) }).sort({ createdAt: 1 }).lean();
+    const filter: Record<string, unknown> = { conversationId: new Types.ObjectId(conversationId) };
+    if (before) filter.createdAt = { $lt: new Date(before) };
+    const rows = await this.messages.find(filter).sort({ createdAt: -1 }).limit(limit).lean();
+    rows.reverse();
+    // mark as read for staff
+    if (actor.role !== Role.CUSTOMER) await this.conversations.updateOne({ _id: conversationId }, { $set: { unreadCount: 0 } });
     return rows.map((row) => this.messageView(row as Record<string, any>));
   }
 
@@ -66,7 +79,10 @@ export class CommunicationsService {
     await this.assertAccess(conversation as Record<string, any>, actor);
     if (internal && actor.role === Role.CUSTOMER) throw new ForbiddenException('No autorizado');
     const message = await this.messages.create({ conversationId: new Types.ObjectId(conversationId), senderId: new Types.ObjectId(actor.sub), senderRole: actor.role, body: body.trim(), internal: Boolean(internal) });
-    await this.conversations.updateOne({ _id: conversationId }, { $set: { lastMessageAt: new Date() } });
+    const update: Record<string, unknown> = { lastMessageAt: new Date() };
+    if (conversation.status === 'CLOSED') update.status = 'OPEN';
+    if (actor.role === Role.CUSTOMER) update.$inc = { unreadCount: 1 };
+    await this.conversations.updateOne({ _id: conversationId }, update);
     return this.messageView(message.toObject() as Record<string, any>);
   }
 
@@ -128,6 +144,7 @@ export class CommunicationsService {
       status: row.status,
       subject: row.subject ?? '',
       lastMessageAt: row.lastMessageAt ?? row.updatedAt,
+      unreadCount: row.unreadCount ?? 0,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };

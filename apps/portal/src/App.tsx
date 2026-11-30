@@ -195,16 +195,14 @@ export default function App() {
 
   async function sendChat() {
     if (!chatBody.trim()) return;
-    if (!chatConvId) {
-      // create conversation
-      try {
-        const { data } = await api.post<{ id: string }>('/conversations', { subject: 'Soporte' });
-        setChatConvId(data.id);
-      } catch { return; }
-    }
     setChatSending(true);
     try {
-      const targetId = chatConvId;
+      let targetId = chatConvId;
+      if (!targetId) {
+        const { data } = await api.post<{ id: string }>('/conversations', { subject: 'Soporte' });
+        targetId = data.id;
+        setChatConvId(data.id);
+      }
       if (!targetId) return;
       if (chatSocketRef.current?.connected) {
         chatSocketRef.current.emit('message', { conversationId: targetId, body: chatBody.trim(), internal: false });

@@ -10,6 +10,7 @@ export class Conversation {
   @Prop({ required: true, enum: ['OPEN', 'PENDING', 'CLOSED'], default: 'OPEN', index: true }) status!: string;
   @Prop({ trim: true, maxlength: 200, default: '' }) subject!: string;
   @Prop() lastMessageAt?: Date;
+  @Prop({ default: 0 }) unreadCount?: number;
 }
 
 export const ConversationSchema = SchemaFactory.createForClass(Conversation);

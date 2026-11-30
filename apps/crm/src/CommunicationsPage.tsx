@@ -3,24 +3,40 @@ import { io, Socket } from 'socket.io-client';
 import { useEffect, useRef, useState } from 'react';
 import { api, getAccessToken } from './auth';
 
-type Conversation = { id: string; customerId: string; customer: { id: string; email: string; firstName: string; lastName: string } | null; assignedTo: { id: string; email: string; firstName: string; lastName: string } | null; status: string; subject: string; lastMessageAt: string; createdAt: string; };
+type Conversation = { id: string; customerId: string; customer: { id: string; email: string; firstName: string; lastName: string } | null; assignedTo: { id: string; email: string; firstName: string; lastName: string } | null; status: string; subject: string; lastMessageAt: string; createdAt: string; unreadCount: number; };
 type Message = { id: string; conversationId: string; senderId: string; senderRole: string; body: string; internal: boolean; createdAt: string; };
 
 export default function CommunicationsPage() {
   const queryClient = useQueryClient();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedIdRef = useRef<string | null>(null);
   const [statusFilter, setStatusFilter] = useState('');
   const [assignedFilter, setAssignedFilter] = useState('');
   const [body, setBody] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
-  const [internal, setInternal] = useState(false);
   const [sending, setSending] = useState(false);
   const socketRef = useRef<Socket | null>(null);
 
   const conversations = useQuery({ queryKey: ['conversations', statusFilter, assignedFilter], queryFn: async () => (await api.get<Conversation[]>('/conversations', { params: { status: statusFilter || undefined, assigned: assignedFilter || undefined } })).data, refetchInterval: 15_000 });
 
-  const messages = useQuery({ queryKey: ['conversation-messages', selectedId], queryFn: async () => (await api.get<Message[]>(`/conversations/${selectedId}/messages`)).data, enabled: Boolean(selectedId), refetchInterval: 10_000 });
+  const [threadMessages, setThreadMessages] = useState<Message[]>([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => { selectedIdRef.current = selectedId; }, [selectedId]);
+  useEffect(() => { if (messagesEndRef.current) messagesEndRef.current.scrollIntoView({ behavior: 'smooth' }); }, [threadMessages]);
+
+  useEffect(() => {
+    if (!selectedId) { setThreadMessages([]); setHasMore(false); return; }
+    api.get<Message[]>(`/conversations/${selectedId}/messages`, { params: { limit: 10 } }).then(({ data }) => {
+      setThreadMessages(data);
+      setHasMore(data.length === 10);
+    }).catch(() => undefined);
+  }, [selectedId]);
+
+  // socket append
+  // (handled in socket effect below)
 
   // WebSocket
   useEffect(() => {
@@ -30,11 +46,7 @@ export default function CommunicationsPage() {
       socket = io('/chat', { auth: { token }, transports: ['websocket', 'polling'] });
       socketRef.current = socket;
       socket.on('message', (msg: Message) => {
-        queryClient.setQueryData<Message[]>(['conversation-messages', msg.conversationId], (current) => {
-          if (!current) return [msg];
-          if (current.some((m) => m.id === msg.id)) return current;
-          return [...current, msg];
-        });
+        if (msg.conversationId === selectedIdRef.current) setThreadMessages((current) => current.some((m) => m.id === msg.id) ? current : [...current, msg]);
         queryClient.invalidateQueries({ queryKey: ['conversations'] });
       });
       socket.on('notification', () => {
@@ -57,10 +69,10 @@ export default function CommunicationsPage() {
     setSending(true);
     try {
       if (socketRef.current?.connected) {
-        socketRef.current.emit('message', { conversationId: selectedId, body: body.trim(), internal });
+        socketRef.current.emit('message', { conversationId: selectedId, body: body.trim(), internal: false });
         setBody('');
       } else {
-        const msg = await api.post<Message>(`/conversations/${selectedId}/messages`, { body: body.trim(), internal });
+        const msg = await api.post<Message>(`/conversations/${selectedId}/messages`, { body: body.trim(), internal: false });
         queryClient.setQueryData<Message[]>(['conversation-messages', selectedId], (current) => [...(current ?? []), msg.data]);
         setBody('');
       }
@@ -100,7 +112,7 @@ export default function CommunicationsPage() {
             }).map((conv) => (
               <button key={conv.id} className={`chat-list-item ${selectedId === conv.id ? 'active' : ''}`} onClick={() => setSelectedId(conv.id)}>
                 <strong>{conv.customer ? `${conv.customer.firstName} ${conv.customer.lastName}` : 'Cliente'}</strong>
-                <small>{conv.subject || 'Sin asunto'} · {conv.status}</small>
+                <small>{conv.subject || 'Sin asunto'} · {conv.status}{conv.unreadCount ? ` · ${conv.unreadCount} sin leer` : ''}</small>
                 <small>{new Date(conv.lastMessageAt).toLocaleString('es')}</small>
               </button>
             ))}
@@ -116,16 +128,18 @@ export default function CommunicationsPage() {
                 </div>
               </div>
               <div className="chat-messages">
-                {(messages.data ?? []).map((m) => (
+                <div ref={messagesEndRef} />
+                {hasMore && <button className="secondary-button" disabled={loadingMore} onClick={async () => { if (!selectedId || !threadMessages.length) return; setLoadingMore(true); try { const before = threadMessages[0].createdAt; const { data } = await api.get<Message[]>(`/conversations/${selectedId}/messages`, { params: { limit: 10, before } }); setThreadMessages((prev) => [...data, ...prev]); setHasMore(data.length === 10); } finally { setLoadingMore(false); } }}>{loadingMore ? 'Cargando…' : 'Cargar más'}</button>}
+                {threadMessages.map((m) => (
                   <div key={m.id} className={`chat-message ${m.senderRole === 'CUSTOMER' ? 'from-customer' : 'from-staff'} ${m.internal ? 'internal' : ''}`}>
                     <div className="chat-meta">{m.senderRole}{m.internal ? ' · NOTA INTERNA' : ''} · {new Date(m.createdAt).toLocaleString('es')}</div>
                     <div className="chat-body">{m.body}</div>
                   </div>
                 ))}
-                {!messages.data?.length && <p className="empty-note">Sin mensajes todavía.</p>}
+                {!threadMessages.length && <p className="empty-note">Sin mensajes todavía.</p>}
+                <div ref={messagesEndRef} />
               </div>
               <div className="chat-composer">
-                <label className="checkbox-label"><input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} /> Nota interna</label>
                 <div className="chat-input-row">
                   <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Escribe un mensaje…" rows={1} />
                   <button className="chat-send-btn" disabled={sending || !body.trim()} onClick={() => void send()} aria-label="Enviar">

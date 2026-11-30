@@ -25,7 +25,7 @@ export class CommunicationsController {
   get(@Param('id') id: string, @CurrentUser() actor: TokenClaims) { return this.comms.getConversation(id, actor); }
 
   @Get(':id/messages') @RequireRoles(Role.MANAGER, Role.TEAM_LEADER, Role.OPERATOR, Role.CUSTOMER)
-  messages(@Param('id') id: string, @CurrentUser() actor: TokenClaims) { return this.comms.listMessages(id, actor); }
+  messages(@Param('id') id: string, @Query('limit') limit: string | undefined, @Query('before') before: string | undefined, @CurrentUser() actor: TokenClaims) { return this.comms.listMessages(id, actor, limit ? Number(limit) : 10, before); }
 
   @Post(':id/messages') @RequireRoles(Role.MANAGER, Role.TEAM_LEADER, Role.OPERATOR, Role.CUSTOMER)
   send(@Param('id') id: string, @Body() body: { body: string; internal?: boolean }, @CurrentUser() actor: TokenClaims) {

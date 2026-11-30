@@ -216,10 +216,10 @@ function Dashboard({ user }: { user: SessionUser }) {
     { label: 'Risk Management', icon: ShieldCheck, path: '/risk', enabled: manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR' },
     { label: 'Mercado', icon: ChartNoAxesCombined, path: '/market', enabled: true },
     { label: 'Niveles de cuenta', icon: Building2, path: '/account-levels', enabled: manager },
-    { label: 'Comunicaciones', icon: CircleHelp, path: '/communications', enabled: true },
+    { label: 'Chat', icon: CircleHelp, path: '/communications', enabled: true },
   ];
   const customerProfileId = location.pathname.match(/^\/customers\/([^/]+)$/)?.[1];
-  const pageTitle = customerProfileId ? 'Perfil del cliente' : location.pathname === '/customers' ? 'Clientes' : location.pathname === '/teams' ? 'Equipos' : location.pathname === '/account-levels' ? 'Niveles de cuenta' : location.pathname === '/operations' ? 'Operaciones' : location.pathname === '/risk' ? 'Risk Management' : location.pathname === '/market' ? 'Mercado' : location.pathname === '/communications' ? 'Comunicaciones' : 'Dashboard';
+  const pageTitle = customerProfileId ? 'Perfil del cliente' : location.pathname === '/customers' ? 'Clientes' : location.pathname === '/teams' ? 'Equipos' : location.pathname === '/account-levels' ? 'Niveles de cuenta' : location.pathname === '/operations' ? 'Operaciones' : location.pathname === '/risk' ? 'Risk Management' : location.pathname === '/market' ? 'Mercado' : location.pathname === '/communications' ? 'Chat' : 'Dashboard';
   let pageContent;
   if (customerProfileId && (manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR')) pageContent = <CustomerProfilePage customerId={customerProfileId} role={user.role}/>;
   else if (location.pathname === '/customers' && (manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR')) pageContent = <CustomersPage role={user.role}/>;
