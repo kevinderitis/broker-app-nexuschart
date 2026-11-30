@@ -483,14 +483,15 @@ export default function App() {
   }
 
   async function confirmOrder() {
-    if (!orderConfirm.instrumentId) return;
+    if (!orderConfirm.instrumentId) {
+      setOrderConfirm(prev => ({ ...prev, submitting: false, error: 'No hay instrumento seleccionado.' }));
+      return;
+    }
     if (!account?.account?.id) {
       setOrderConfirm(prev => ({ ...prev, submitting: false, error: 'No hay una cuenta asociada a este cliente.' }));
       return;
     }
     setOrderConfirm(prev => ({ ...prev, submitting: true, error: null }));
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
     try {
       const dto: any = {
         accountId: account.account.id,
@@ -506,18 +507,15 @@ export default function App() {
       if (orderConfirm.orderType !== 'MARKET' && orderConfirm.triggerPrice != null) dto.triggerPrice = Number(orderConfirm.triggerPrice);
       if (orderConfirm.stopLoss) dto.stopLoss = Number(orderConfirm.stopLoss);
       if (orderConfirm.takeProfit) dto.takeProfit = Number(orderConfirm.takeProfit);
-      await api.post('/positions', dto, { signal: controller.signal });
-      clearTimeout(timeout);
+      await api.post('/positions', dto);
       setOrderConfirm(prev => ({ ...prev, open: false, submitting: false }));
       void refreshPositions();
     } catch (caught: any) {
-      clearTimeout(timeout);
-      if (caught.name === 'AbortError') {
-        setOrderConfirm(prev => ({ ...prev, submitting: false, error: 'La orden tardó demasiado. Intenta de nuevo.' }));
-      } else {
-        const msg = caught.response?.data?.message || caught.message || 'No se pudo crear la orden';
-        setOrderConfirm(prev => ({ ...prev, submitting: false, error: msg }));
-      }
+      const msg = caught.response?.data?.message || caught.message || 'No se pudo crear la orden';
+      setOrderConfirm(prev => ({ ...prev, submitting: false, error: msg }));
+    } finally {
+      // Safety net: siempre liberar submitting después de 15 segundos aunque falle todo
+      setTimeout(() => setOrderConfirm(prev => ({ ...prev, submitting: false })), 15000);
     }
   }
 
