@@ -18,7 +18,7 @@ interface PositionItem { id: string; symbol: string; side: 'LONG' | 'SHORT'; vol
 interface CustomerAccount { id: string; email: string; firstName: string; lastName: string; status: string; account: { id: string; accountNumber: string; balance: string; currency: string; status: string; level: null | { name: string; description: string; badgeColor: string; benefits: string[]; limits: Record<string, unknown> | null }; individualLimits: Record<string, unknown> | null }; }
 interface MarketAsset { id: string; symbol: string; name: string; currentPrice: number | null; }
 interface MarketOhlc { asset: string; provider: string; vsCurrency: string; days: number; granularity: string; candles: PriceCandle[]; }
-interface PortalNotification { id: string; type: string; title: string; body: string; action: string; status: string; createdAt: string; }
+interface PortalNotification { id: string; type: string; title: string; body: string; action: string; actionUrl: string; status: string; createdAt: string; }
 interface MarketPrice { id: string; price: number | null; change24h: number | null; }
 
 type Section = 'dashboard' | 'chart' | 'positions' | 'trades' | 'deposits';
@@ -419,13 +419,13 @@ export default function App() {
             <div className="portal-notif-header"><strong>Notificaciones</strong><button onClick={() => setNotificationsOpen(false)}>×</button></div>
             <div className="portal-notif-list">
               {notifications.map((n) => (
-                <div key={n.id} className={`portal-notif-item ${n.status === 'UNREAD' ? 'unread' : ''}`} onClick={() => { if (n.action) { const target = n.action === 'chart' || n.action === 'market' ? 'chart' : n.action === 'positions' ? 'positions' : n.action === 'trades' ? 'trades' : n.action === 'deposits' ? 'deposits' : 'dashboard'; setSection(target as Section); } api.post(`/notifications/${n.id}/read`).catch(() => undefined); setNotifications((prev) => prev.map((x) => x.id === n.id ? { ...x, status: 'READ' } : x)); setUnreadNotifications((c) => Math.max(0, c - 1)); setNotificationsOpen(false); }} style={{ cursor: n.action ? 'pointer' : 'default' }}>
+                <div key={n.id} className={`portal-notif-item ${n.status === 'UNREAD' ? 'unread' : ''}`} onClick={() => { if (n.actionUrl) { window.open(n.actionUrl, '_blank', 'noopener,noreferrer'); } else if (n.action) { const target = n.action === 'chart' || n.action === 'market' ? 'chart' : n.action === 'positions' ? 'positions' : n.action === 'trades' ? 'trades' : n.action === 'deposits' ? 'deposits' : 'dashboard'; setSection(target as Section); } api.post(`/notifications/${n.id}/read`).catch(() => undefined); setNotifications((prev) => prev.map((x) => x.id === n.id ? { ...x, status: 'READ' } : x)); setUnreadNotifications((c) => Math.max(0, c - 1)); setNotificationsOpen(false); }} style={{ cursor: (n.action || n.actionUrl) ? 'pointer' : 'default' }}>
                   <div className="portal-notif-top">
                     <strong>{n.title}</strong>
                     <button className="portal-notif-close" onClick={(e) => { e.stopPropagation(); api.post(`/notifications/${n.id}/dismiss`).catch(() => undefined); setNotifications((prev) => prev.filter((x) => x.id !== n.id)); setUnreadNotifications((c) => Math.max(0, c - (n.status === 'UNREAD' ? 1 : 0))); }} aria-label="Eliminar">×</button>
                   </div>
                   <p>{n.body}</p>
-                  {n.action && <small className="portal-notif-action">Ir a {n.action}</small>}
+
                   <small>{new Date(n.createdAt).toLocaleString('es')}</small>
                 </div>
               ))}

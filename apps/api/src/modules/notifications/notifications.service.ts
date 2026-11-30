@@ -49,7 +49,7 @@ export class NotificationsService {
   }
 
 
-  async broadcast(actor: { sub: string; role: Role }, dto: { title: string; body: string; type: string; segment: string; levelId?: string; customerIds?: string[]; action?: string }) {
+  async broadcast(actor: { sub: string; role: Role }, dto: { title: string; body: string; type: string; segment: string; levelId?: string; customerIds?: string[]; action?: string; actionUrl?: string }) {
     if (actor.role !== Role.MANAGER && actor.role !== Role.TEAM_LEADER && actor.role !== Role.OPERATOR) throw new UnprocessableEntityException('No autorizado');
     const recipients = await this.resolveRecipients(actor, dto);
     if (recipients.length === 0) throw new UnprocessableEntityException('No hay destinatarios');
@@ -59,6 +59,7 @@ export class NotificationsService {
       body: dto.body,
       type: dto.type,
       action: dto.action ?? '',
+      actionUrl: dto.actionUrl ?? '',
       segment: dto.segment,
       levelId: dto.levelId ? new Types.ObjectId(dto.levelId) : null,
       customerIds: (dto.customerIds ?? []).map((id) => new Types.ObjectId(id)),
@@ -71,6 +72,7 @@ export class NotificationsService {
       title: dto.title,
       body: dto.body,
       action: dto.action ?? '',
+      actionUrl: dto.actionUrl ?? '',
       status: 'UNREAD',
       campaignId: campaign._id,
     }));
@@ -128,6 +130,7 @@ export class NotificationsService {
       title: row.title,
       body: row.body,
       action: row.action ?? '',
+      actionUrl: row.actionUrl ?? '',
       status: row.status,
       campaignId: row.campaignId ? String(row.campaignId) : null,
       expiresAt: row.expiresAt ?? null,

@@ -21,11 +21,12 @@ export default function NotificationsPage() {
   const [type, setType] = useState('INFO');
   const [segment, setSegment] = useState('CUSTOMERS');
   const [action, setAction] = useState('');
+  const [actionUrl, setActionUrl] = useState('');
   const campaigns = useQuery({ queryKey: ['notification-campaigns'], queryFn: async () => (await api.get('/notifications/campaigns')).data });
 
   const broadcast = useMutation({
-    mutationFn: async () => (await api.post('/notifications/broadcast', { title, body, type, segment, action: action || undefined })).data,
-    onSuccess: async () => { setTitle(''); setBody(''); setAction(''); await queryClient.invalidateQueries({ queryKey: ['notification-campaigns'] }); },
+    mutationFn: async () => (await api.post('/notifications/broadcast', { title, body, type, segment, action: action || undefined, actionUrl: actionUrl || undefined })).data,
+    onSuccess: async () => { setTitle(''); setBody(''); setAction(''); setActionUrl(''); await queryClient.invalidateQueries({ queryKey: ['notification-campaigns'] }); },
   });
 
   return (
@@ -38,6 +39,7 @@ export default function NotificationsPage() {
           <label>Tipo<select value={type} onChange={(e) => setType(e.target.value)}><option value="INFO">Info</option><option value="PROMOTION">Promoción</option><option value="SYSTEM">Sistema</option></select></label>
           <label>Segmento<select value={segment} onChange={(e) => setSegment(e.target.value)}><option value="ALL">Todos</option><option value="CUSTOMERS">Clientes</option><option value="OPERATORS">Operadores</option><option value="TEAM_LEADERS">Team leaders</option><option value="MANAGERS">Managers</option></select></label>
           <label>Acción (redirección)<select value={action} onChange={(e) => setAction(e.target.value)}>{LOCATIONS.map((l) => <option key={l.key} value={l.key}>{l.label}</option>)}</select></label>
+          <label>URL externa (opcional)<input value={actionUrl} onChange={(e) => setActionUrl(e.target.value)} placeholder="https://..." /></label>
           <label style={{ gridColumn: '1 / -1' }}>Mensaje<textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} /></label>
           <button className="primary-button compact" disabled={broadcast.isPending || !title.trim() || !body.trim()} onClick={() => broadcast.mutate()}>{broadcast.isPending ? 'Enviando…' : 'Enviar'}</button>
           {broadcast.isError && <p className="error-message">No se pudo enviar la notificación.</p>}

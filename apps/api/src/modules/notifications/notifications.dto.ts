@@ -9,4 +9,5 @@ export class BroadcastNotificationDto {
   @IsOptional() @IsMongoId() levelId?: string;
   @IsOptional() @IsArray() @IsMongoId({ each: true }) customerIds?: string[];
   @IsOptional() @IsString() @Length(0, 60) action?: string;
+  @IsOptional() @IsString() @Length(0, 500) actionUrl?: string;
 }

@@ -10,10 +10,10 @@ export class Notification {
   @Prop({ required: true, trim: true, maxlength: 120 }) title!: string;
   @Prop({ required: true, trim: true, maxlength: 2000 }) body!: string;
   @Prop({ trim: true, maxlength: 60, default: '' }) action!: string;
-  @Prop({ required: true, enum: ['UNREAD', 'READ', 'DISMISSED', 'CLAIMED'], default: 'UNREAD', index: true }) status!: string;
+  @Prop({ trim: true, maxlength: 500, default: '' }) actionUrl!: string;
+  @Prop({ required: true, enum: ['UNREAD', 'READ', 'DISMISSED'], default: 'UNREAD', index: true }) status!: string;
   @Prop({ type: Types.ObjectId, ref: 'Campaign', default: null }) campaignId?: Types.ObjectId | null;
   @Prop() expiresAt?: Date;
-  @Prop() claimedAt?: Date;
 }
 
 export const NotificationSchema = SchemaFactory.createForClass(Notification);
@@ -26,6 +26,7 @@ export class Campaign {
   @Prop({ required: true, trim: true, maxlength: 2000 }) body!: string;
   @Prop({ required: true, enum: ['INFO', 'PROMOTION', 'SYSTEM'] }) type!: string;
   @Prop({ trim: true, maxlength: 60, default: '' }) action!: string;
+  @Prop({ trim: true, maxlength: 500, default: '' }) actionUrl!: string;
   @Prop({ required: true, enum: ['ALL', 'CUSTOMERS', 'OPERATORS', 'TEAM_LEADERS', 'MANAGERS', 'LEVEL', 'CUSTOMER'] }) segment!: string;
   @Prop({ type: Types.ObjectId, ref: 'AccountLevel', default: null }) levelId?: Types.ObjectId | null;
   @Prop({ type: [Types.ObjectId], default: [] }) customerIds!: Types.ObjectId[];
