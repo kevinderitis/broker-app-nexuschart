@@ -88,6 +88,7 @@ export default function App() {
   const chatConvIdRef = useRef<string | null>(null);
   const [chatMessages, setChatMessages] = useState<Array<{ id: string; senderRole: string; body: string; createdAt: string; internal: boolean }>>([]);
   const [chatBody, setChatBody] = useState('');
+  const [unreadCount, setUnreadCount] = useState(0);
   useEffect(() => { if (chatMessagesRef.current) chatMessagesRef.current.scrollTop = chatMessagesRef.current.scrollHeight; }, [chatMessages, chatOpen]);
   useEffect(() => { chatConvIdRef.current = chatConvId; }, [chatConvId]);
   const [chatSending, setChatSending] = useState(false);
@@ -126,6 +127,23 @@ export default function App() {
     return () => clearInterval(id);
   }, []);
 
+
+  // chat: initial conversation id + unread count
+  useEffect(() => {
+    if (!user) return;
+    api.get<Array<{ id: string; subject: string; status: string; unreadForCustomer?: number }>>('/conversations').then(({ data }) => {
+      if (data.length && !chatConvId) setChatConvId(data[0].id);
+      setUnreadCount(data.reduce((sum, c) => sum + (c.unreadForCustomer ?? 0), 0));
+    }).catch(() => undefined);
+  }, [user]);
+
+  // chat: load messages when opened
+  useEffect(() => {
+    if (!chatOpen || !chatConvId) return;
+    api.get<Array<{ id: string; senderRole: string; body: string; createdAt: string; internal: boolean }>>(`/conversations/${chatConvId}/messages`).then(({ data }) => setChatMessages(data)).catch(() => undefined);
+    setUnreadCount(0);
+  }, [chatOpen, chatConvId]);
+
   useEffect(() => {
     let cancelled = false;
     api.get<MarketAsset[]>('/market/assets', { params: { limit: 25 } }).then(({ data }) => { if (!cancelled) setMarketAssets(data); }).catch(() => undefined);
@@ -159,7 +177,7 @@ export default function App() {
   // chat: load conversations
   useEffect(() => {
     if (!chatOpen || !user) return;
-    api.get<Array<{ id: string; subject: string; status: string }>>('/conversations').then(() => undefined).catch(() => undefined);
+    api.get<Array<{ id: string; subject: string; status: string; unreadForCustomer?: number }>>('/conversations').then(() => undefined).catch(() => undefined);
   }, [chatOpen, user]);
 
   // chat: load messages
@@ -174,16 +192,15 @@ export default function App() {
     const socket = io('/chat', { auth: { token: accessToken }, transports: ['websocket', 'polling'] });
     chatSocketRef.current = socket;
     socket.on('message', (msg: { id: string; conversationId: string; senderRole: string; body: string; createdAt: string; internal: boolean }) => {
-      setChatMessages((prev) => {
-        // only append if matches current conversation
-        if (msg.conversationId !== chatConvId) return prev;
-        return prev.some((m) => m.id === msg.id) ? prev : [...prev, msg];
-      });
+      if (msg.conversationId === chatConvIdRef.current) {
+        setChatMessages((prev) => prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]);
+      } else {
+        setUnreadCount((n) => n + 1);
+      }
     });
     socket.on('notification', () => {
-      api.get<Array<{ id: string; subject: string; status: string }>>('/conversations').then((res) => {
-        // refresh conversation list silently
-        if (res.data.length && !chatConvId) setChatConvId(res.data[0].id);
+      api.get<Array<{ id: string; subject: string; status: string; unreadForCustomer?: number }>>('/conversations').then(({ data }) => {
+        setUnreadCount(data.reduce((sum, c) => sum + (c.unreadForCustomer ?? 0), 0));
       }).catch(() => undefined);
     });
     return () => { socket.disconnect(); chatSocketRef.current = null; };
@@ -393,12 +410,12 @@ export default function App() {
         <div className="portal-content">{renderSection()}</div>
       </main>
       <div className="portal-chat-widget">
-        <button className="portal-chat-toggle" onClick={() => setChatOpen((v) => !v)} aria-label="Chat de soporte">💬</button>
+        <button className="portal-chat-toggle" onClick={() => setChatOpen((v) => !v)} aria-label="Chat de soporte">💬{unreadCount > 0 && <span className="portal-chat-badge">{unreadCount}</span>}</button>
         {chatOpen && (
           <div className="portal-chat-panel">
             <div className="portal-chat-header">
               <strong>Soporte</strong>
-              <button onClick={() => { setChatOpen(false); setChatConvId(null); setChatMessages([]); }}>×</button>
+              <button onClick={() => setChatOpen(false)}>×</button>
             </div>
             <div className="portal-chat-messages" ref={chatMessagesRef}>
               {chatMessages.map((m) => (

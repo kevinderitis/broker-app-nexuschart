@@ -67,8 +67,9 @@ export class CommunicationsService {
     if (before) filter.createdAt = { $lt: new Date(before) };
     const rows = await this.messages.find(filter).sort({ createdAt: -1 }).limit(limit).lean();
     rows.reverse();
-    // mark as read for staff
+    // mark as read
     if (actor.role !== Role.CUSTOMER) await this.conversations.updateOne({ _id: conversationId }, { $set: { unreadCount: 0 } });
+    if (actor.role === Role.CUSTOMER) await this.conversations.updateOne({ _id: conversationId }, { $set: { unreadForCustomer: 0 } });
     return rows.map((row) => this.messageView(row as Record<string, any>));
   }
 
@@ -82,6 +83,7 @@ export class CommunicationsService {
     const update: Record<string, unknown> = { lastMessageAt: new Date() };
     if (conversation.status === 'CLOSED') update.status = 'OPEN';
     if (actor.role === Role.CUSTOMER) update.$inc = { unreadCount: 1 };
+    else update.$inc = { ...(update.$inc as object), unreadForCustomer: 1 };
     await this.conversations.updateOne({ _id: conversationId }, update);
     return this.messageView(message.toObject() as Record<string, any>);
   }
@@ -145,6 +147,7 @@ export class CommunicationsService {
       subject: row.subject ?? '',
       lastMessageAt: row.lastMessageAt ?? row.updatedAt,
       unreadCount: row.unreadCount ?? 0,
+      unreadForCustomer: row.unreadForCustomer ?? 0,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };

@@ -148,3 +148,6 @@
 .portal-chat-input-row textarea { flex: 1; min-height: 38px; max-height: 100px; }
 .portal-chat-send { width: 36px; height: 36px; border: 0; border-radius: 50%; background: #2962ff; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
 .portal-chat-send:disabled { opacity: .5; cursor: not-allowed; }
+
+.portal-chat-badge { position: absolute; top: -4px; right: -4px; background: #ef5350; color: #fff; font-size: 10px; font-weight: 700; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+.portal-chat-toggle { position: relative; }

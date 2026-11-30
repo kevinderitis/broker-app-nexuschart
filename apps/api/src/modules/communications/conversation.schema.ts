@@ -11,6 +11,7 @@ export class Conversation {
   @Prop({ trim: true, maxlength: 200, default: '' }) subject!: string;
   @Prop() lastMessageAt?: Date;
   @Prop({ default: 0 }) unreadCount?: number;
+  @Prop({ default: 0 }) unreadForCustomer?: number;
 }
 
 export const ConversationSchema = SchemaFactory.createForClass(Conversation);
