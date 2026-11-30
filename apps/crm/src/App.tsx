@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import axios from 'axios';
-import { Activity, ArrowRight, Bell, BriefcaseBusiness, Building2, ChartNoAxesCombined, CircleHelp, LogOut, Megaphone, Plus, Search, ShieldCheck, Users } from 'lucide-react';
+import { Activity, ArrowRight, Bell, BriefcaseBusiness, Building2, ChartNoAxesCombined, CircleHelp, Eye, LogOut, Megaphone, Plus, Search, ShieldCheck, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
@@ -8,6 +7,10 @@ import { bootstrapManager, clearAccessToken, login, logout, refresh } from './au
 import type { SessionUser } from './auth';
 import { api } from './auth';
 import Modal from './Modal';
+import { mutationErrorMessage } from './lib';
+export { mutationErrorMessage };
+import ImpersonationStarter from './ImpersonationStarter';
+import ImpersonationPage from './ImpersonationPage';
 import LeadsPage from './LeadsPage';
 import PositionsPage from './PositionsPage';
 import RiskPage from './RiskPage';
@@ -50,15 +53,6 @@ type CustomerActivity = { id: string; action: string; actorRole: string; occurre
 type CustomerRecord = { id: string; email: string; firstName: string; lastName: string; phone?: string; status: string; crmStatus: 'NEW' | 'CONTACTED' | 'QUALIFIED' | 'DISQUALIFIED'; leadSource?: string | null; team?: { id: string; name: string | null } | null; owner?: { id: string; firstName?: string; lastName?: string } | null; createdAt: string; account: null | { id: string; accountNumber: string; balance: string; status: string; currency: string; level: AccountLevel | null; individualLimits?: Record<string, unknown> | null } };
 const statusLabel: Record<string, string> = { ACTIVE: 'Activa', SUSPENDED: 'Suspendida', CLOSED: 'Cerrada', PROVISIONING: 'Lead sin cuenta' };
 const crmStatusLabel: Record<CustomerRecord['crmStatus'], string> = { NEW: 'Nuevo', CONTACTED: 'Contactado', QUALIFIED: 'Calificado', DISQUALIFIED: 'Descartado' };
-
-function mutationErrorMessage(error: unknown, fallback: string) {
-  if (axios.isAxiosError(error)) {
-    const response = error.response?.data as { message?: string | string[] } | undefined;
-    const message = Array.isArray(response?.message) ? response.message.join(', ') : response?.message;
-    return `${fallback}${error.response?.status ? ` (${error.response.status})` : ''}: ${message ?? error.message}`;
-  }
-  return `${fallback}: ${error instanceof Error ? error.message : 'Error inesperado'}`;
-}
 
 function CustomerNotesCard({ customerId }: { customerId: string }) {
   const queryClient = useQueryClient();
@@ -196,7 +190,7 @@ function CustomerProfilePage({ customerId, role }: { customerId: string; role: S
   return <div className="data-page customer-profile-page"><button className="back-link" onClick={() => navigate('/customers')}>← Volver a clientes</button>
     <div className="profile-top-grid">
       <section className="management-panel profile-identity-card">
-        <div className="detail-header"><div><p className="eyebrow">PERFIL DEL CLIENTE</p><h2>{customer.firstName} {customer.lastName}</h2><p className="subtle">Datos de contacto y estado del cliente.</p></div>{!editingProfile && <button className="secondary-button" onClick={startProfileEdit}>Editar</button>}</div>
+        <div className="detail-header"><div><p className="eyebrow">PERFIL DEL CLIENTE</p><h2>{customer.firstName} {customer.lastName}</h2><p className="subtle">Datos de contacto y estado del cliente.</p></div><div className="profile-header-actions">{!editingProfile && <button className="secondary-button" onClick={startProfileEdit}>Editar</button>}{manager && customer.status === 'ACTIVE' && !editingProfile && <ImpersonationStarter customerId={customerId} customerName={`${customer.firstName} ${customer.lastName}`}/>}</div></div>
         {editingProfile ? <form className="profile-edit-form" onSubmit={(event) => { event.preventDefault(); saveProfile.mutate(); }}>
           <div className="detail-grid">
             <label>Nombre<input required maxLength={80} disabled={!manager} value={profileFirstName} onChange={(event) => setProfileFirstName(event.target.value)}/></label>
@@ -287,6 +281,7 @@ function Dashboard({ user }: { user: SessionUser }) {
     { label: 'Chat', icon: CircleHelp, path: '/communications', enabled: true },
     { label: 'Notificaciones', icon: Bell, path: '/notifications', enabled: true },
     { label: 'Campañas', icon: Megaphone, path: '/notifications/send', enabled: true },
+    { label: 'Accesos', icon: Eye, path: '/access', enabled: manager },
   ];
   const customerProfileId = location.pathname.match(/^\/customers\/([^/]+)$/)?.[1];
   let pageContent;
@@ -300,6 +295,7 @@ function Dashboard({ user }: { user: SessionUser }) {
   else if (location.pathname === '/notifications') pageContent = <NotificationsPage mode="inbox"/>;
   else if (location.pathname === '/notifications/send') pageContent = <NotificationsPage mode="send"/>;
   else if (location.pathname === '/account-levels' && manager) pageContent = <AccountLevelsPage/>;
+  else if (location.pathname === '/access' && manager) pageContent = <ImpersonationPage/>;
   else pageContent = <DashboardPage/>;
   const visibleNavigation = navigation.filter(({ path, enabled }) => Boolean(path && enabled));
   return <div className="app-shell"><aside className="sidebar"><a className="brand" href="/"><span className="brand-mark"><Activity size={18}/></span><span>NEXUS<span className="brand-accent">CHART</span></span></a><p className="nav-label">ESPACIO DE TRABAJO</p><nav>{visibleNavigation.map(({ label, icon: Icon, path }) => { const active = location.pathname === path || (path === '/customers' && Boolean(customerProfileId)); return <Link key={label} to={path!} className={`nav-item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}><Icon size={17}/>{label}{path === '/notifications' && unreadNotifications > 0 && <span className="nav-badge">{unreadNotifications}</span>}</Link>; })}</nav><div className="sidebar-footer"><div className="avatar">{user.email[0]?.toUpperCase()}</div><div className="user-label"><strong>{user.email}</strong><span>{user.role.replace('_', ' ')}</span></div><button className="icon-button" title="Cerrar sesión" onClick={() => signout.mutate()}><LogOut size={17}/></button></div></aside>

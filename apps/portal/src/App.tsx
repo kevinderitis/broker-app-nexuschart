@@ -11,6 +11,14 @@ const PriceChart = lazy(() => import('./PriceChart'));
 
 interface SessionUser { id: string; email: string; role: string; }
 interface AuthResponse { accessToken: string; user: SessionUser; }
+interface ImpersonationContext {
+  id: string; status: string; readOnly: boolean; reason: string; startedAt: string; expiresAt: string; endedAt: string | null; endReason: string | null;
+  durationMinutes: number; actionCount: number; lastActionAt: string | null;
+  admin: { id: string; email: string; firstName: string | null; lastName: string | null; role: string } | null;
+  customer: { id: string; email: string; firstName: string | null; lastName: string | null; status: string | null } | null;
+}
+interface ImpersonationExchangeResponse { accessToken: string; tokenType: string; expiresAt: string; session: ImpersonationContext; user: SessionUser; }
+const IMPERSONATION_KEY = 'nexus_impersonation';
 interface LedgerItem { id: string; type: string; direction: string; amount: string; balanceAfter: string; currency: string; reason: string; createdAt: string; actorId?: string; actorRole?: string; }
 interface RiskSummary { status: string; equity: string; balance: string; usedMargin: string; freeMargin: string; marginLevelPercent: string | null; openPositions: number; thresholds: { marginWarningPercent: number; marginCallPercent: number; criticalMarginPercent: number }; calculatedAt: string; }
 interface RiskAlertItem { id: string; previousStatus: string; status: string; marginLevelPercent: string | null; occurredAt: string; }
@@ -51,6 +59,11 @@ const api = axios.create({ baseURL: '/api/v1', withCredentials: true });
 let accessToken: string | undefined;
 api.interceptors.request.use((request) => { if (accessToken) request.headers.Authorization = `Bearer ${accessToken}`; return request; });
 
+function readStoredImpersonation(): { token: string; context: ImpersonationContext } | null {
+  try { const raw = sessionStorage.getItem(IMPERSONATION_KEY); return raw ? JSON.parse(raw) : null; } catch { return null; }
+}
+function clearStoredImpersonation() { try { sessionStorage.removeItem(IMPERSONATION_KEY); } catch { /* ignore */ } }
+
 function requestErrorMessage(error: unknown) {
   if (axios.isAxiosError(error)) {
     const response = error.response?.data as { message?: string | string[] } | undefined;
@@ -73,6 +86,7 @@ export default function App() {
   const [riskAlerts, setRiskAlerts] = useState<RiskAlertItem[]>([]);
   const [riskError, setRiskError] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [impersonation, setImpersonation] = useState<ImpersonationContext | null>(null);
   const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [firstName, setFirstName] = useState(''); const [lastName, setLastName] = useState(''); const [registering, setRegistering] = useState(false); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
 
   const [marketAssets, setMarketAssets] = useState<MarketAsset[]>([]);
@@ -117,10 +131,41 @@ export default function App() {
   const [clock, setClock] = useState('');
 
   useEffect(() => {
+    let cancelled = false;
+    const finish = () => { if (!cancelled) setLoading(false); };
+    const params = new URLSearchParams(window.location.search);
+    const impersonationCode = params.get('impersonation');
+
+    // Fase 12: entrada por código de un solo uso. No usa refresh ni contraseña del cliente.
+    if (impersonationCode) {
+      api.post<ImpersonationExchangeResponse>('/auth/impersonation/exchange', { code: impersonationCode }).then(({ data }) => {
+        if (cancelled) return;
+        accessToken = data.accessToken;
+        try { sessionStorage.setItem(IMPERSONATION_KEY, JSON.stringify({ token: data.accessToken, context: data.session })); } catch { /* ignore */ }
+        setUser({ id: data.user.id, email: data.user.email, role: 'CUSTOMER' });
+        setImpersonation(data.session);
+        window.history.replaceState({}, '', window.location.pathname);
+      }).catch(() => { if (!cancelled) setError('No se pudo iniciar la sesión de impersonación. El código es inválido o expiró.'); }).finally(finish);
+      return () => { cancelled = true; };
+    }
+
+    // Rehidratar impersonación activa (recarga) sin usar refresh normal.
+    const stored = readStoredImpersonation();
+    if (stored) {
+      accessToken = stored.token;
+      api.get<ImpersonationContext>('/auth/impersonation/context').then(({ data }) => {
+        if (cancelled) return;
+        setUser({ id: data.customer?.id ?? stored.context.customer?.id ?? '', email: data.customer?.email ?? stored.context.customer?.email ?? '', role: 'CUSTOMER' });
+        setImpersonation(data);
+      }).catch(() => { if (cancelled) return; accessToken = undefined; clearStoredImpersonation(); setImpersonation(null); }).finally(finish);
+      return () => { cancelled = true; };
+    }
+
     api.post<AuthResponse>('/auth/refresh').then(({ data }) => {
       if (data.user.role === 'CUSTOMER') { accessToken = data.accessToken; setUser(data.user); }
       else void api.post('/auth/logout');
-    }).catch(() => undefined).finally(() => setLoading(false));
+    }).catch(() => undefined).finally(finish);
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
@@ -234,6 +279,7 @@ export default function App() {
   }, [chatConvId]);
 
   async function sendChat() {
+    if (impersonation) return;
     if (!chatBody.trim()) return;
     setChatSending(true);
     try {
@@ -271,7 +317,18 @@ export default function App() {
       setError(serverMessage ?? (caught instanceof Error ? caught.message : 'No se pudo iniciar sesión. Revisa tus datos.'));
     } finally { setBusy(false); }
   }
-  async function signout() { try { await api.post('/auth/logout'); } finally { accessToken = undefined; setUser(null); } }
+  async function signout() {
+    try {
+      if (impersonation) await api.post('/auth/impersonation/end');
+      else await api.post('/auth/logout');
+    } catch { /* salir igual */ }
+    finally {
+      accessToken = undefined;
+      setImpersonation(null);
+      clearStoredImpersonation();
+      setUser(null);
+    }
+  }
   async function refreshMovements() {
     try { const result = await api.get<{ items: LedgerItem[] }>('/transactions/me', { params: { page: 1, pageSize: 50 } }); setMovements(result.data.items); setMovementsError(false); } catch { setMovementsError(true); }
   }
@@ -442,6 +499,21 @@ export default function App() {
       </aside>
       {sidebarOpen && <div className="portal-sidebar-backdrop" onClick={() => setSidebarOpen(false)} />}
       <main className="portal-main">
+        {impersonation && (
+          <div className="portal-impersonation-banner" role="status">
+            <div className="portal-impersonation-text">
+              <strong>Modo administrador · solo lectura</strong>
+              <span>
+                Estás viendo la cuenta como {impersonation.customer ? (`${impersonation.customer.firstName ?? ''} ${impersonation.customer.lastName ?? ''}`.trim() || impersonation.customer.email) : 'cliente'}.
+                {' '}Administrador: {impersonation.admin ? (`${impersonation.admin.firstName ?? ''} ${impersonation.admin.lastName ?? ''}`.trim() || impersonation.admin.email) : '—'}.
+                {' '}Motivo: {impersonation.reason}.
+                {' '}Vence {new Date(impersonation.expiresAt).toLocaleString('es')}.
+                {' '}Operaciones sensibles restringidas.
+              </span>
+            </div>
+            <button type="button" className="portal-impersonation-exit" onClick={() => void signout()}>Salir</button>
+          </div>
+        )}
         <div className="portal-topbar mobile-only">
           <div className="portal-breadcrumb" aria-hidden="true"></div>
           <div className="portal-topbar-time">{clock}</div>
@@ -484,14 +556,14 @@ export default function App() {
               ))}
               {!chatMessages.length && <p className="muted">Inicia una conversación con soporte.</p>}
             </div>
-            <div className="portal-chat-composer">
+            {impersonation ? <p className="muted portal-chat-readonly">Solo lectura: no se pueden enviar mensajes en una sesión de impersonación.</p> : <div className="portal-chat-composer">
               <div className="portal-chat-input-row">
                 <textarea value={chatBody} onChange={(e) => setChatBody(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void sendChat(); } }} placeholder="Escribe un mensaje…" rows={1} />
                 <button className="portal-chat-send" disabled={chatSending || !chatBody.trim()} onClick={() => void sendChat()} aria-label="Enviar">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
                 </button>
               </div>
-            </div>
+            </div>}
           </div>
         )}
       </div>

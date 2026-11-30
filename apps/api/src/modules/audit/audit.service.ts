@@ -2,10 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
 import { Role } from '../auth/roles';
+import { ImpersonationClaims } from '../auth/impersonation.types';
 import { AuditEvent } from './audit-event.schema';
 
-export interface AuditActor { sub: string; role: Role; }
+export interface AuditActor { sub: string; role: Role; imp?: ImpersonationClaims; }
 export interface AuditEntry { actor: AuditActor; action: string; resourceType: string; resourceId: string; stage: 'REQUESTED' | 'SUCCEEDED' | 'FAILED'; correlationId?: string; details?: Record<string, unknown>; }
+
+export interface ImpersonationActionSummary { count: number; lastActionAt?: Date; }
 
 @Injectable()
 export class AuditService {
@@ -33,18 +36,55 @@ export class AuditService {
 
   async append(entry: AuditEntry, session?: ClientSession) {
     const correlationId = entry.correlationId ?? new Types.ObjectId().toHexString();
+    const imp = entry.actor.imp;
+    // En impersonación, la acción se atribuye SIEMPRE al administrador; el cliente impersonado queda en details.
+    const actorId = imp ? new Types.ObjectId(imp.adminId) : new Types.ObjectId(entry.actor.sub);
+    const actorRole = imp ? imp.adminRole : entry.actor.role;
+    const details: Record<string, unknown> = { ...(entry.details ?? {}) };
+    if (imp) {
+      details.impersonation = true;
+      details.impersonationSessionId = imp.sessionId;
+      details.impersonatedCustomerId = entry.actor.sub;
+      details.impersonatedRole = entry.actor.role;
+    }
     const event = {
-      actorId: new Types.ObjectId(entry.actor.sub),
-      actorRole: entry.actor.role,
+      actorId,
+      actorRole,
       action: entry.action,
       resourceType: entry.resourceType,
       resourceId: entry.resourceId,
       correlationId,
       stage: entry.stage,
-      details: entry.details ?? {},
+      details,
     };
     if (session) await this.events.create([event], { session });
     else await this.events.create(event);
     return correlationId;
+  }
+
+  async impersonationSummary(sessionIds: string[]): Promise<Map<string, ImpersonationActionSummary>> {
+    const map = new Map<string, ImpersonationActionSummary>();
+    const ids = sessionIds.filter(Boolean);
+    if (!ids.length) return map;
+    const rows = await this.events.aggregate<{ _id: string; count: number; lastActionAt?: Date }>([
+      { $match: { stage: 'SUCCEEDED', 'details.impersonationSessionId': { $in: ids } } },
+      { $group: { _id: '$details.impersonationSessionId', count: { $sum: 1 }, lastActionAt: { $max: '$occurredAt' } } },
+    ]);
+    for (const row of rows) map.set(String(row._id), { count: row.count, lastActionAt: row.lastActionAt });
+    return map;
+  }
+
+  async listImpersonationActions(sessionId: string, limit = 200) {
+    const events = await this.events.find({ stage: 'SUCCEEDED', 'details.impersonationSessionId': sessionId }).sort({ occurredAt: -1 }).limit(limit).lean();
+    return events.map((event) => ({
+      id: String(event._id),
+      action: event.action,
+      resourceType: event.resourceType,
+      resourceId: event.resourceId,
+      actorId: String(event.actorId),
+      actorRole: event.actorRole,
+      occurredAt: event.occurredAt,
+      details: event.details,
+    }));
   }
 }

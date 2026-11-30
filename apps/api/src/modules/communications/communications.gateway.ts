@@ -17,6 +17,8 @@ export class CommunicationsGateway implements OnGatewayConnection, OnGatewayDisc
     if (!token) { client.disconnect(); return; }
     const payload = await this.comms.verifyToken(token);
     if (!payload) { client.disconnect(); return; }
+    // Sesiones de impersonación: solo lectura; no se permiten operaciones sensibles como chat.
+    if (payload.imp) { client.disconnect(); return; }
     (client.data as { user: { sub: string; role: Role } }).user = payload;
     client.join(`user:${payload.sub}`);
   }

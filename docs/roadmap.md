@@ -2,9 +2,9 @@
 
 ## Estado actual
 
-- **Fase actual:** 11 — Promociones y notificaciones, en implementación.
-- **Siguiente fase:** 9 — Operations Dashboard.
-- **Avance por fases:** fases 0–7 implementadas y validadas por el usuario; fase 8 en definición de alcance. Las fases 9–13 siguen pendientes.
+- **Fase actual:** 12 — Acceso administrativo a cuentas (impersonación auditada), en implementación.
+- **Siguiente fase:** 13 — QA y producción.
+- **Avance por fases:** fases 0–9 implementadas y validadas por el usuario; fases 10–11 implementadas pendientes de revisión local; fase 12 en implementación; fase 13 pendiente.
 - **Trabajo local incluido en el último cambio:** implementación de riesgo, ajustes de límites, corrección de errores reportados en movimientos y consulta de cuenta, y mejoras del portal/CRM. Este conjunto necesita revisión local y todavía no debe contarse como validado por el usuario.
 
 Una fase se considera cerrada cuando su implementación y documentación están listas y el usuario confirma la revisión funcional. No se inicia la siguiente fase hasta cerrar la actual.
@@ -22,8 +22,8 @@ Una fase se considera cerrada cuando su implementación y documentación están 
 | 8 | Gráficos y datos CoinGecko | Alta | Completada y validada |
 | 9 | Operations Dashboard | Alta | Completada y validada |
 | 10 | Chat y comunicaciones | Media | Completada y validada |
-| 11 | Promociones y notificaciones | Media | En implementación |
-| 12 | Acceso administrativo a cuentas (impersonación auditada) | Alta | Pendiente |
+| 11 | Promociones y notificaciones | Media | Implementada; pendiente de revisión local |
+| 12 | Acceso administrativo a cuentas (impersonación auditada) | Alta | En implementación |
 | 13 | QA y producción | Fundamental | Pendiente |
 
 ## Entregables por fase
@@ -81,6 +81,19 @@ Campañas, segmentación por nivel/cliente, límites de frecuencia, dismissals y
 ### Fase 12 — Acceso administrativo a cuentas
 
 Impersonación temporal sin conocer la contraseña del cliente. Registrar administrador, cliente, motivo, inicio/fin, duración y acciones; revocar sesiones y restringir operaciones sensibles. La sesión siempre identifica al administrador.
+
+Implementado:
+
+- `ImpersonationSession` (`impersonation_sessions`): administrador, cliente, motivo, `startedAt`, `expiresAt`, `endedAt`, `endReason`, `readOnly`, `adminTokenVersion`, `customerTokenVersion`, código de handoff de un solo uso (`handoffHash`/`handoffExpiresAt`/`handoffUsedAt`), `actionCount`, `lastActionAt`, IP/User-Agent opcionales.
+- `POST /api/v1/impersonation/sessions` (MANAGER): crea sesión con motivo obligatorio y duración acotada (`IMPERSONATION_TTL_MINUTES`, `IMPERSONATION_MAX_TTL_MINUTES`); no requiere ni expone la contraseña del cliente; devuelve `handoffCode` de vida corta y `portalUrl`. Revoca sesiones activas previas del mismo admin+cliente.
+- `GET /api/v1/impersonation/sessions` (`?status=active|ended|all`), `GET /api/v1/impersonation/sessions/:id`, `POST /api/v1/impersonation/sessions/:id/end` (MANAGER, revocar).
+- `POST /api/v1/auth/impersonation/exchange`: intercambio público de `handoffCode` (un solo uso) por token de acceso de solo lectura. No crea sesión de refresh.
+- `GET /api/v1/auth/impersonation/context` y `POST /api/v1/auth/impersonation/end` (token de impersonación).
+- Token JWT con `sub`/`role` del cliente + claims `imp: { sessionId, adminId, adminRole, adminVer }`; TTL acotado a la sesión. `JwtAuthGuard` revalida sesión activa y administrador activo en cada request.
+- **Solo lectura:** toda operación mutante (POST/PATCH/PUT/DELETE) está bloqueada (`403`) salvo `POST /auth/impersonation/end`. WebSocket `/chat` no se permite en impersonación.
+- **Auditoría:** la acción se atribuye siempre al administrador; se registra `impersonationSessionId`, `impersonatedCustomerId`, `impersonation`, `impersonatedRole`. Eventos `impersonation.start`, `impersonation.exchange`, `impersonation.access`, `impersonation.end`. `AuditService.impersonationSummary` / `listImpersonationActions`.
+- **CRM:** botón "Acceder como cliente" en el perfil (solo MANAGER, cliente activo) con modal de motivo + duración; abre el portal en pestaña nueva; sección "Accesos" con sesiones, estado, acciones, duración y "Revocar".
+- **Portal:** entrada `?impersonation=<handoffCode>`, recepción de token, sesión de solo lectura, banner con administrador/motivo/vencimiento y "Salir"; no usa refresh normal ni contraseña del cliente; chat deshabilitado.
 
 ### Fase 13 — QA y producción
 

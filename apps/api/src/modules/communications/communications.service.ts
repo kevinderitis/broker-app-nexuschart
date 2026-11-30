@@ -148,9 +148,9 @@ export class CommunicationsService {
     return this.getConversation(conversationId, actor);
   }
 
-  async verifyToken(token: string): Promise<{ sub: string; role: Role } | null> {
+  async verifyToken(token: string): Promise<{ sub: string; role: Role; imp?: unknown } | null> {
     try {
-      const payload = await this.jwt.verifyAsync<{ sub: string; role: Role }>(token);
+      const payload = await this.jwt.verifyAsync<{ sub: string; role: Role; imp?: unknown }>(token);
       return payload;
     } catch {
       return null;

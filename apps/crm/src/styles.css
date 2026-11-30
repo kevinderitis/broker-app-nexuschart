@@ -233,3 +233,14 @@ select::-ms-expand { display: none; }
   .profile-fields { grid-template-columns: 1fr; }
   .account-actions { grid-template-columns: 1fr; }
 }
+
+/* Fase 12 — impersonación auditada */
+.profile-header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.impersonation-page { gap: 14px; }
+.impersonation-summary { display: flex; gap: 24px; flex-wrap: wrap; }
+.impersonation-summary > div { display: grid; gap: 4px; min-width: 140px; }
+.impersonation-summary strong { font: 700 22px Manrope, sans-serif; color: #dce5ef; }
+.impersonation-summary span { font-size: 10px; color: #7f8da1; text-transform: uppercase; letter-spacing: .08em; }
+.impersonation-page table { min-width: 1000px; }
+.impersonation-page td { vertical-align: top; }
+.impersonation-page td small { display: block; margin-top: 3px; color: #7c8ba0; font-size: 9px; }
