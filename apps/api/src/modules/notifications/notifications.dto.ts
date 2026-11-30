@@ -8,6 +8,5 @@ export class BroadcastNotificationDto {
   @IsIn(['ALL', 'CUSTOMERS', 'OPERATORS', 'TEAM_LEADERS', 'MANAGERS', 'LEVEL', 'CUSTOMER']) segment!: string;
   @IsOptional() @IsMongoId() levelId?: string;
   @IsOptional() @IsArray() @IsMongoId({ each: true }) customerIds?: string[];
-  @IsOptional() @IsString() @IsIn(['USD', 'EUR']) benefitCurrency?: string;
-  @IsOptional() @IsString() benefitAmount?: string;
+  @IsOptional() @IsString() @Length(0, 60) action?: string;
 }

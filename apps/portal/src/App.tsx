@@ -18,7 +18,7 @@ interface PositionItem { id: string; symbol: string; side: 'LONG' | 'SHORT'; vol
 interface CustomerAccount { id: string; email: string; firstName: string; lastName: string; status: string; account: { id: string; accountNumber: string; balance: string; currency: string; status: string; level: null | { name: string; description: string; badgeColor: string; benefits: string[]; limits: Record<string, unknown> | null }; individualLimits: Record<string, unknown> | null }; }
 interface MarketAsset { id: string; symbol: string; name: string; currentPrice: number | null; }
 interface MarketOhlc { asset: string; provider: string; vsCurrency: string; days: number; granularity: string; candles: PriceCandle[]; }
-interface PortalNotification { id: string; type: string; title: string; body: string; benefitAmount: string | null; benefitCurrency: string; status: string; createdAt: string; }
+interface PortalNotification { id: string; type: string; title: string; body: string; action: string; status: string; createdAt: string; }
 interface MarketPrice { id: string; price: number | null; change24h: number | null; }
 
 type Section = 'dashboard' | 'chart' | 'positions' | 'trades' | 'deposits';
@@ -422,8 +422,8 @@ export default function App() {
                 <div key={n.id} className={`portal-notif-item ${n.status === 'UNREAD' ? 'unread' : ''}`}>
                   <strong>{n.title}</strong>
                   <p>{n.body}</p>
-                  {n.benefitAmount && n.status !== 'CLAIMED' && (
-                    <button className="primary-button compact" onClick={async () => { await api.post(`/notifications/${n.id}/claim`); setNotifications((prev) => prev.map((x) => x.id === n.id ? { ...x, status: 'CLAIMED' } : x)); setUnreadNotifications((c) => Math.max(0, c - 1)); }}>Aceptar beneficio ({n.benefitAmount} {n.benefitCurrency})</button>
+                  {n.action && (
+                    <button className="primary-button compact" onClick={() => { const target = n.action === 'chart' || n.action === 'market' ? 'chart' : n.action === 'positions' ? 'positions' : n.action === 'trades' ? 'trades' : n.action === 'deposits' ? 'deposits' : 'dashboard'; setSection(target as Section); setNotificationsOpen(false); api.post(`/notifications/${n.id}/read`).catch(() => undefined); setNotifications((prev) => prev.map((x) => x.id === n.id ? { ...x, status: 'READ' } : x)); }}>Ir a {n.action}</button>
                   )}
                   <div className="portal-notif-actions">
                     {n.status === 'UNREAD' && <button className="text-button" onClick={async () => { await api.post(`/notifications/${n.id}/read`); setNotifications((prev) => prev.map((x) => x.id === n.id ? { ...x, status: 'READ' } : x)); setUnreadNotifications((c) => Math.max(0, c - 1)); }}>Marcar leída</button>}

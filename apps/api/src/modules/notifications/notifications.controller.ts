@@ -22,9 +22,6 @@ export class NotificationsController {
   @Post(':id/dismiss') @RequireRoles(Role.MANAGER, Role.TEAM_LEADER, Role.OPERATOR, Role.CUSTOMER)
   dismiss(@Param('id') id: string, @CurrentUser() actor: TokenClaims) { return this.notifications.dismiss(id, actor); }
 
-  @Post(':id/claim') @RequireRoles(Role.CUSTOMER)
-  claim(@Param('id') id: string, @CurrentUser() actor: TokenClaims) { return this.notifications.claim(id, actor); }
-
   @Post('broadcast') @RequireRoles(Role.MANAGER, Role.TEAM_LEADER, Role.OPERATOR)
   broadcast(@Body() dto: BroadcastNotificationDto, @CurrentUser() actor: TokenClaims) { return this.notifications.broadcast(actor, dto); }
 

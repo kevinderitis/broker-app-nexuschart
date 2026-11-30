@@ -47,22 +47,8 @@ export class NotificationsService {
     return { status: 'dismissed' };
   }
 
-  async claim(id: string, actor: TokenClaims) {
-    const n = await this.notifications.findOne({ _id: new Types.ObjectId(id), recipientId: new Types.ObjectId(actor.sub) });
-    if (!n) throw new NotFoundException('Notificación no encontrada');
-    if (n.type !== 'PROMOTION' || !n.benefitAmount) throw new UnprocessableEntityException('Esta notificación no tiene beneficio');
-    if (n.status === 'CLAIMED') return { status: 'already_claimed' };
-    if (n.status === 'DISMISSED') throw new UnprocessableEntityException('Notificación descartada');
-    // credit benefit to ledger
-    const account = await this.accounts.findOne({ userId: new Types.ObjectId(actor.sub) }).lean();
-    if (!account) throw new NotFoundException('Cuenta no encontrada');
-    const key = `promo-claim-${id}`;
-    await this.ledger.createMovement(String(account._id), 'DEPOSIT', { amount: n.benefitAmount.toString(), reason: `Promoción: ${n.title}` }, key, actor);
-    await this.notifications.updateOne({ _id: n._id }, { $set: { status: 'CLAIMED', claimedAt: new Date() } });
-    return { status: 'claimed', amount: n.benefitAmount.toString() };
-  }
 
-  async broadcast(actor: { sub: string; role: Role }, dto: { title: string; body: string; type: string; segment: string; levelId?: string; customerIds?: string[]; benefitAmount?: string; benefitCurrency?: string }) {
+  async broadcast(actor: { sub: string; role: Role }, dto: { title: string; body: string; type: string; segment: string; levelId?: string; customerIds?: string[]; action?: string }) {
     if (actor.role !== Role.MANAGER && actor.role !== Role.TEAM_LEADER && actor.role !== Role.OPERATOR) throw new UnprocessableEntityException('No autorizado');
     const recipients = await this.resolveRecipients(actor, dto);
     if (recipients.length === 0) throw new UnprocessableEntityException('No hay destinatarios');
@@ -71,8 +57,7 @@ export class NotificationsService {
       title: dto.title,
       body: dto.body,
       type: dto.type,
-      benefitAmount: dto.benefitAmount ? (require('mongoose').Types.Decimal128.fromString(dto.benefitAmount)) : null,
-      benefitCurrency: dto.benefitCurrency ?? 'USD',
+      action: dto.action ?? '',
       segment: dto.segment,
       levelId: dto.levelId ? new Types.ObjectId(dto.levelId) : null,
       customerIds: (dto.customerIds ?? []).map((id) => new Types.ObjectId(id)),
@@ -84,8 +69,7 @@ export class NotificationsService {
       type: dto.type,
       title: dto.title,
       body: dto.body,
-      benefitAmount: dto.benefitAmount ? (require('mongoose').Types.Decimal128.fromString(dto.benefitAmount)) : null,
-      benefitCurrency: dto.benefitCurrency ?? 'USD',
+      action: dto.action ?? '',
       status: 'UNREAD',
       campaignId: campaign._id,
     }));
@@ -142,8 +126,7 @@ export class NotificationsService {
       type: row.type,
       title: row.title,
       body: row.body,
-      benefitAmount: row.benefitAmount ? row.benefitAmount.toString() : null,
-      benefitCurrency: row.benefitCurrency,
+      action: row.action ?? '',
       status: row.status,
       campaignId: row.campaignId ? String(row.campaignId) : null,
       expiresAt: row.expiresAt ?? null,

@@ -2,18 +2,30 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from './auth';
 
+const LOCATIONS = [
+  { key: '', label: 'Sin acción' },
+  { key: 'dashboard', label: 'Dashboard' },
+  { key: 'customers', label: 'Clientes' },
+  { key: 'positions', label: 'Operaciones' },
+  { key: 'risk', label: 'Risk Management' },
+  { key: 'market', label: 'Mercado' },
+  { key: 'chat', label: 'Chat' },
+  { key: 'notifications', label: 'Notificaciones' },
+  { key: 'levels', label: 'Niveles de cuenta' },
+];
+
 export default function NotificationsPage() {
   const queryClient = useQueryClient();
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [type, setType] = useState('INFO');
   const [segment, setSegment] = useState('CUSTOMERS');
-  const [benefitAmount, setBenefitAmount] = useState('');
+  const [action, setAction] = useState('');
   const campaigns = useQuery({ queryKey: ['notification-campaigns'], queryFn: async () => (await api.get('/notifications/campaigns')).data });
 
   const broadcast = useMutation({
-    mutationFn: async () => (await api.post('/notifications/broadcast', { title, body, type, segment, benefitAmount: benefitAmount || undefined })).data,
-    onSuccess: async () => { setTitle(''); setBody(''); setBenefitAmount(''); await queryClient.invalidateQueries({ queryKey: ['notification-campaigns'] }); },
+    mutationFn: async () => (await api.post('/notifications/broadcast', { title, body, type, segment, action: action || undefined })).data,
+    onSuccess: async () => { setTitle(''); setBody(''); setAction(''); await queryClient.invalidateQueries({ queryKey: ['notification-campaigns'] }); },
   });
 
   return (
@@ -25,7 +37,7 @@ export default function NotificationsPage() {
           <label>Título<input value={title} onChange={(e) => setTitle(e.target.value)} /></label>
           <label>Tipo<select value={type} onChange={(e) => setType(e.target.value)}><option value="INFO">Info</option><option value="PROMOTION">Promoción</option><option value="SYSTEM">Sistema</option></select></label>
           <label>Segmento<select value={segment} onChange={(e) => setSegment(e.target.value)}><option value="ALL">Todos</option><option value="CUSTOMERS">Clientes</option><option value="OPERATORS">Operadores</option><option value="TEAM_LEADERS">Team leaders</option><option value="MANAGERS">Managers</option></select></label>
-          <label>Beneficio (monto, opcional)<input value={benefitAmount} onChange={(e) => setBenefitAmount(e.target.value)} placeholder="ej. 100" /></label>
+          <label>Acción (redirección)<select value={action} onChange={(e) => setAction(e.target.value)}>{LOCATIONS.map((l) => <option key={l.key} value={l.key}>{l.label}</option>)}</select></label>
           <label style={{ gridColumn: '1 / -1' }}>Mensaje<textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} /></label>
           <button className="primary-button compact" disabled={broadcast.isPending || !title.trim() || !body.trim()} onClick={() => broadcast.mutate()}>{broadcast.isPending ? 'Enviando…' : 'Enviar'}</button>
           {broadcast.isError && <p className="error-message">No se pudo enviar la notificación.</p>}
