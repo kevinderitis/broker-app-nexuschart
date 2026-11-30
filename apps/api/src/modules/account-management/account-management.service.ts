@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import * as bcrypt from 'bcryptjs';
 import { randomBytes } from 'node:crypto';
@@ -7,7 +7,7 @@ import { User, UserDocument } from '../auth/user.schema';
 import { Role } from '../auth/roles';
 import { Account, AccountLimits } from './account.schema';
 import { AccountLevel, AccountLevelDocument } from './account-level.schema';
-import { AccountLimitsDto, CreateAccountLevelDto, CreateCustomerDto, CustomerListQueryDto } from './dto';
+import { AccountLimitsDto, CreateAccountLevelDto, CreateCustomerDto, CustomerListQueryDto, UpdateCustomerProfileDto } from './dto';
 import { AuditActor, AuditService } from '../audit/audit.service';
 import { Team } from '../leads/team.schema';
 
@@ -159,6 +159,32 @@ export class AccountManagementService {
     await this.assertCustomerAccess(customer, actor);
     const account = await this.accounts.findOne({ userId: customer._id }).populate('levelId').lean();
     return this.customerView(customer, account);
+  }
+
+  async updateCustomerProfile(id: string, dto: UpdateCustomerProfileDto, actor: AuditActor) {
+    this.ensureObjectId(id, 'Cliente');
+    return this.audited(actor, 'customer.profile.update', 'customer', id, {}, async () => {
+      const update: Record<string, unknown> = {};
+      if (dto.firstName !== undefined) update.firstName = dto.firstName.trim();
+      if (dto.lastName !== undefined) update.lastName = dto.lastName.trim();
+      if (dto.email !== undefined) update.email = dto.email.trim().toLowerCase();
+      if (dto.phone !== undefined) update.phone = dto.phone.trim() || null;
+      if (!Object.keys(update).length) throw new BadRequestException('No hay cambios para guardar');
+      let customer: Record<string, any> | null = null;
+      try {
+        customer = await this.users.findOneAndUpdate(
+          { _id: new Types.ObjectId(id), role: Role.CUSTOMER, status: { $ne: 'CLOSED' } },
+          { $set: update },
+          { new: true, runValidators: true },
+        ).lean();
+      } catch (error) {
+        if ((error as { code?: number }).code === 11000) throw new ConflictException('Ya existe un usuario con ese correo');
+        throw error;
+      }
+      if (!customer) throw new NotFoundException('Cliente no encontrado');
+      const account = await this.accounts.findOne({ userId: customer._id }).populate('levelId').lean();
+      return this.customerView(customer, account);
+    });
   }
 
   private async assertCustomerAccess(customer: Record<string, any>, actor: AuditActor) {

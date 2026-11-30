@@ -1,8 +1,8 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { CurrentUser, JwtAuthGuard, TokenClaims } from '../auth/jwt-auth.guard';
 import { RequireRoles, RolesGuard } from '../auth/roles.guard';
 import { Role } from '../auth/roles';
-import { CreateCustomerNoteDto } from './crm.dto';
+import { CreateCustomerNoteDto, CustomerNoteQueryDto } from './crm.dto';
 import { CrmService } from './crm.service';
 
 @Controller('customers')
@@ -11,7 +11,7 @@ import { CrmService } from './crm.service';
 export class CrmController {
   constructor(private readonly crm: CrmService) {}
 
-  @Get(':id/notes') listNotes(@Param('id') id: string, @CurrentUser() actor: TokenClaims) { return this.crm.listNotes(id, actor); }
+  @Get(':id/notes') listNotes(@Param('id') id: string, @Query() query: CustomerNoteQueryDto, @CurrentUser() actor: TokenClaims) { return this.crm.listNotes(id, query, actor); }
   @Post(':id/notes') createNote(@Param('id') id: string, @Body() dto: CreateCustomerNoteDto, @CurrentUser() actor: TokenClaims) { return this.crm.addNote(id, dto, actor); }
   @Get(':id/activity') activity(@Param('id') id: string, @CurrentUser() actor: TokenClaims) { return this.crm.activity(id, actor); }
 }

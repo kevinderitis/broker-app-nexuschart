@@ -3,7 +3,7 @@ import { CurrentUser, JwtAuthGuard, TokenClaims } from '../auth/jwt-auth.guard';
 import { RequireRoles, RolesGuard } from '../auth/roles.guard';
 import { Role } from '../auth/roles';
 import { AccountManagementService } from './account-management.service';
-import { AccountLimitsDto, AssignLevelDto, CreateAccountLevelDto, CreateCustomerDto, CustomerListQueryDto, UpdateCustomerStatusDto, UpdateIndividualLimitsDto } from './dto';
+import { AccountLimitsDto, AssignLevelDto, CreateAccountLevelDto, CreateCustomerDto, CustomerListQueryDto, UpdateCustomerProfileDto, UpdateCustomerStatusDto, UpdateIndividualLimitsDto } from './dto';
 
 @Controller()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -37,6 +37,10 @@ export class AccountManagementController {
   @Get('customers/:id')
   @RequireRoles(Role.MANAGER, Role.TEAM_LEADER, Role.OPERATOR)
   getCustomer(@Param('id') id: string, @CurrentUser() actor: TokenClaims) { return this.service.getCustomer(id, actor); }
+
+  @Patch('customers/:id/profile')
+  @RequireRoles(Role.MANAGER)
+  updateCustomerProfile(@Param('id') id: string, @Body() dto: UpdateCustomerProfileDto, @CurrentUser() actor: TokenClaims) { return this.service.updateCustomerProfile(id, dto, actor); }
 
   @Patch('customers/:id/status')
   @RequireRoles(Role.MANAGER)

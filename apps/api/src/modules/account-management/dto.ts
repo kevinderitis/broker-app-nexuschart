@@ -37,6 +37,13 @@ export class CreateCustomerDto {
   @IsOptional() @IsString() @Matches(/^[A-Z]{3}$/) currency?: string;
 }
 
+export class UpdateCustomerProfileDto {
+  @IsOptional() @IsString() @Length(1, 80) firstName?: string;
+  @IsOptional() @IsString() @Length(1, 80) lastName?: string;
+  @IsOptional() @IsEmail() @MaxLength(254) email?: string;
+  @IsOptional() @IsString() @MaxLength(40) phone?: string;
+}
+
 export class UpdateCustomerStatusDto {
   @IsString() @Matches(/^(ACTIVE|SUSPENDED|CLOSED)$/) status!: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
 }

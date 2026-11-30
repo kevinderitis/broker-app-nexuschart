@@ -5,7 +5,7 @@ import { Account } from '../account-management/account.schema';
 import { AuditService, AuditActor } from '../audit/audit.service';
 import { Role } from '../auth/roles';
 import { User } from '../auth/user.schema';
-import { CreateCustomerNoteDto } from './crm.dto';
+import { CreateCustomerNoteDto, CustomerNoteQueryDto } from './crm.dto';
 import { CustomerNote } from './customer-note.schema';
 import { Team } from '../leads/team.schema';
 
@@ -19,11 +19,23 @@ export class CrmService {
     private readonly audit: AuditService,
   ) {}
 
-  async listNotes(customerId: string, actor: AuditActor) {
+  async listNotes(customerId: string, query: CustomerNoteQueryDto, actor: AuditActor) {
     this.ensureId(customerId);
     await this.ensureCustomer(customerId, actor);
-    const notes = await this.notes.find({ customerId: new Types.ObjectId(customerId) }).sort({ createdAt: -1 }).limit(100).lean();
-    return notes.map((note) => ({ id: String(note._id), customerId: String(note.customerId), authorId: String(note.authorId), authorRole: note.authorRole, body: note.body, createdAt: note.createdAt }));
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 5;
+    const filter = { customerId: new Types.ObjectId(customerId) };
+    const [notes, total] = await Promise.all([
+      this.notes.find(filter).sort({ createdAt: -1 }).skip((page - 1) * pageSize).limit(pageSize).lean(),
+      this.notes.countDocuments(filter),
+    ]);
+    return {
+      items: notes.map((note) => ({ id: String(note._id), customerId: String(note.customerId), authorId: String(note.authorId), authorRole: note.authorRole, body: note.body, createdAt: note.createdAt })),
+      page,
+      pageSize,
+      total,
+      pages: Math.ceil(total / pageSize),
+    };
   }
 
   async addNote(customerId: string, dto: CreateCustomerNoteDto, actor: AuditActor) {

@@ -45,6 +45,7 @@ function Setup() {
 type AccountLevel = { id: string; name: string; description: string; priority: number; badgeColor: string; benefits: string[]; active: boolean; limits?: Record<string, unknown> | null };
 type LedgerRecord = { id: string; accountId: string; accountNumber: string; type: string; direction: string; amount: string; balanceAfter: string; currency: string; reason: string; actorRole: string; correctionOf: string | null; createdAt: string; customer?: { id: string; email: string; firstName: string; lastName: string } | null };
 type CustomerNote = { id: string; authorId: string; authorRole: string; body: string; createdAt: string };
+type CustomerNotePage = { items: CustomerNote[]; page: number; pages: number; total: number };
 type CustomerActivity = { id: string; action: string; actorRole: string; occurredAt: string; details: Record<string, unknown> };
 type CustomerRecord = { id: string; email: string; firstName: string; lastName: string; phone?: string; status: string; crmStatus: 'NEW' | 'CONTACTED' | 'QUALIFIED' | 'DISQUALIFIED'; leadSource?: string | null; team?: { id: string; name: string | null } | null; owner?: { id: string; firstName?: string; lastName?: string } | null; createdAt: string; account: null | { id: string; accountNumber: string; balance: string; status: string; currency: string; level: AccountLevel | null; individualLimits?: Record<string, unknown> | null } };
 const statusLabel: Record<string, string> = { ACTIVE: 'Activa', SUSPENDED: 'Suspendida', CLOSED: 'Cerrada', PROVISIONING: 'Lead sin cuenta' };
@@ -59,49 +60,42 @@ function mutationErrorMessage(error: unknown, fallback: string) {
   return `${fallback}: ${error instanceof Error ? error.message : 'Error inesperado'}`;
 }
 
-function CustomerCrmPanel({ customerId }: { customerId: string }) {
+function CustomerNotesCard({ customerId }: { customerId: string }) {
   const queryClient = useQueryClient();
+  const [page, setPage] = useState(1);
+  const [showForm, setShowForm] = useState(false);
   const [body, setBody] = useState('');
-  const [saved, setSaved] = useState(false);
-  const notes = useQuery({ queryKey: ['customer-notes', customerId], queryFn: async () => (await api.get<CustomerNote[]>(`/customers/${customerId}/notes`)).data });
-  const activity = useQuery({ queryKey: ['customer-activity', customerId], queryFn: async () => (await api.get<CustomerActivity[]>(`/customers/${customerId}/activity`)).data });
+  const notes = useQuery({ queryKey: ['customer-notes', customerId, page], queryFn: async () => (await api.get<CustomerNotePage>(`/customers/${customerId}/notes`, { params: { page, pageSize: 5 } })).data });
   const addNote = useMutation({
     mutationFn: async () => (await api.post<CustomerNote>(`/customers/${customerId}/notes`, { body })).data,
-    onSuccess: async (created) => {
+    onSuccess: async () => {
       setBody('');
-      setSaved(true);
-      queryClient.setQueryData<CustomerNote[]>(['customer-notes', customerId], (current) => [created, ...(current ?? []).filter((note) => note.id !== created.id)]);
+      setShowForm(false);
+      setPage(1);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['customer-notes', customerId] }),
         queryClient.invalidateQueries({ queryKey: ['customer-activity', customerId] }),
       ]);
     },
   });
-  const auditEvents = (activity.data ?? []).filter((event) => event.action !== 'crm.note.create').map((event) => ({
-    ...event,
-    label: event.action.replaceAll('.', ' · '),
-  }));
-  const errorText = (error: unknown, fallback: string) => {
-    if (axios.isAxiosError(error)) {
-      const response = error.response?.data as { message?: string | string[] } | undefined;
-      const message = Array.isArray(response?.message) ? response.message.join(', ') : response?.message;
-      return `${fallback} (${error.response?.status ?? 'sin respuesta'}): ${message ?? error.message}`;
-    }
-    return fallback;
-  };
+  const pages = Math.max(1, notes.data?.pages ?? 1);
 
-  return <section className="management-panel customer-detail crm-activity-panel">
-    <div className="detail-header"><div><p className="eyebrow">CRM INTERNO</p><h2>Notas y actividad</h2><p className="subtle">Solo visible para el equipo interno.</p></div></div>
-    <form className="note-composer" onSubmit={(event) => { event.preventDefault(); setSaved(false); addNote.mutate(); }}>
-      <label>Agregar nota interna<textarea required minLength={1} maxLength={2000} rows={3} value={body} onChange={(event) => { setSaved(false); setBody(event.target.value); }} placeholder="Seguimiento, contexto o acuerdos internos…"/></label>
-      {addNote.isError && <p className="error-message">{errorText(addNote.error, 'No se pudo guardar la nota')}</p>}
-      {saved && <p className="note-saved" role="status">Nota guardada por el servidor.</p>}
-      <button className="primary-button compact" disabled={addNote.isPending || !body.trim()}>{addNote.isPending ? 'Guardando…' : 'Guardar nota'}</button>
-    </form>
-    <div className="notes-heading"><h3>Notas registradas {notes.data ? `(${notes.data.length})` : ''}</h3><button type="button" className="secondary-button" onClick={() => void notes.refetch()} disabled={notes.isFetching}>{notes.isFetching ? 'Actualizando…' : 'Actualizar'}</button></div>
-    {notes.isLoading ? <p className="subtle">Consultando notas guardadas…</p> : notes.isError ? <p className="error-message">{errorText(notes.error, 'No se pudieron consultar las notas')}</p> : notes.data?.length ? <ol className="customer-note-list">{notes.data.map((note) => <li key={note.id}><div className="activity-heading"><strong>{note.authorRole}</strong><small>{new Date(note.createdAt).toLocaleString('es')}</small></div><p>{note.body}</p></li>)}</ol> : <p className="empty-note">El servidor no tiene notas guardadas para este cliente.</p>}
-    <h3>Actividad reciente</h3>
-    {activity.isLoading ? <p className="subtle">Cargando actividad…</p> : activity.isError ? <p className="error-message">{errorText(activity.error, 'No se pudo cargar la actividad del cliente')}</p> : auditEvents.length ? <ol className="activity-timeline">{auditEvents.map((event) => <li key={event.id}><span className="activity-dot"/><div><div className="activity-heading"><strong>{event.label}</strong><small>{event.actorRole} · {new Date(event.occurredAt).toLocaleString('es')}</small></div></div></li>)}</ol> : <p className="empty-note">Todavía no hay actividad registrada.</p>}
+  return <section className="management-panel customer-notes-card">
+    <div className="detail-header"><div><p className="eyebrow">NOTAS INTERNAS</p><h2>Notas</h2><p className="subtle">Solo visible para el equipo interno.</p></div><button className="primary-button compact" onClick={() => setShowForm(true)}><Plus size={16}/>Crear nota</button></div>
+    {notes.isLoading ? <p className="subtle">Consultando notas guardadas…</p> : notes.isError ? <p className="error-message">No se pudieron consultar las notas.</p> : notes.data?.items.length ? (
+      <ol className="customer-note-list notes-list-scroll">{notes.data.items.map((note) => <li key={note.id}><div className="activity-heading"><strong>{note.authorRole}</strong><small>{new Date(note.createdAt).toLocaleString('es')}</small></div><p>{note.body}</p></li>)}</ol>
+    ) : <p className="empty-note">El servidor no tiene notas guardadas para este cliente.</p>}
+    {notes.data && notes.data.total > 0 && <div className="customer-pagination notes-pagination"><span>Página {page} de {pages} · {notes.data.total} notas</span><div><button className="secondary-button" disabled={page <= 1 || notes.isFetching} onClick={() => setPage((current) => Math.max(1, current - 1))}>Anterior</button><button className="secondary-button" disabled={page >= pages || notes.isFetching} onClick={() => setPage((current) => current + 1)}>Siguiente</button></div></div>}
+    {showForm && <Modal title="Nueva nota interna" onClose={() => setShowForm(false)}><form className="management-panel level-form modal-form" onSubmit={(event) => { event.preventDefault(); addNote.mutate(); }}><p className="subtle">La nota queda registrada en la actividad del cliente y no es visible en el portal.</p><label>Nota<textarea required minLength={1} maxLength={2000} rows={4} value={body} onChange={(event) => setBody(event.target.value)} placeholder="Seguimiento, contexto o acuerdos internos…"/></label>{addNote.isError && <p className="error-message">{mutationErrorMessage(addNote.error, 'No se pudo guardar la nota')}</p>}<div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowForm(false)}>Cancelar</button><button className="primary-button compact" disabled={addNote.isPending || !body.trim()}>{addNote.isPending ? 'Guardando…' : 'Guardar nota'}</button></div></form></Modal>}
+  </section>;
+}
+
+function CustomerActivityCard({ customerId }: { customerId: string }) {
+  const activity = useQuery({ queryKey: ['customer-activity', customerId], queryFn: async () => (await api.get<CustomerActivity[]>(`/customers/${customerId}/activity`)).data });
+  const auditEvents = (activity.data ?? []).filter((event) => event.action !== 'crm.note.create').map((event) => ({ ...event, label: event.action.replaceAll('.', ' · ') }));
+  return <section className="management-panel customer-activity-card">
+    <div className="detail-header"><div><p className="eyebrow">ACTIVIDAD</p><h2>Actividad reciente</h2><p className="subtle">Últimos eventos registrados para este cliente.</p></div></div>
+    {activity.isLoading ? <p className="subtle">Cargando actividad…</p> : activity.isError ? <p className="error-message">No se pudo cargar la actividad del cliente.</p> : auditEvents.length ? <ol className="activity-timeline">{auditEvents.map((event) => <li key={event.id}><span className="activity-dot"/><div><div className="activity-heading"><strong>{event.label}</strong><small>{event.actorRole} · {new Date(event.occurredAt).toLocaleString('es')}</small></div></div></li>)}</ol> : <p className="empty-note">Todavía no hay actividad registrada.</p>}
   </section>;
 }
 
@@ -135,6 +129,8 @@ function CustomerProfilePage({ customerId, role }: { customerId: string; role: S
   const [page, setPage] = useState(1); const [movementType, setMovementType] = useState<'deposits' | 'withdrawals' | null>(null); const [movementAmount, setMovementAmount] = useState(''); const [movementReason, setMovementReason] = useState('');
   const [limitPositions, setLimitPositions] = useState(''); const [limitLeverage, setLimitLeverage] = useState(''); const [marginWarning, setMarginWarning] = useState(''); const [marginCall, setMarginCall] = useState(''); const [criticalMargin, setCriticalMargin] = useState(''); const [marginThresholdsTouched, setMarginThresholdsTouched] = useState(false); const [stopLossAllowed, setStopLossAllowed] = useState(true);
   const [teamId, setTeamId] = useState(''); const [ownerId, setOwnerId] = useState('');
+  const [editingProfile, setEditingProfile] = useState(false); const [editingAssignment, setEditingAssignment] = useState(false);
+  const [profileFirstName, setProfileFirstName] = useState(''); const [profileLastName, setProfileLastName] = useState(''); const [profileEmail, setProfileEmail] = useState(''); const [profilePhone, setProfilePhone] = useState(''); const [profileCrmStatus, setProfileCrmStatus] = useState<CustomerRecord['crmStatus']>('NEW'); const [profileStatus, setProfileStatus] = useState('ACTIVE');
   const customerQuery = useQuery({ queryKey: ['customer', customerId], queryFn: async () => (await api.get<CustomerRecord>(`/customers/${customerId}`)).data });
   const customer = customerQuery.data;
   const levels = useQuery({ queryKey: ['account-levels'], enabled: manager, queryFn: async () => (await api.get<AccountLevel[]>('/account-levels')).data });
@@ -142,9 +138,15 @@ function CustomerProfilePage({ customerId, role }: { customerId: string; role: S
   const movements = useQuery({ queryKey: ['ledger', customer?.account?.id, page], enabled: Boolean(customer?.account?.id), queryFn: async () => (await api.get<{ items: LedgerRecord[]; page: number; pages: number; total: number }>(`/accounts/${customer!.account!.id}/transactions`, { params: { page, pageSize: 10 } })).data });
   const activeTeamId = teams.data?.find((team) => team.id === teamId)?.id ?? '';
   const selectedTeam = teams.data?.find((team) => team.id === activeTeamId);
-  const assign = useMutation({ mutationFn: async () => (await api.patch(`/leads/${customerId}`, { teamId: teamId || null, ownerId: ownerId || null })).data, onSuccess: async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['customer', customerId] }), queryClient.invalidateQueries({ queryKey: ['customers'] }), queryClient.invalidateQueries({ queryKey: ['leads'] })]); } });
-  const updateCrmStatus = useMutation({ mutationFn: async (status: CustomerRecord['crmStatus']) => (await api.patch(`/leads/${customerId}`, { status })).data, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['customer', customerId] }) });
-  const changeStatus = useMutation({ mutationFn: async (status: string) => (await api.patch(`/customers/${customerId}/status`, { status })).data, onSuccess: async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['customer', customerId] }), queryClient.invalidateQueries({ queryKey: ['customers'] })]); } });
+  const ownerName = customer?.owner ? `${customer.owner.firstName ?? ''} ${customer.owner.lastName ?? ''}`.trim() : '';
+  const assign = useMutation({ mutationFn: async () => (await api.patch(`/leads/${customerId}`, { teamId: teamId || null, ownerId: ownerId || null })).data, onSuccess: async () => { setEditingAssignment(false); await Promise.all([queryClient.invalidateQueries({ queryKey: ['customer', customerId] }), queryClient.invalidateQueries({ queryKey: ['customers'] }), queryClient.invalidateQueries({ queryKey: ['leads'] })]); } });
+  const saveProfile = useMutation({ mutationFn: async () => {
+    const requests: Promise<unknown>[] = [];
+    if (manager) requests.push(api.patch(`/customers/${customerId}/profile`, { firstName: profileFirstName.trim(), lastName: profileLastName.trim(), email: profileEmail.trim(), phone: profilePhone.trim() }));
+    if (profileCrmStatus !== customer?.crmStatus) requests.push(api.patch(`/leads/${customerId}`, { status: profileCrmStatus }));
+    if (manager && profileStatus !== customer?.status) requests.push(api.patch(`/customers/${customerId}/status`, { status: profileStatus }));
+    if (requests.length) await Promise.all(requests);
+  }, onSuccess: async () => { setEditingProfile(false); await Promise.all([queryClient.invalidateQueries({ queryKey: ['customer', customerId] }), queryClient.invalidateQueries({ queryKey: ['customers'] }), queryClient.invalidateQueries({ queryKey: ['leads'] })]); } });
   const assignLevel = useMutation({ mutationFn: async (levelId: string) => (await api.patch(`/customers/${customerId}/level`, { levelId })).data, onSuccess: async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['customer', customerId] }), queryClient.invalidateQueries({ queryKey: ['customers'] })]); } });
   const moveFunds = useMutation({ mutationFn: async () => {
     if (!account?.id || !movementType) throw new Error('No hay una cuenta operativa activa seleccionada.');
@@ -165,7 +167,21 @@ function CustomerProfilePage({ customerId, role }: { customerId: string; role: S
     return (await api.patch(`/customers/${customerId}/limits`, { limits })).data;
   }, onSuccess: async () => { setMarginThresholdsTouched(false); await Promise.all([queryClient.invalidateQueries({ queryKey: ['customer', customerId] }), queryClient.invalidateQueries({ queryKey: ['customers'] })]); } });
   const correctEntry = useMutation({ mutationFn: async (entry: LedgerRecord) => { const reason = window.prompt('Motivo de la corrección (mínimo 3 caracteres):'); if (!reason) return null; return (await api.post(`/accounts/${entry.accountId}/transactions/${entry.id}/correction`, { reason }, { headers: { 'Idempotency-Key': crypto.randomUUID() } })).data; }, onSuccess: async (result) => { if (result) await Promise.all([queryClient.invalidateQueries({ queryKey: ['customer', customerId] }), queryClient.invalidateQueries({ queryKey: ['ledger', customer?.account?.id] }), queryClient.invalidateQueries({ queryKey: ['ledger-global'] })]); } });
-  useEffect(() => { if (!customer) return; setTeamId(customer.team?.id ?? ''); setOwnerId(customer.owner?.id ?? ''); setLimitPositions(String(customer.account?.individualLimits?.maxOpenPositions ?? '')); setLimitLeverage(String(customer.account?.individualLimits?.maxLeverage ?? '')); setMarginWarning(String(customer.account?.individualLimits?.marginWarningPercent ?? '')); setMarginCall(String(customer.account?.individualLimits?.marginCallPercent ?? '')); setCriticalMargin(String(customer.account?.individualLimits?.criticalMarginPercent ?? '')); setMarginThresholdsTouched(false); setStopLossAllowed(customer.account?.individualLimits?.stopLossAllowed !== false); }, [customerId, customer?.id]);
+  useEffect(() => { if (!customer) return; setTeamId(customer.team?.id ?? ''); setOwnerId(customer.owner?.id ?? ''); setProfileFirstName(customer.firstName ?? ''); setProfileLastName(customer.lastName ?? ''); setProfileEmail(customer.email ?? ''); setProfilePhone(customer.phone ?? ''); setProfileCrmStatus(customer.crmStatus); setProfileStatus(customer.status); setLimitPositions(String(customer.account?.individualLimits?.maxOpenPositions ?? '')); setLimitLeverage(String(customer.account?.individualLimits?.maxLeverage ?? '')); setMarginWarning(String(customer.account?.individualLimits?.marginWarningPercent ?? '')); setMarginCall(String(customer.account?.individualLimits?.marginCallPercent ?? '')); setCriticalMargin(String(customer.account?.individualLimits?.criticalMarginPercent ?? '')); setMarginThresholdsTouched(false); setStopLossAllowed(customer.account?.individualLimits?.stopLossAllowed !== false); }, [customerId, customer?.id]);
+
+  function startProfileEdit() {
+    if (!customer) return;
+    setProfileFirstName(customer.firstName ?? ''); setProfileLastName(customer.lastName ?? ''); setProfileEmail(customer.email ?? ''); setProfilePhone(customer.phone ?? ''); setProfileCrmStatus(customer.crmStatus); setProfileStatus(customer.status);
+    setEditingProfile(true);
+  }
+  function cancelProfileEdit() {
+    if (customer) { setProfileFirstName(customer.firstName ?? ''); setProfileLastName(customer.lastName ?? ''); setProfileEmail(customer.email ?? ''); setProfilePhone(customer.phone ?? ''); setProfileCrmStatus(customer.crmStatus); setProfileStatus(customer.status); }
+    setEditingProfile(false);
+  }
+  function cancelAssignmentEdit() {
+    setTeamId(customer?.team?.id ?? ''); setOwnerId(customer?.owner?.id ?? '');
+    setEditingAssignment(false);
+  }
 
   if (customerQuery.isLoading) return <div className="data-page"><button className="text-button" onClick={() => navigate('/customers')}>← Clientes</button><p className="empty-note">Cargando perfil…</p></div>;
   if (customerQuery.isError || !customer) return <div className="data-page"><button className="text-button" onClick={() => navigate('/customers')}>← Volver a clientes</button><p className="error-message">No se pudo cargar el perfil del cliente o no tienes acceso.</p></div>;
@@ -178,14 +194,63 @@ function CustomerProfilePage({ customerId, role }: { customerId: string; role: S
   const effectiveCritical = criticalMargin === '' ? inheritedCritical : Number(criticalMargin);
   const marginThresholdError = marginThresholdsTouched && !(effectiveWarning > effectiveCall && effectiveCall > effectiveCritical && effectiveCritical >= 0);
   return <div className="data-page customer-profile-page"><button className="back-link" onClick={() => navigate('/customers')}>← Volver a clientes</button>
-    <section className="management-panel profile-header"><div><p className="eyebrow">PERFIL DEL CLIENTE</p><h1>{customer.firstName} {customer.lastName}</h1><p className="subtle">{customer.email}{customer.phone ? ` · ${customer.phone}` : ''}</p></div><span className={`state-pill ${customer.status.toLowerCase()}`}>{statusLabel[customer.status] ?? customer.status}</span><div className="profile-controls"><label>Etapa CRM<select value={customer.crmStatus} onChange={(event) => updateCrmStatus.mutate(event.target.value as CustomerRecord['crmStatus'])} disabled={updateCrmStatus.isPending}>{Object.entries(crmStatusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{manager && <label>Estado de cuenta<select value={customer.status} onChange={(event) => changeStatus.mutate(event.target.value)} disabled={!account || changeStatus.isPending}>{['ACTIVE','SUSPENDED','CLOSED'].map((status) => <option key={status} value={status}>{statusLabel[status]}</option>)}</select></label>}</div>
-      {canAssign && <div className="profile-assignment"><p className="eyebrow">ASIGNACIÓN COMERCIAL</p><div className="detail-grid"><label>Equipo<select value={teamId} disabled={!manager} onChange={(event) => { setTeamId(event.target.value); setOwnerId(''); }}>{manager && <option value="">Sin equipo</option>}{(teams.data ?? []).filter((team) => team.active).map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select></label><label>Operador<select value={ownerId} onChange={(event) => setOwnerId(event.target.value)} disabled={!selectedTeam}><option value="">Sin operador</option>{selectedTeam?.members.map((member) => <option key={member.id} value={member.id}>{member.firstName} {member.lastName}</option>)}</select></label></div><button className="secondary-button" disabled={assign.isPending || Boolean(teamId) !== Boolean(ownerId) || (teamId === (customer.team?.id ?? '') && ownerId === (customer.owner?.id ?? ''))} onClick={() => assign.mutate()}>{assign.isPending ? 'Guardando…' : 'Guardar asignación'}</button>{assign.isError && <p className="error-message">No se pudo guardar la asignación. Verifica que el operador pertenezca al equipo.</p>}</div>}
-    </section>
-    <section className="management-panel account-balance-panel"><div><p className="eyebrow">SALDO DE CUENTA</p><h2>{account ? `${account.balance} ${account.currency}` : 'Sin cuenta operativa'}</h2><p className="subtle">{account ? `${account.accountNumber} · ${account.level?.name ?? 'Sin nivel'} · ${statusLabel[account.status] ?? account.status}` : 'Este cliente aún no tiene una cuenta creada.'}</p></div>{manager && account && <div className="form-actions"><button className="primary-button compact" disabled={account.status !== 'ACTIVE'} onClick={() => setMovementType('deposits')}>Acreditar saldo</button><button className="secondary-button" disabled={account.status !== 'ACTIVE'} onClick={() => setMovementType('withdrawals')}>Debitar saldo</button></div>}{manager && <label className="profile-level">Nivel de cuenta<select value={account?.level?.id ?? ''} onChange={(event) => assignLevel.mutate(event.target.value)} disabled={!account || assignLevel.isPending}><option value="">Sin nivel</option>{levels.data?.filter((level) => level.active).map((level) => <option key={level.id} value={level.id}>{level.name}</option>)}</select></label>}</section>
+    <div className="profile-top-grid">
+      <section className="management-panel profile-identity-card">
+        <div className="detail-header"><div><p className="eyebrow">PERFIL DEL CLIENTE</p><h2>{customer.firstName} {customer.lastName}</h2><p className="subtle">Datos de contacto y estado del cliente.</p></div>{!editingProfile && <button className="secondary-button" onClick={startProfileEdit}>Editar</button>}</div>
+        {editingProfile ? <form className="profile-edit-form" onSubmit={(event) => { event.preventDefault(); saveProfile.mutate(); }}>
+          <div className="detail-grid">
+            <label>Nombre<input required maxLength={80} disabled={!manager} value={profileFirstName} onChange={(event) => setProfileFirstName(event.target.value)}/></label>
+            <label>Apellido<input required maxLength={80} disabled={!manager} value={profileLastName} onChange={(event) => setProfileLastName(event.target.value)}/></label>
+            <label>Correo<input required type="email" maxLength={254} disabled={!manager} value={profileEmail} onChange={(event) => setProfileEmail(event.target.value)}/></label>
+            <label>Teléfono (opcional)<input maxLength={40} disabled={!manager} value={profilePhone} onChange={(event) => setProfilePhone(event.target.value)}/></label>
+            <label>Etapa CRM<select value={profileCrmStatus} onChange={(event) => setProfileCrmStatus(event.target.value as CustomerRecord['crmStatus'])}>{Object.entries(crmStatusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            {manager && <label>Estado de cuenta<select value={profileStatus} onChange={(event) => setProfileStatus(event.target.value)}>{['ACTIVE', 'SUSPENDED', 'CLOSED'].map((status) => <option key={status} value={status}>{statusLabel[status]}</option>)}{profileStatus === 'PROVISIONING' && <option value="PROVISIONING" disabled>{statusLabel.PROVISIONING}</option>}</select></label>}
+          </div>
+          {!manager && <p className="form-help">Solo un manager puede editar los datos personales y el estado de cuenta.</p>}
+          {saveProfile.isError && <p className="error-message">{mutationErrorMessage(saveProfile.error, 'No se pudo guardar el perfil')}</p>}
+          <div className="form-actions"><button type="button" className="secondary-button" onClick={cancelProfileEdit}>Cancelar</button><button type="submit" className="primary-button compact" disabled={saveProfile.isPending}>{saveProfile.isPending ? 'Guardando…' : 'Guardar cambios'}</button></div>
+        </form> : <dl className="profile-fields">
+          <div><dt>Nombre</dt><dd>{customer.firstName} {customer.lastName}</dd></div>
+          <div><dt>Correo</dt><dd>{customer.email}</dd></div>
+          <div><dt>Teléfono</dt><dd>{customer.phone || '—'}</dd></div>
+          <div><dt>Etapa CRM</dt><dd>{crmStatusLabel[customer.crmStatus]}</dd></div>
+          <div><dt>Estado de cuenta</dt><dd><span className={`state-pill ${customer.status.toLowerCase()}`}>{statusLabel[customer.status] ?? customer.status}</span></dd></div>
+        </dl>}
+      </section>
+
+      <section className="management-panel profile-account-card">
+        <div><p className="eyebrow">SALDO DE CUENTA</p><h2 className="profile-balance">{account ? `${account.balance} ${account.currency}` : 'Sin cuenta operativa'}</h2><p className="subtle">{account ? account.accountNumber : 'Este cliente aún no tiene una cuenta creada.'}</p></div>
+        {account && <dl className="profile-fields compact">
+          <div><dt>Estado</dt><dd><span className={`state-pill ${account.status.toLowerCase()}`}>{statusLabel[account.status] ?? account.status}</span></dd></div>
+          <div><dt>Nivel actual</dt><dd>{account.level?.name ?? 'Sin nivel'}</dd></div>
+        </dl>}
+        {manager && <label className="profile-level">Nivel de cuenta<select value={account?.level?.id ?? ''} onChange={(event) => assignLevel.mutate(event.target.value)} disabled={!account || assignLevel.isPending}><option value="">Sin nivel</option>{levels.data?.filter((level) => level.active).map((level) => <option key={level.id} value={level.id}>{level.name}</option>)}</select></label>}
+        {manager && account && <div className="account-actions"><button className="primary-button compact" disabled={account.status !== 'ACTIVE'} onClick={() => setMovementType('deposits')}>Acreditar saldo</button><button className="secondary-button" disabled={account.status !== 'ACTIVE'} onClick={() => setMovementType('withdrawals')}>Debitar saldo</button></div>}
+      </section>
+
+      {canAssign && <section className="management-panel profile-assignment-card">
+        <div className="detail-header"><div><p className="eyebrow">ASIGNACIÓN COMERCIAL</p><h2>Equipo y operador</h2></div>{!editingAssignment && <button className="secondary-button" onClick={() => setEditingAssignment(true)}>Editar</button>}</div>
+        {editingAssignment ? <div className="profile-edit-form">
+          <div className="detail-grid"><label>Equipo<select value={teamId} disabled={!manager} onChange={(event) => { setTeamId(event.target.value); setOwnerId(''); }}>{manager && <option value="">Sin equipo</option>}{(teams.data ?? []).filter((team) => team.active).map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select></label><label>Operador<select value={ownerId} onChange={(event) => setOwnerId(event.target.value)} disabled={!selectedTeam}><option value="">Sin operador</option>{selectedTeam?.members.map((member) => <option key={member.id} value={member.id}>{member.firstName} {member.lastName}</option>)}</select></label></div>
+          {assign.isError && <p className="error-message">No se pudo guardar la asignación. Verifica que el operador pertenezca al equipo.</p>}
+          <div className="form-actions"><button type="button" className="secondary-button" onClick={cancelAssignmentEdit}>Cancelar</button><button type="button" className="primary-button compact" disabled={assign.isPending || Boolean(teamId) !== Boolean(ownerId) || (teamId === (customer.team?.id ?? '') && ownerId === (customer.owner?.id ?? ''))} onClick={() => assign.mutate()}>{assign.isPending ? 'Guardando…' : 'Guardar asignación'}</button></div>
+        </div> : <dl className="profile-fields compact">
+          <div><dt>Equipo</dt><dd>{customer.team?.name ?? 'Sin equipo'}</dd></div>
+          <div><dt>Operador</dt><dd>{ownerName || 'Sin operador'}</dd></div>
+        </dl>}
+      </section>}
+    </div>
+
     {movementType && <Modal title={movementType === 'deposits' ? 'Acreditar saldo' : 'Debitar saldo'} onClose={() => setMovementType(null)}><form className="management-panel level-form modal-form" onSubmit={(event) => { event.preventDefault(); moveFunds.mutate(); }}><p className="subtle">Cuenta {account?.accountNumber} · Saldo actual {account?.balance} {account?.currency}</p><label>Monto ({account?.currency})<input inputMode="decimal" pattern="[0-9]+(\.[0-9]{1,8})?" required value={movementAmount} onChange={(event) => setMovementAmount(event.target.value)}/></label><label>Motivo<input required minLength={3} maxLength={500} value={movementReason} onChange={(event) => setMovementReason(event.target.value)}/></label>{moveFunds.isError && <p className="error-message">{mutationErrorMessage(moveFunds.error, 'No se pudo registrar el movimiento')}</p>}<button className="primary-button compact" disabled={moveFunds.isPending}>{moveFunds.isPending ? 'Registrando…' : movementType === 'deposits' ? 'Confirmar acreditación' : 'Confirmar débito'}</button></form></Modal>}
+
     <section className="management-panel profile-movements"><div className="detail-header"><div><p className="eyebrow">LEDGER DE LA CUENTA</p><h2>Movimientos</h2><p className="subtle">{movements.data?.total ?? 0} movimientos · 10 por página</p></div></div>{!account ? <p className="empty-note">Todavía no hay una cuenta asociada a este cliente.</p> : movements.isLoading ? <p className="subtle">Cargando movimientos…</p> : movements.isError ? <p className="error-message">No se pudieron cargar los movimientos.</p> : movements.data?.items.length ? <div className="table-wrap"><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Monto</th><th>Saldo posterior</th><th>Motivo</th></tr></thead><tbody>{movements.data.items.map((entry) => <tr key={entry.id}><td>{new Date(entry.createdAt).toLocaleString('es')}</td><td>{entry.type === 'CORRECTION' ? 'Corrección' : entry.direction === 'CREDIT' ? 'Acreditación' : 'Débito'}</td><td>{entry.direction === 'DEBIT' ? '−' : '+'}{entry.amount} {entry.currency}</td><td>{entry.balanceAfter} {entry.currency}</td><td>{entry.reason}{manager && entry.type !== 'CORRECTION' && <button type="button" className="text-button" disabled={correctEntry.isPending} onClick={() => correctEntry.mutate(entry)}>Corregir</button>}</td></tr>)}</tbody></table></div> : <p className="empty-note">Todavía no hay movimientos financieros.</p>}{account && <div className="customer-pagination"><span>Página {movements.data?.page ?? page} de {movements.data?.pages ?? 1}</span><div><button className="secondary-button" disabled={page <= 1 || movements.isLoading} onClick={() => setPage((current) => Math.max(1, current - 1))}>Anterior</button><button className="secondary-button" disabled={page >= (movements.data?.pages ?? 1) || movements.isLoading} onClick={() => setPage((current) => current + 1)}>Siguiente</button></div></div>}</section>
-    {manager && account && <section className="management-panel profile-limits"><div><p className="eyebrow">GESTIÓN DE RIESGO</p><h2>Límites individuales</h2><p className="subtle">Los campos vacíos heredan el límite del nivel de cuenta.</p></div><div className="detail-grid"><label>Máximo de posiciones<input type="number" min="1" max="500" placeholder="Heredar del nivel" value={limitPositions} onChange={(event) => setLimitPositions(event.target.value)}/></label><label>Apalancamiento máximo<input type="number" min="1" max="1000" placeholder="Heredar del nivel" value={limitLeverage} onChange={(event) => setLimitLeverage(event.target.value)}/></label><label>Margin Warning (%)<input type="number" min="0" step="0.01" placeholder="Heredar del nivel" value={marginWarning} onChange={(event) => { setMarginWarning(event.target.value); setMarginThresholdsTouched(true); }}/></label><label>Margin Call (%)<input type="number" min="0" step="0.01" placeholder="Heredar del nivel" value={marginCall} onChange={(event) => { setMarginCall(event.target.value); setMarginThresholdsTouched(true); }}/></label><label>Critical Margin (%)<input type="number" min="0" step="0.01" placeholder="Heredar del nivel" value={criticalMargin} onChange={(event) => { setCriticalMargin(event.target.value); setMarginThresholdsTouched(true); }}/></label><label className="checkbox-label"><input type="checkbox" checked={stopLossAllowed} onChange={(event) => setStopLossAllowed(event.target.checked)}/> Permitir Stop Loss</label></div>{marginThresholdError && <p className="error-message">Configura los umbrales en orden: Warning mayor que Call y Call mayor que Critical. Actualmente: {effectiveWarning} &gt; {effectiveCall} &gt; {effectiveCritical}.</p>}<button className="primary-button compact" onClick={() => saveLimits.mutate()} disabled={saveLimits.isPending || marginThresholdError}>{saveLimits.isPending ? 'Guardando…' : 'Guardar límites'}</button>{saveLimits.isError && <p className="error-message">{mutationErrorMessage(saveLimits.error, 'No se pudieron guardar los límites individuales')}</p>}</section>}
-    <CustomerCrmPanel customerId={customerId}/>
+
+    <div className={`profile-risk-notes ${manager && account ? '' : 'single'}`}>
+      {manager && account && <section className="management-panel profile-limits"><div><p className="eyebrow">GESTIÓN DE RIESGO</p><h2>Límites individuales</h2><p className="subtle">Los campos vacíos heredan el límite del nivel de cuenta.</p></div><div className="detail-grid"><label>Máximo de posiciones<input type="number" min="1" max="500" placeholder="Heredar del nivel" value={limitPositions} onChange={(event) => setLimitPositions(event.target.value)}/></label><label>Apalancamiento máximo<input type="number" min="1" max="1000" placeholder="Heredar del nivel" value={limitLeverage} onChange={(event) => setLimitLeverage(event.target.value)}/></label><label>Margin Warning (%)<input type="number" min="0" step="0.01" placeholder="Heredar del nivel" value={marginWarning} onChange={(event) => { setMarginWarning(event.target.value); setMarginThresholdsTouched(true); }}/></label><label>Margin Call (%)<input type="number" min="0" step="0.01" placeholder="Heredar del nivel" value={marginCall} onChange={(event) => { setMarginCall(event.target.value); setMarginThresholdsTouched(true); }}/></label><label>Critical Margin (%)<input type="number" min="0" step="0.01" placeholder="Heredar del nivel" value={criticalMargin} onChange={(event) => { setCriticalMargin(event.target.value); setMarginThresholdsTouched(true); }}/></label><label className="checkbox-label"><input type="checkbox" checked={stopLossAllowed} onChange={(event) => setStopLossAllowed(event.target.checked)}/> Permitir Stop Loss</label></div>{marginThresholdError && <p className="error-message">Configura los umbrales en orden: Warning mayor que Call y Call mayor que Critical. Actualmente: {effectiveWarning} &gt; {effectiveCall} &gt; {effectiveCritical}.</p>}<button className="primary-button compact" onClick={() => saveLimits.mutate()} disabled={saveLimits.isPending || marginThresholdError}>{saveLimits.isPending ? 'Guardando…' : 'Guardar límites'}</button>{saveLimits.isError && <p className="error-message">{mutationErrorMessage(saveLimits.error, 'No se pudieron guardar los límites individuales')}</p>}</section>}
+      <CustomerNotesCard customerId={customerId}/>
+    </div>
+
+    <CustomerActivityCard customerId={customerId}/>
   </div>;
 }
 function AccountLevelsPage() {

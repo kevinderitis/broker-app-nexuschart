@@ -187,3 +187,49 @@ select {
   background-size: 12px 12px !important;
 }
 select::-ms-expand { display: none; }
+
+/* Perfil del cliente: layout simétrico en dos columnas. */
+.customer-profile-page { gap: 14px; }
+.profile-top-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(260px, .85fr); gap: 14px; align-items: stretch; }
+.profile-identity-card { grid-column: 1; grid-row: 1; }
+.profile-account-card { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 14px; }
+.profile-assignment-card { grid-column: 1; grid-row: 2; }
+.profile-identity-card .detail-header,
+.profile-assignment-card .detail-header,
+.customer-notes-card .detail-header,
+.customer-activity-card .detail-header { margin-bottom: 14px; }
+.profile-identity-card h2,
+.profile-assignment-card h2,
+.customer-notes-card h2,
+.customer-activity-card h2 { font: 600 16px Manrope, sans-serif; margin: 0 0 4px; }
+.profile-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; margin: 0; }
+.profile-fields.compact { grid-template-columns: 1fr; gap: 10px; }
+.profile-fields > div { display: grid; gap: 4px; min-width: 0; }
+.profile-fields dt { color: #7f8da1; font-size: 9px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.profile-fields dd { margin: 0; color: #dce5ef; font-size: 12px; overflow-wrap: anywhere; }
+.profile-balance { font: 700 24px Manrope, sans-serif; letter-spacing: -.03em; margin: 0 0 5px; }
+.account-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; }
+.account-actions .primary-button,
+.account-actions .secondary-button { width: 100%; min-width: 0; padding: 0 8px; font-size: 10px; white-space: nowrap; }
+.profile-edit-form { display: grid; gap: 14px; }
+.profile-edit-form .detail-grid { margin: 0; }
+.profile-risk-notes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: stretch; }
+.profile-risk-notes.single { grid-template-columns: 1fr; }
+.profile-risk-notes > .management-panel { display: flex; flex-direction: column; gap: 12px; }
+.profile-risk-notes .detail-grid { margin: 0; }
+.profile-risk-notes .primary-button { align-self: flex-start; }
+.customer-notes-card { min-height: 320px; }
+.customer-notes-card .customer-note-list { margin: 0; }
+.notes-list-scroll { flex: 1; min-height: 0; max-height: 320px; overflow: auto; align-content: start; padding-right: 4px; }
+.notes-pagination { position: static; margin-top: auto; padding: 10px 0 0; border-top: 1px solid #2a2e39; background: transparent; }
+.customer-activity-card { margin: 0; }
+.customer-activity-card .activity-timeline { max-height: 360px; overflow: auto; }
+@media (max-width: 900px) {
+  .profile-top-grid { grid-template-columns: 1fr; }
+  .profile-identity-card, .profile-account-card, .profile-assignment-card { grid-column: 1; grid-row: auto; }
+  .profile-risk-notes { grid-template-columns: 1fr; }
+}
+@media (max-width: 620px) {
+  .profile-fields { grid-template-columns: 1fr; }
+  .account-actions { grid-template-columns: 1fr; }
+}
