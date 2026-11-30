@@ -1,0 +1,122 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { io, Socket } from 'socket.io-client';
+import { useEffect, useRef, useState } from 'react';
+import { api, getAccessToken } from './auth';
+
+type Conversation = { id: string; customerId: string; customer: { id: string; email: string; firstName: string; lastName: string } | null; assignedTo: { id: string; email: string; firstName: string; lastName: string } | null; status: string; subject: string; lastMessageAt: string; createdAt: string; };
+type Message = { id: string; conversationId: string; senderId: string; senderRole: string; body: string; internal: boolean; createdAt: string; };
+
+export default function CommunicationsPage() {
+  const queryClient = useQueryClient();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState('');
+  const [assignedFilter, setAssignedFilter] = useState('');
+  const [body, setBody] = useState('');
+  const [internal, setInternal] = useState(false);
+  const [sending, setSending] = useState(false);
+  const socketRef = useRef<Socket | null>(null);
+
+  const conversations = useQuery({ queryKey: ['conversations', statusFilter, assignedFilter], queryFn: async () => (await api.get<Conversation[]>('/conversations', { params: { status: statusFilter || undefined, assigned: assignedFilter || undefined } })).data, refetchInterval: 15_000 });
+
+  const messages = useQuery({ queryKey: ['conversation-messages', selectedId], queryFn: async () => (await api.get<Message[]>(`/conversations/${selectedId}/messages`)).data, enabled: Boolean(selectedId), refetchInterval: 10_000 });
+
+  // WebSocket
+  useEffect(() => {
+    let socket: Socket | null = null;
+    try {
+      const token = getAccessToken();
+      socket = io('/chat', { auth: { token }, transports: ['websocket', 'polling'] });
+      socketRef.current = socket;
+      socket.on('message', (msg: Message) => {
+        queryClient.setQueryData<Message[]>(['conversation-messages', msg.conversationId], (current) => {
+          if (!current) return [msg];
+          if (current.some((m) => m.id === msg.id)) return current;
+          return [...current, msg];
+        });
+        queryClient.invalidateQueries({ queryKey: ['conversations'] });
+      });
+      socket.on('notification', () => {
+        queryClient.invalidateQueries({ queryKey: ['conversations'] });
+      });
+    } catch {
+      // ignore
+    }
+    return () => { socket?.disconnect(); socketRef.current = null; };
+  }, [queryClient]);
+
+  useEffect(() => {
+    if (selectedId && socketRef.current) socketRef.current.emit('join', { conversationId: selectedId });
+  }, [selectedId]);
+
+  const selected = conversations.data?.find((c) => c.id === selectedId) ?? null;
+
+  async function send() {
+    if (!selectedId || !body.trim()) return;
+    setSending(true);
+    try {
+      const msg = await api.post<Message>(`/conversations/${selectedId}/messages`, { body: body.trim(), internal });
+      queryClient.setQueryData<Message[]>(['conversation-messages', selectedId], (current) => [...(current ?? []), msg.data]);
+      setBody('');
+      socketRef.current?.emit('message', { conversationId: selectedId, body: body.trim(), internal });
+    } catch {
+      // ignore
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function changeStatus(status: string) {
+    if (!selectedId) return;
+    await api.patch(`/conversations/${selectedId}/status`, { status });
+    queryClient.invalidateQueries({ queryKey: ['conversations'] });
+  }
+
+  return (
+    <div className="data-page">
+      <div className="data-heading"><div><p className="eyebrow">COMUNICACIONES</p><h1>Chat de soporte</h1></div><span className="role-pill">{conversations.data?.length ?? 0} conversaciones</span></div>
+      <div className="chat-layout">
+        <section className="management-panel chat-sidebar">
+          <div className="chat-filters">
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}><option value="">Todos los estados</option><option value="OPEN">Abiertas</option><option value="PENDING">Pendientes</option><option value="CLOSED">Cerradas</option></select>
+            <select value={assignedFilter} onChange={(e) => setAssignedFilter(e.target.value)}><option value="">Todos</option><option value="me">Asignadas a mí</option><option value="unassigned">Sin asignar</option></select>
+          </div>
+          <div className="chat-list">
+            {(conversations.data ?? []).map((conv) => (
+              <button key={conv.id} className={`chat-list-item ${selectedId === conv.id ? 'active' : ''}`} onClick={() => setSelectedId(conv.id)}>
+                <strong>{conv.customer ? `${conv.customer.firstName} ${conv.customer.lastName}` : 'Cliente'}</strong>
+                <small>{conv.subject || 'Sin asunto'} · {conv.status}</small>
+                <small>{new Date(conv.lastMessageAt).toLocaleString('es')}</small>
+              </button>
+            ))}
+            {!conversations.data?.length && <p className="empty-note">No hay conversaciones.</p>}
+          </div>
+        </section>
+        <section className="management-panel chat-thread">
+          {!selected ? <p className="empty-note">Selecciona una conversación.</p> : (
+            <>
+              <div className="detail-header"><div><p className="eyebrow">CONVERSACIÓN</p><h2>{selected.customer ? `${selected.customer.firstName} ${selected.customer.lastName}` : 'Cliente'}</h2><p className="subtle">{selected.subject || 'Sin asunto'} · {selected.status} · Asignado: {selected.assignedTo ? `${selected.assignedTo.firstName} ${selected.assignedTo.lastName}` : 'Sin asignar'}</p></div>
+                <div className="form-actions">
+                  <button className="secondary-button" onClick={() => changeStatus(selected.status === 'CLOSED' ? 'OPEN' : 'CLOSED')}>{selected.status === 'CLOSED' ? 'Reabrir' : 'Cerrar'}</button>
+                </div>
+              </div>
+              <div className="chat-messages">
+                {(messages.data ?? []).map((m) => (
+                  <div key={m.id} className={`chat-message ${m.senderRole === 'CUSTOMER' ? 'from-customer' : 'from-staff'} ${m.internal ? 'internal' : ''}`}>
+                    <div className="chat-meta">{m.senderRole}{m.internal ? ' · NOTA INTERNA' : ''} · {new Date(m.createdAt).toLocaleString('es')}</div>
+                    <div className="chat-body">{m.body}</div>
+                  </div>
+                ))}
+                {!messages.data?.length && <p className="empty-note">Sin mensajes todavía.</p>}
+              </div>
+              <div className="chat-composer">
+                <label className="checkbox-label"><input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} /> Nota interna</label>
+                <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Escribe un mensaje…" rows={3} />
+                <button className="primary-button compact" disabled={sending || !body.trim()} onClick={() => void send()}>{sending ? 'Enviando…' : 'Enviar'}</button>
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

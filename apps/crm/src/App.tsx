@@ -12,6 +12,7 @@ import LeadsPage from './LeadsPage';
 import PositionsPage from './PositionsPage';
 import RiskPage from './RiskPage';
 import DashboardPage from './DashboardPage';
+import CommunicationsPage from './CommunicationsPage';
 import MarketPage from './MarketPage';
 
 function SignIn() {
@@ -215,10 +216,10 @@ function Dashboard({ user }: { user: SessionUser }) {
     { label: 'Risk Management', icon: ShieldCheck, path: '/risk', enabled: manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR' },
     { label: 'Mercado', icon: ChartNoAxesCombined, path: '/market', enabled: true },
     { label: 'Niveles de cuenta', icon: Building2, path: '/account-levels', enabled: manager },
-    { label: 'Comunicaciones', icon: CircleHelp, phase: 'Fase 10' },
+    { label: 'Comunicaciones', icon: CircleHelp, path: '/communications', enabled: true },
   ];
   const customerProfileId = location.pathname.match(/^\/customers\/([^/]+)$/)?.[1];
-  const pageTitle = customerProfileId ? 'Perfil del cliente' : location.pathname === '/customers' ? 'Clientes' : location.pathname === '/teams' ? 'Equipos' : location.pathname === '/account-levels' ? 'Niveles de cuenta' : location.pathname === '/operations' ? 'Operaciones' : location.pathname === '/risk' ? 'Risk Management' : location.pathname === '/market' ? 'Mercado' : 'Dashboard';
+  const pageTitle = customerProfileId ? 'Perfil del cliente' : location.pathname === '/customers' ? 'Clientes' : location.pathname === '/teams' ? 'Equipos' : location.pathname === '/account-levels' ? 'Niveles de cuenta' : location.pathname === '/operations' ? 'Operaciones' : location.pathname === '/risk' ? 'Risk Management' : location.pathname === '/market' ? 'Mercado' : location.pathname === '/communications' ? 'Comunicaciones' : 'Dashboard';
   let pageContent;
   if (customerProfileId && (manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR')) pageContent = <CustomerProfilePage customerId={customerProfileId} role={user.role}/>;
   else if (location.pathname === '/customers' && (manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR')) pageContent = <CustomersPage role={user.role}/>;
@@ -226,6 +227,7 @@ function Dashboard({ user }: { user: SessionUser }) {
   else if (location.pathname === '/operations' && (manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR')) pageContent = <PositionsPage role={user.role}/>;
   else if (location.pathname === '/risk' && (manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR')) pageContent = <RiskPage/>;
   else if (location.pathname === '/market') pageContent = <MarketPage/>;
+  else if (location.pathname === '/communications') pageContent = <CommunicationsPage/>;
   else if (location.pathname === '/account-levels' && manager) pageContent = <AccountLevelsPage/>;
   else pageContent = <DashboardPage/>;
   const visibleNavigation = navigation.filter(({ path, enabled }) => Boolean(path && enabled));

@@ -1,7 +1,8 @@
 import axios from 'axios';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Activity, ChartCandlestick, LayoutDashboard, LogOut, ScrollText, WalletCards } from 'lucide-react';
+import { io, Socket } from 'socket.io-client';
 import type { BalancePoint } from './BalanceChart';
 import type { PriceCandle } from './PriceChart';
 
@@ -82,6 +83,12 @@ export default function App() {
   const [marketPrice, setMarketPrice] = useState<MarketPrice | null>(null);
 
   const [section, setSection] = useState<Section>('dashboard');
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatConvId, setChatConvId] = useState<string | null>(null);
+  const [chatMessages, setChatMessages] = useState<Array<{ id: string; senderRole: string; body: string; createdAt: string; internal: boolean }>>([]);
+  const [chatBody, setChatBody] = useState('');
+  const [chatSending, setChatSending] = useState(false);
+  const chatSocketRef = useRef<Socket | null>(null);
   useEffect(() => { if (user && (section === 'trades' || section === 'deposits')) void refreshMovements(); }, [section, user]);
   const [clock, setClock] = useState('');
 
@@ -144,6 +151,58 @@ export default function App() {
     }, 60_000);
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [marketAsset]);
+
+  // chat: load conversations
+  useEffect(() => {
+    if (!chatOpen || !user) return;
+    api.get<Array<{ id: string; subject: string; status: string }>>('/conversations').then(({ data }) => {
+      if (data.length && !chatConvId) setChatConvId(data[0].id);
+    }).catch(() => undefined);
+  }, [chatOpen, user]);
+
+  // chat: load messages
+  useEffect(() => {
+    if (!chatConvId) return;
+    api.get<Array<{ id: string; senderRole: string; body: string; createdAt: string; internal: boolean }>>(`/conversations/${chatConvId}/messages`).then(({ data }) => setChatMessages(data)).catch(() => undefined);
+  }, [chatConvId]);
+
+  // chat: socket
+  useEffect(() => {
+    if (!user) return;
+    const socket = io('/chat', { auth: { token: accessToken }, transports: ['websocket', 'polling'] });
+    chatSocketRef.current = socket;
+    socket.on('message', (msg: { id: string; conversationId: string; senderRole: string; body: string; createdAt: string; internal: boolean }) => {
+      if (msg.conversationId === chatConvId) setChatMessages((prev) => prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]);
+    });
+    socket.on('notification', () => {
+      api.get<Array<{ id: string; subject: string; status: string }>>('/conversations').then(() => undefined).catch(() => undefined);
+    });
+    return () => { socket.disconnect(); chatSocketRef.current = null; };
+  }, [user, chatConvId]);
+
+  async function sendChat() {
+    if (!chatBody.trim()) return;
+    if (!chatConvId) {
+      // create conversation
+      try {
+        const { data } = await api.post<{ id: string }>('/conversations', { subject: 'Soporte' });
+        setChatConvId(data.id);
+      } catch { return; }
+    }
+    setChatSending(true);
+    try {
+      const targetId = chatConvId;
+      if (!targetId) return;
+      const { data } = await api.post<{ id: string; senderRole: string; body: string; createdAt: string; internal: boolean }>(`/conversations/${targetId}/messages`, { body: chatBody.trim(), internal: false });
+      setChatMessages((prev) => [...prev, data]);
+      setChatBody('');
+      chatSocketRef.current?.emit('message', { conversationId: targetId, body: chatBody.trim(), internal: false });
+    } catch {
+      // ignore
+    } finally {
+      setChatSending(false);
+    }
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault(); setError(''); setBusy(true);
@@ -317,6 +376,30 @@ export default function App() {
         </div>
         <div className="portal-content">{renderSection()}</div>
       </main>
+      <div className="portal-chat-widget">
+        <button className="portal-chat-toggle" onClick={() => setChatOpen((v) => !v)} aria-label="Chat de soporte">💬</button>
+        {chatOpen && (
+          <div className="portal-chat-panel">
+            <div className="portal-chat-header">
+              <strong>Soporte</strong>
+              <button onClick={() => setChatOpen(false)}>×</button>
+            </div>
+            <div className="portal-chat-messages">
+              {chatMessages.map((m) => (
+                <div key={m.id} className={`portal-chat-msg ${m.senderRole === 'CUSTOMER' ? 'from-customer' : 'from-staff'}`}>
+                  <div className="portal-chat-meta">{m.senderRole === 'CUSTOMER' ? 'Tú' : m.senderRole} · {new Date(m.createdAt).toLocaleTimeString('es')}</div>
+                  <div>{m.body}</div>
+                </div>
+              ))}
+              {!chatMessages.length && <p className="muted">Inicia una conversación con soporte.</p>}
+            </div>
+            <div className="portal-chat-composer">
+              <textarea value={chatBody} onChange={(e) => setChatBody(e.target.value)} placeholder="Escribe un mensaje…" rows={2} />
+              <button className="primary-button compact" disabled={chatSending || !chatBody.trim()} onClick={() => void sendChat()}>{chatSending ? 'Enviando…' : 'Enviar'}</button>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
