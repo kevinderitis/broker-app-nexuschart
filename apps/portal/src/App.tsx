@@ -205,6 +205,7 @@ export default function App() {
       }
       if (!targetId) return;
       if (chatSocketRef.current?.connected) {
+        chatSocketRef.current.emit('join', { conversationId: targetId });
         chatSocketRef.current.emit('message', { conversationId: targetId, body: chatBody.trim(), internal: false });
         setChatBody('');
       } else {
@@ -410,7 +411,7 @@ export default function App() {
             </div>
             <div className="portal-chat-composer">
               <div className="portal-chat-input-row">
-                <textarea value={chatBody} onChange={(e) => setChatBody(e.target.value)} placeholder="Escribe un mensaje…" rows={1} />
+                <textarea value={chatBody} onChange={(e) => setChatBody(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void sendChat(); } }} placeholder="Escribe un mensaje…" rows={1} />
                 <button className="portal-chat-send" disabled={chatSending || !chatBody.trim()} onClick={() => void sendChat()} aria-label="Enviar">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
                 </button>

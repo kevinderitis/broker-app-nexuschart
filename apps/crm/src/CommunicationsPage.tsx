@@ -69,6 +69,7 @@ export default function CommunicationsPage() {
     setSending(true);
     try {
       if (socketRef.current?.connected) {
+        socketRef.current.emit('join', { conversationId: selectedId });
         socketRef.current.emit('message', { conversationId: selectedId, body: body.trim(), internal: false });
         setBody('');
       } else {
@@ -141,7 +142,7 @@ export default function CommunicationsPage() {
               </div>
               <div className="chat-composer">
                 <div className="chat-input-row">
-                  <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Escribe un mensaje…" rows={1} />
+                  <textarea value={body} onChange={(e) => setBody(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder="Escribe un mensaje…" rows={1} />
                   <button className="chat-send-btn" disabled={sending || !body.trim()} onClick={() => void send()} aria-label="Enviar">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
                   </button>
