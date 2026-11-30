@@ -482,7 +482,7 @@ export default function App() {
         setOrderPanel(prev => ({ ...prev, price: data[0].price }));
       }
     } catch { /* ignorar, se usa el precio en caché */ }
-    setOrderConfirm(prev => ({ ...prev, submitting: true, error: null, open: true,
+    setOrderConfirm(prev => ({ ...prev, submitting: false, error: null, open: true,
       instrumentId: orderPanel.instrumentId, symbol: orderPanel.symbol, name: orderPanel.name,
       direction: orderPanel.direction, openingAction: orderPanel.direction,
       orderType: orderPanel.orderType, volume: orderPanel.volume, leverage: orderPanel.leverage,
