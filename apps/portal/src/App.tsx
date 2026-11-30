@@ -513,32 +513,35 @@ export default function App() {
       return;
     }
     setOrderConfirm(prev => ({ ...prev, submitting: true, error: null }));
+
+    const dto: any = {
+      accountId: account.account.id,
+      instrumentId: orderConfirm.instrumentId,
+      symbol: orderConfirm.symbol,
+      category: orderPanel.category,
+      openingAction: orderConfirm.openingAction,
+      orderType: orderConfirm.orderType,
+      volume: Number(orderConfirm.volume),
+      leverage: Number(orderConfirm.leverage),
+    };
+    if (orderConfirm.orderType === 'MARKET' && orderConfirm.entryPrice != null) dto.entryPrice = Number(orderConfirm.entryPrice);
+    if (orderConfirm.orderType !== 'MARKET' && orderConfirm.triggerPrice != null) dto.triggerPrice = Number(orderConfirm.triggerPrice);
+    if (orderConfirm.stopLoss) dto.stopLoss = Number(orderConfirm.stopLoss);
+    if (orderConfirm.takeProfit) dto.takeProfit = Number(orderConfirm.takeProfit);
+
+    console.log('[confirmOrder] Enviando POST /api/v1/positions', JSON.stringify(dto, null, 2));
+
     try {
-      const dto: any = {
-        accountId: account.account.id,
-        instrumentId: orderConfirm.instrumentId,
-        symbol: orderConfirm.symbol,
-        category: orderPanel.category,
-        openingAction: orderConfirm.openingAction,
-        orderType: orderConfirm.orderType,
-        volume: Number(orderConfirm.volume),
-        leverage: Number(orderConfirm.leverage),
-      };
-      if (orderConfirm.orderType === 'MARKET' && orderConfirm.entryPrice != null) dto.entryPrice = Number(orderConfirm.entryPrice);
-      if (orderConfirm.orderType !== 'MARKET' && orderConfirm.triggerPrice != null) dto.triggerPrice = Number(orderConfirm.triggerPrice);
-      if (orderConfirm.stopLoss) dto.stopLoss = Number(orderConfirm.stopLoss);
-      if (orderConfirm.takeProfit) dto.takeProfit = Number(orderConfirm.takeProfit);
-
-      console.log('[confirmOrder] Enviando POST /positions', dto);
-
       const response = await api.post('/positions', dto);
-      console.log('[confirmOrder] Respuesta del servidor', response.data);
+      console.log('[confirmOrder] Respuesta del servidor:', response.status, response.data);
 
       setOrderConfirm(prev => ({ ...prev, open: false, submitting: false }));
       void refreshPositions();
     } catch (caught: any) {
-      const msg = caught.response?.data?.message || caught.message || 'No se pudo crear la orden';
-      console.error('[confirmOrder] Error', caught.response?.status, caught.response?.data, caught.message);
+      const status = caught.response?.status;
+      const data = caught.response?.data;
+      const msg = data?.message || caught.message || 'No se pudo crear la orden';
+      console.error('[confirmOrder] Error HTTP', status, data, caught.message);
       setOrderConfirm(prev => ({ ...prev, submitting: false, error: msg }));
     } finally {
       setTimeout(() => setOrderConfirm(prev => ({ ...prev, submitting: false })), 15000);
