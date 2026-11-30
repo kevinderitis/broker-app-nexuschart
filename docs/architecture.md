@@ -1,6 +1,6 @@
 # NEXUSCHART: arquitectura y decisiones técnicas
 
-**Estado:** fases 0–10 implementadas y validadas por el usuario; fase 11 en definición de alcance. Fases 12–13 pendientes.
+**Estado:** fases 0–10 implementadas y validadas por el usuario; fase 11 en implementación. Fases 12–13 pendientes.
 
 **Actualizado:** 2026-11-30
 

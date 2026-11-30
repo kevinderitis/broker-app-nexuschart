@@ -2,7 +2,7 @@
 
 ## Estado actual
 
-- **Fase actual:** 11 — Promociones y notificaciones, en definición de alcance.
+- **Fase actual:** 11 — Promociones y notificaciones, en implementación.
 - **Siguiente fase:** 9 — Operations Dashboard.
 - **Avance por fases:** fases 0–7 implementadas y validadas por el usuario; fase 8 en definición de alcance. Las fases 9–13 siguen pendientes.
 - **Trabajo local incluido en el último cambio:** implementación de riesgo, ajustes de límites, corrección de errores reportados en movimientos y consulta de cuenta, y mejoras del portal/CRM. Este conjunto necesita revisión local y todavía no debe contarse como validado por el usuario.
@@ -22,7 +22,7 @@ Una fase se considera cerrada cuando su implementación y documentación están 
 | 8 | Gráficos y datos CoinGecko | Alta | Completada y validada |
 | 9 | Operations Dashboard | Alta | Completada y validada |
 | 10 | Chat y comunicaciones | Media | Completada y validada |
-| 11 | Promociones y notificaciones | Media | En definición de alcance |
+| 11 | Promociones y notificaciones | Media | En implementación |
 | 12 | Acceso administrativo a cuentas (impersonación auditada) | Alta | Pendiente |
 | 13 | QA y producción | Fundamental | Pendiente |
 

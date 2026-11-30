@@ -18,6 +18,7 @@ interface PositionItem { id: string; symbol: string; side: 'LONG' | 'SHORT'; vol
 interface CustomerAccount { id: string; email: string; firstName: string; lastName: string; status: string; account: { id: string; accountNumber: string; balance: string; currency: string; status: string; level: null | { name: string; description: string; badgeColor: string; benefits: string[]; limits: Record<string, unknown> | null }; individualLimits: Record<string, unknown> | null }; }
 interface MarketAsset { id: string; symbol: string; name: string; currentPrice: number | null; }
 interface MarketOhlc { asset: string; provider: string; vsCurrency: string; days: number; granularity: string; candles: PriceCandle[]; }
+interface PortalNotification { id: string; type: string; title: string; body: string; benefitAmount: string | null; benefitCurrency: string; status: string; createdAt: string; }
 interface MarketPrice { id: string; price: number | null; change24h: number | null; }
 
 type Section = 'dashboard' | 'chart' | 'positions' | 'trades' | 'deposits';
@@ -91,6 +92,9 @@ export default function App() {
   useEffect(() => { try { sessionStorage.setItem('chatOpen', chatOpen ? '1' : '0'); } catch {} }, [chatOpen]);
   useEffect(() => { try { if (chatConvId) sessionStorage.setItem('chatConvId', chatConvId); else sessionStorage.removeItem('chatConvId'); } catch {} }, [chatConvId]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notifications, setNotifications] = useState<PortalNotification[]>([]);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
   useEffect(() => { if (chatMessagesRef.current) chatMessagesRef.current.scrollTop = chatMessagesRef.current.scrollHeight; }, [chatMessages, chatOpen]);
   useEffect(() => { chatConvIdRef.current = chatConvId; }, [chatConvId]);
   const [chatSending, setChatSending] = useState(false);
@@ -136,6 +140,10 @@ export default function App() {
     api.get<Array<{ id: string; subject: string; status: string; unreadForCustomer?: number }>>('/conversations').then(({ data }) => {
       setUnreadCount(data.reduce((sum, c) => sum + (c.unreadForCustomer ?? 0), 0));
     }).catch(() => undefined);
+    const loadNotifs = () => api.get<PortalNotification[]>('/notifications').then(({ data }) => { setNotifications(data); setUnreadNotifications(data.filter((n) => n.status === 'UNREAD').length); }).catch(() => undefined);
+    loadNotifs();
+    const t = setInterval(loadNotifs, 30_000);
+    return () => clearInterval(t);
   }, [user]);
 
   // chat: load messages when opened
@@ -402,9 +410,32 @@ export default function App() {
         <div className="portal-topbar">
           <div className="portal-breadcrumb">NEXUSCHART <span>/</span> {SECTION_NAMES[section]}</div>
           <div className="portal-topbar-time">{clock}</div>
+          <button className="portal-bell" onClick={() => setNotificationsOpen((v) => !v)} aria-label="Notificaciones">🔔{unreadNotifications > 0 && <span className="portal-chat-badge">{unreadNotifications}</span>}</button>
           <button className="portal-signout" onClick={() => void signout()} aria-label="Cerrar sesión"><LogOut size={16} /><span>Salir</span></button>
         </div>
         <div className="portal-content">{renderSection()}</div>
+        {notificationsOpen && (
+          <div className="portal-notif-panel">
+            <div className="portal-notif-header"><strong>Notificaciones</strong><button onClick={() => setNotificationsOpen(false)}>×</button></div>
+            <div className="portal-notif-list">
+              {notifications.map((n) => (
+                <div key={n.id} className={`portal-notif-item ${n.status === 'UNREAD' ? 'unread' : ''}`}>
+                  <strong>{n.title}</strong>
+                  <p>{n.body}</p>
+                  {n.benefitAmount && n.status !== 'CLAIMED' && (
+                    <button className="primary-button compact" onClick={async () => { await api.post(`/notifications/${n.id}/claim`); setNotifications((prev) => prev.map((x) => x.id === n.id ? { ...x, status: 'CLAIMED' } : x)); setUnreadNotifications((c) => Math.max(0, c - 1)); }}>Aceptar beneficio ({n.benefitAmount} {n.benefitCurrency})</button>
+                  )}
+                  <div className="portal-notif-actions">
+                    {n.status === 'UNREAD' && <button className="text-button" onClick={async () => { await api.post(`/notifications/${n.id}/read`); setNotifications((prev) => prev.map((x) => x.id === n.id ? { ...x, status: 'READ' } : x)); setUnreadNotifications((c) => Math.max(0, c - 1)); }}>Marcar leída</button>}
+                    <button className="text-button" onClick={async () => { await api.post(`/notifications/${n.id}/dismiss`); setNotifications((prev) => prev.filter((x) => x.id !== n.id)); }}>Descartar</button>
+                  </div>
+                  <small>{new Date(n.createdAt).toLocaleString('es')}</small>
+                </div>
+              ))}
+              {!notifications.length && <p className="muted">Sin notificaciones.</p>}
+            </div>
+          </div>
+        )}
       </main>
       <div className="portal-chat-widget">
         <button className="portal-chat-toggle" onClick={() => setChatOpen((v) => !v)} aria-label="Chat de soporte">💬{unreadCount > 0 && <span className="portal-chat-badge">{unreadCount}</span>}</button>
