@@ -100,6 +100,14 @@ export default function App() {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notifications, setNotifications] = useState<PortalNotification[]>([]);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const readNotificationIds = useRef<Set<string>>(new Set());
+  const applyNotifications = (data: PortalNotification[]) => {
+    const visible = data
+      .filter((n) => n.status !== 'DISMISSED')
+      .map((n) => readNotificationIds.current.has(n.id) ? { ...n, status: 'READ' } : n);
+    setNotifications(visible);
+    setUnreadNotifications(visible.filter((n) => n.status === 'UNREAD').length);
+  };
   useEffect(() => { if (chatMessagesRef.current) chatMessagesRef.current.scrollTop = chatMessagesRef.current.scrollHeight; }, [chatMessages, chatOpen]);
   useEffect(() => { chatConvIdRef.current = chatConvId; }, [chatConvId]);
   const [chatSending, setChatSending] = useState(false);
@@ -145,7 +153,7 @@ export default function App() {
     api.get<Array<{ id: string; subject: string; status: string; unreadForCustomer?: number }>>('/conversations').then(({ data }) => {
       setUnreadCount(data.reduce((sum, c) => sum + (c.unreadForCustomer ?? 0), 0));
     }).catch(() => undefined);
-    const loadNotifs = () => api.get<PortalNotification[]>('/notifications').then(({ data }) => { const visible = data.filter((n) => n.status !== 'DISMISSED'); setNotifications(visible); setUnreadNotifications(visible.filter((n) => n.status === 'UNREAD').length); }).catch(() => undefined);
+    const loadNotifs = () => api.get<PortalNotification[]>('/notifications').then(({ data }) => applyNotifications(data)).catch(() => undefined);
     loadNotifs();
     const t = setInterval(loadNotifs, 10_000);
     return () => clearInterval(t);
@@ -339,7 +347,7 @@ export default function App() {
       case 'chart':
         return (
           <>
-            <div className="portal-page-header"><div><p className="eyebrow">MERCADO</p><h1>Charts</h1><p className="muted">Precios y velas disponibles del proveedor de mercado.</p></div><span className="portal-account-pill">Solo lectura · {marketOhlc?.provider ?? 'CoinGecko'}</span></div>
+            <div className="portal-page-header"><div><p className="eyebrow">MERCADO</p><h1>Charts</h1><p className="muted">Precios y velas disponibles del proveedor de mercado.</p></div></div>
             <section className="portal-panel portal-market-terminal">
               <header className="portal-market-instrument">
                 <label>Instrumento<select value={marketAsset} onChange={(event) => setMarketAsset(event.target.value)} disabled={!marketAssets.length}><option value="bitcoin">BTC · Bitcoin</option>{marketAssets.filter((item) => item.id !== 'bitcoin').map((item) => <option key={item.id} value={item.id}>{item.symbol} · {item.name}</option>)}</select></label>
@@ -348,7 +356,6 @@ export default function App() {
               </header>
               <div className="portal-market-toolbar"><div className="portal-periods" role="group" aria-label="Período del gráfico">{[{ label: '24H', days: '1' }, { label: '7D', days: '7' }, { label: '14D', days: '14' }, { label: '30D', days: '30' }, { label: '90D', days: '90' }, { label: '1Y', days: '365' }].map((period) => <button key={period.days} type="button" className={marketDays === period.days ? 'active' : ''} aria-pressed={marketDays === period.days} onClick={() => setMarketDays(period.days)}>{period.label}</button>)}</div><span>{marketOhlc ? `${marketOhlc.candles.length} velas · ${marketOhlc.granularity}` : 'Granularidad según proveedor'}</span></div>
               <Suspense fallback={<div className="price-chart-frame"><div className="price-chart-state">Preparando gráfico…</div></div>}><PriceChart candles={marketOhlc?.candles ?? []} loading={marketLoading} error={marketError} currency={marketOhlc?.vsCurrency ?? 'USD'} granularity={marketOhlc?.granularity ?? ''} /></Suspense>
-              <footer className="portal-chart-footer">Fuente: {marketOhlc?.provider ?? 'CoinGecko'} · Solo se muestran datos devueltos por el proveedor.</footer>
             </section>
           </>
         );
@@ -408,12 +415,12 @@ export default function App() {
         <nav className="portal-nav" aria-label="Navegación del portal">
           {(Object.keys(SECTION_NAMES) as Section[]).map((key) => {
             const Icon = SECTION_ICONS[key];
-            return <button key={key} type="button" className={`portal-nav-item ${section === key ? 'active' : ''}`} aria-current={section === key ? 'page' : undefined} onClick={() => setSection(key)}>
+            return <button key={key} type="button" className={`portal-nav-item ${section === key ? 'active' : ''}`} aria-current={section === key ? 'page' : undefined} onClick={() => { setSection(key); setSidebarOpen(false); }}>
               <Icon size={17} aria-hidden="true" />
               <span>{SECTION_NAMES[key]}</span>
             </button>;
           })}
-          <button type="button" className={`portal-nav-item ${notificationsOpen ? 'active' : ''}`} onClick={() => { setNotificationsOpen((v) => !v); setSidebarOpen(false); if (!notificationsOpen) { api.get<PortalNotification[]>('/notifications').then(({ data }) => { const visible = data.filter((n) => n.status !== 'DISMISSED'); setNotifications(visible); setUnreadNotifications(visible.filter((n) => n.status === 'UNREAD').length); }).catch(() => undefined); } }} aria-label="Notificaciones">
+          <button type="button" className={`portal-nav-item ${notificationsOpen ? 'active' : ''}`} onClick={() => { setNotificationsOpen((v) => !v); setSidebarOpen(false); if (!notificationsOpen) { api.get<PortalNotification[]>('/notifications').then(({ data }) => applyNotifications(data)).catch(() => undefined); } }} aria-label="Notificaciones">
             <Bell size={17} aria-hidden="true" />
             <span>Notificaciones</span>
             {unreadNotifications > 0 && <span className="portal-nav-badge">{unreadNotifications}</span>}
@@ -445,7 +452,7 @@ export default function App() {
             <div className="portal-notif-header"><strong>Notificaciones</strong><button onClick={() => setNotificationsOpen(false)}>×</button></div>
             <div className="portal-notif-list">
               {notifications.map((n) => (
-                <div key={n.id} className={`portal-notif-item ${n.status === 'UNREAD' ? 'unread' : ''}`} onClick={() => { if (n.actionUrl) { window.open(n.actionUrl, '_blank', 'noopener,noreferrer'); } else if (n.action) { const target = n.action === 'chart' || n.action === 'market' ? 'chart' : n.action === 'positions' ? 'positions' : n.action === 'trades' ? 'trades' : n.action === 'deposits' ? 'deposits' : 'dashboard'; setSection(target as Section); } api.post(`/notifications/${n.id}/read`).catch(() => undefined); setNotifications((prev) => prev.map((x) => x.id === n.id ? { ...x, status: 'READ' } : x)); setUnreadNotifications((c) => Math.max(0, c - 1)); setNotificationsOpen(false); }} style={{ cursor: (n.action || n.actionUrl) ? 'pointer' : 'default' }}>
+                <div key={n.id} className={`portal-notif-item ${n.status === 'UNREAD' ? 'unread' : ''}`} onClick={() => { if (n.actionUrl) { window.open(n.actionUrl, '_blank', 'noopener,noreferrer'); } else if (n.action) { const target = n.action === 'chart' || n.action === 'market' ? 'chart' : n.action === 'positions' ? 'positions' : n.action === 'trades' ? 'trades' : n.action === 'deposits' ? 'deposits' : 'dashboard'; setSection(target as Section); } readNotificationIds.current.add(n.id); if (n.status === 'UNREAD') setUnreadNotifications((c) => Math.max(0, c - 1)); setNotifications((prev) => prev.map((x) => x.id === n.id ? { ...x, status: 'READ' } : x)); void api.post(`/notifications/${n.id}/read`).catch(() => undefined); setNotificationsOpen(false); }} style={{ cursor: (n.action || n.actionUrl) ? 'pointer' : 'default' }}>
                   <div className="portal-notif-top">
                     <strong>{n.title}</strong>
                     <button className="portal-notif-close" onClick={(e) => { e.stopPropagation(); api.post(`/notifications/${n.id}/dismiss`).catch(() => undefined); setNotifications((prev) => prev.filter((x) => x.id !== n.id)); setUnreadNotifications((c) => Math.max(0, c - (n.status === 'UNREAD' ? 1 : 0))); }} aria-label="Eliminar">×</button>
