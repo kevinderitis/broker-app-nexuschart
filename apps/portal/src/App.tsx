@@ -435,7 +435,7 @@ export default function App() {
         )}
       </main>
       <div className="portal-chat-widget">
-        <button className="portal-chat-toggle" onClick={() => setChatOpen((v) => !v)} aria-label="Chat de soporte">💬{unreadCount > 0 && <span className="portal-chat-badge">{unreadCount}</span>}</button>
+        <button className="portal-chat-toggle" onClick={() => { setChatOpen((v) => { const next = !v; if (next) { api.get<Array<{ id: string; status: string }>>('/conversations').then(({ data }) => { const openConv = data.find((c) => c.status === 'OPEN' || c.status === 'PENDING'); if (openConv) { setChatConvId(openConv.id); } }).catch(() => undefined); } return next; }); }} aria-label="Chat de soporte">💬{unreadCount > 0 && <span className="portal-chat-badge">{unreadCount}</span>}</button>
         {chatOpen && (
           <div className="portal-chat-panel">
             <div className="portal-chat-header">
