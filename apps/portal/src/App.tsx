@@ -144,7 +144,7 @@ export default function App() {
     if (!chatConvId) { setChatMessages([]); return; }
     api.get<Array<{ id: string; senderRole: string; body: string; createdAt: string; internal: boolean }>>(`/conversations/${chatConvId}/messages`).then(({ data }) => setChatMessages(data)).catch(() => undefined);
     setUnreadCount(0);
-  }, [chatOpen, chatConvId]);
+  }, [chatOpen, chatConvId, user]);
 
   useEffect(() => {
     let cancelled = false;
