@@ -142,7 +142,7 @@ export default function App() {
     }).catch(() => undefined);
     const loadNotifs = () => api.get<PortalNotification[]>('/notifications').then(({ data }) => { setNotifications(data); setUnreadNotifications(data.filter((n) => n.status === 'UNREAD').length); }).catch(() => undefined);
     loadNotifs();
-    const t = setInterval(loadNotifs, 30_000);
+    const t = setInterval(loadNotifs, 10_000);
     return () => clearInterval(t);
   }, [user]);
 
@@ -410,7 +410,7 @@ export default function App() {
         <div className="portal-topbar">
           <div className="portal-breadcrumb">NEXUSCHART <span>/</span> {SECTION_NAMES[section]}</div>
           <div className="portal-topbar-time">{clock}</div>
-          <button className="portal-bell" onClick={() => setNotificationsOpen((v) => !v)} aria-label="Notificaciones">🔔{unreadNotifications > 0 && <span className="portal-chat-badge">{unreadNotifications}</span>}</button>
+          <button className="portal-bell" onClick={() => { setNotificationsOpen((v) => !v); if (!notificationsOpen) { api.get<PortalNotification[]>('/notifications').then(({ data }) => { setNotifications(data); setUnreadNotifications(data.filter((n) => n.status === 'UNREAD').length); }).catch(() => undefined); } }} aria-label="Notificaciones">🔔{unreadNotifications > 0 && <span className="portal-chat-badge">{unreadNotifications}</span>}</button>
           <button className="portal-signout" onClick={() => void signout()} aria-label="Cerrar sesión"><LogOut size={16} /><span>Salir</span></button>
         </div>
         <div className="portal-content">{renderSection()}</div>
@@ -419,16 +419,13 @@ export default function App() {
             <div className="portal-notif-header"><strong>Notificaciones</strong><button onClick={() => setNotificationsOpen(false)}>×</button></div>
             <div className="portal-notif-list">
               {notifications.map((n) => (
-                <div key={n.id} className={`portal-notif-item ${n.status === 'UNREAD' ? 'unread' : ''}`}>
-                  <strong>{n.title}</strong>
-                  <p>{n.body}</p>
-                  {n.action && (
-                    <button className="primary-button compact" onClick={() => { const target = n.action === 'chart' || n.action === 'market' ? 'chart' : n.action === 'positions' ? 'positions' : n.action === 'trades' ? 'trades' : n.action === 'deposits' ? 'deposits' : 'dashboard'; setSection(target as Section); setNotificationsOpen(false); api.post(`/notifications/${n.id}/read`).catch(() => undefined); setNotifications((prev) => prev.map((x) => x.id === n.id ? { ...x, status: 'READ' } : x)); }}>Ir a {n.action}</button>
-                  )}
-                  <div className="portal-notif-actions">
-                    {n.status === 'UNREAD' && <button className="text-button" onClick={async () => { await api.post(`/notifications/${n.id}/read`); setNotifications((prev) => prev.map((x) => x.id === n.id ? { ...x, status: 'READ' } : x)); setUnreadNotifications((c) => Math.max(0, c - 1)); }}>Marcar leída</button>}
-                    <button className="text-button" onClick={async () => { await api.post(`/notifications/${n.id}/dismiss`); setNotifications((prev) => prev.filter((x) => x.id !== n.id)); }}>Descartar</button>
+                <div key={n.id} className={`portal-notif-item ${n.status === 'UNREAD' ? 'unread' : ''}`} onClick={() => { if (n.action) { const target = n.action === 'chart' || n.action === 'market' ? 'chart' : n.action === 'positions' ? 'positions' : n.action === 'trades' ? 'trades' : n.action === 'deposits' ? 'deposits' : 'dashboard'; setSection(target as Section); } api.post(`/notifications/${n.id}/read`).catch(() => undefined); setNotifications((prev) => prev.map((x) => x.id === n.id ? { ...x, status: 'READ' } : x)); setUnreadNotifications((c) => Math.max(0, c - 1)); setNotificationsOpen(false); }} style={{ cursor: n.action ? 'pointer' : 'default' }}>
+                  <div className="portal-notif-top">
+                    <strong>{n.title}</strong>
+                    <button className="portal-notif-close" onClick={(e) => { e.stopPropagation(); api.post(`/notifications/${n.id}/dismiss`).catch(() => undefined); setNotifications((prev) => prev.filter((x) => x.id !== n.id)); setUnreadNotifications((c) => Math.max(0, c - (n.status === 'UNREAD' ? 1 : 0))); }} aria-label="Eliminar">×</button>
                   </div>
+                  <p>{n.body}</p>
+                  {n.action && <small className="portal-notif-action">Ir a {n.action}</small>}
                   <small>{new Date(n.createdAt).toLocaleString('es')}</small>
                 </div>
               ))}
