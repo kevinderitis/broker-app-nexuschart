@@ -132,14 +132,14 @@ export default function App() {
   useEffect(() => {
     if (!user) return;
     api.get<Array<{ id: string; subject: string; status: string; unreadForCustomer?: number }>>('/conversations').then(({ data }) => {
-      if (data.length && !chatConvId) setChatConvId(data[0].id);
       setUnreadCount(data.reduce((sum, c) => sum + (c.unreadForCustomer ?? 0), 0));
     }).catch(() => undefined);
   }, [user]);
 
   // chat: load messages when opened
   useEffect(() => {
-    if (!chatOpen || !chatConvId) return;
+    if (!chatOpen) return;
+    if (!chatConvId) { setChatMessages([]); return; }
     api.get<Array<{ id: string; senderRole: string; body: string; createdAt: string; internal: boolean }>>(`/conversations/${chatConvId}/messages`).then(({ data }) => setChatMessages(data)).catch(() => undefined);
     setUnreadCount(0);
   }, [chatOpen, chatConvId]);
@@ -415,7 +415,7 @@ export default function App() {
           <div className="portal-chat-panel">
             <div className="portal-chat-header">
               <strong>Soporte</strong>
-              <button onClick={() => setChatOpen(false)}>×</button>
+              <button onClick={() => { setChatOpen(false); setChatConvId(null); setChatMessages([]); }}>×</button>
             </div>
             <div className="portal-chat-messages" ref={chatMessagesRef}>
               {chatMessages.map((m) => (
