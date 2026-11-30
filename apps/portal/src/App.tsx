@@ -221,15 +221,10 @@ export default function App() {
         setChatConvId(data.id);
       }
       if (!targetId) return;
-      if (chatSocketRef.current?.connected) {
-        chatSocketRef.current.emit('join', { conversationId: targetId });
-        chatSocketRef.current.emit('message', { conversationId: targetId, body: chatBody.trim(), internal: false });
-        setChatBody('');
-      } else {
-        const { data } = await api.post<{ id: string; senderRole: string; body: string; createdAt: string; internal: boolean }>(`/conversations/${targetId}/messages`, { body: chatBody.trim(), internal: false });
-        setChatMessages((prev) => [...prev, data]);
-        setChatBody('');
-      }
+      chatSocketRef.current?.emit('join', { conversationId: targetId });
+      const { data } = await api.post<{ id: string; senderRole: string; body: string; createdAt: string; internal: boolean }>(`/conversations/${targetId}/messages`, { body: chatBody.trim(), internal: false });
+      setChatMessages((prev) => prev.some((m) => m.id === data.id) ? prev : [...prev, data]);
+      setChatBody('');
     } catch {
       // ignore
     } finally {

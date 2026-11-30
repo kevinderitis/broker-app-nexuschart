@@ -3,11 +3,12 @@ import { CurrentUser, JwtAuthGuard, TokenClaims } from '../auth/jwt-auth.guard';
 import { RequireRoles, RolesGuard } from '../auth/roles.guard';
 import { Role } from '../auth/roles';
 import { CommunicationsService } from './communications.service';
+import { CommunicationsGateway } from './communications.gateway';
 
 @Controller('conversations')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class CommunicationsController {
-  constructor(private readonly comms: CommunicationsService) {}
+  constructor(private readonly comms: CommunicationsService, private readonly gateway: CommunicationsGateway) {}
 
   @Post() @RequireRoles(Role.MANAGER, Role.TEAM_LEADER, Role.OPERATOR, Role.CUSTOMER)
   create(@Body() body: { customerId?: string; subject?: string }, @CurrentUser() actor: TokenClaims) {
@@ -28,8 +29,10 @@ export class CommunicationsController {
   messages(@Param('id') id: string, @Query('limit') limit: string | undefined, @Query('before') before: string | undefined, @CurrentUser() actor: TokenClaims) { return this.comms.listMessages(id, actor, limit ? Number(limit) : 10, before); }
 
   @Post(':id/messages') @RequireRoles(Role.MANAGER, Role.TEAM_LEADER, Role.OPERATOR, Role.CUSTOMER)
-  send(@Param('id') id: string, @Body() body: { body: string; internal?: boolean }, @CurrentUser() actor: TokenClaims) {
-    return this.comms.sendMessage(id, actor, body.body, body.internal ?? false);
+  async send(@Param('id') id: string, @Body() body: { body: string; internal?: boolean }, @CurrentUser() actor: TokenClaims) {
+    const message = await this.comms.sendMessage(id, actor, body.body, body.internal ?? false);
+    this.gateway.broadcastMessage(id, message);
+    return message;
   }
 
   @Patch(':id/assign') @RequireRoles(Role.MANAGER, Role.TEAM_LEADER, Role.OPERATOR)

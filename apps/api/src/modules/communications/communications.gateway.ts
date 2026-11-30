@@ -37,6 +37,10 @@ export class CommunicationsGateway implements OnGatewayConnection, OnGatewayDisc
     }
   }
 
+  broadcastMessage(conversationId: string, message: unknown) {
+    this.server.to(`conv:${conversationId}`).emit('message', message);
+  }
+
   @SubscribeMessage('message')
   async handleMessage(@ConnectedSocket() client: Socket, @MessageBody() data: { conversationId: string; body: string; internal?: boolean }) {
     const user = (client.data as { user?: { sub: string; role: Role } }).user;
