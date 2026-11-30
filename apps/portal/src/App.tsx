@@ -489,6 +489,8 @@ export default function App() {
       return;
     }
     setOrderConfirm(prev => ({ ...prev, submitting: true, error: null }));
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
     try {
       const dto: any = {
         accountId: account.account.id,
@@ -504,12 +506,18 @@ export default function App() {
       if (orderConfirm.orderType !== 'MARKET' && orderConfirm.triggerPrice != null) dto.triggerPrice = Number(orderConfirm.triggerPrice);
       if (orderConfirm.stopLoss) dto.stopLoss = Number(orderConfirm.stopLoss);
       if (orderConfirm.takeProfit) dto.takeProfit = Number(orderConfirm.takeProfit);
-      await api.post('/positions', dto);
+      await api.post('/positions', dto, { signal: controller.signal });
+      clearTimeout(timeout);
       setOrderConfirm(prev => ({ ...prev, open: false, submitting: false }));
       void refreshPositions();
     } catch (caught: any) {
-      const msg = caught.response?.data?.message || caught.message || 'No se pudo crear la orden';
-      setOrderConfirm(prev => ({ ...prev, submitting: false, error: msg }));
+      clearTimeout(timeout);
+      if (caught.name === 'AbortError') {
+        setOrderConfirm(prev => ({ ...prev, submitting: false, error: 'La orden tardó demasiado. Intenta de nuevo.' }));
+      } else {
+        const msg = caught.response?.data?.message || caught.message || 'No se pudo crear la orden';
+        setOrderConfirm(prev => ({ ...prev, submitting: false, error: msg }));
+      }
     }
   }
 

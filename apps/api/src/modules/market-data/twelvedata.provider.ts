@@ -90,7 +90,8 @@ export class TwelvedataProvider implements MarketDataProvider {
           close: Number(v.close),
           volume: Number(v.volume) || undefined,
         }))
-        .filter((c) => Number.isFinite(c.time) && Number.isFinite(c.open) && Number.isFinite(c.high) && Number.isFinite(c.low) && Number.isFinite(c.close));
+        .filter((c) => Number.isFinite(c.time) && Number.isFinite(c.open) && Number.isFinite(c.high) && Number.isFinite(c.low) && Number.isFinite(c.close))
+        .sort((a, b) => a.time - b.time); // Ordenar ascendentemente por tiempo para el gráfico
       return {
         instrumentId: symbol,
         provider: this.name,
