@@ -126,16 +126,20 @@
 @media(max-width:760px){.portal-shell{display:block}.portal-sidebar{position:fixed;inset:auto 0 0;width:100%;min-width:0;height:66px;min-height:66px;padding:0 max(8px,env(safe-area-inset-left)) env(safe-area-inset-bottom);border-top:1px solid #263344;border-right:0;background:#0e1726}.portal-sidebar-logo,.portal-sidebar-user{display:none}.portal-nav{height:100%;display:flex;align-items:stretch;justify-content:space-around;gap:3px;overflow-x:auto;overflow-y:hidden}.portal-nav-item{width:auto;min-width:64px;height:100%;flex:1;flex-direction:column;justify-content:center;gap:4px;padding:4px 3px;border-radius:5px;font-size:8px}.portal-nav-item svg{width:17px;height:17px}.portal-nav-item span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.portal-main{height:100dvh}.portal-topbar{height:47px;min-height:47px;padding:0 15px}.portal-content{padding:20px 15px calc(84px + env(safe-area-inset-bottom))}.portal-page-header{align-items:flex-start;flex-direction:column;margin-bottom:16px}.portal-account-pill{align-self:flex-start}.portal-dashboard-grid{grid-template-columns:1fr}.portal-summary-card{min-height:100px;padding:13px}.portal-card-value{font-size:18px}.portal-market-instrument{gap:15px;padding:13px}.portal-market-instrument label{width:100%}.portal-market-instrument select{width:100%;min-width:0}.portal-market-quote strong{font-size:18px}.portal-market-ohlc{justify-content:space-between}.portal-market-toolbar{align-items:flex-start;flex-direction:column;padding:8px 10px}.portal-market-toolbar>span{font-size:8px}.price-chart-frame{height:clamp(300px,48vh,460px)}.balance-chart{height:260px}.portal-chart-footer{flex-direction:column;gap:5px}.portal-panel-header{padding:0 12px}}
 @media(max-width:420px){.portal-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.portal-summary-grid-three{grid-template-columns:1fr}.portal-summary-card{min-height:94px}.portal-card-value{font-size:16px}.portal-topbar{gap:8px}.portal-breadcrumb{font-size:9px}.portal-signout{padding:6px}.portal-signout span{display:none}.portal-market-ohlc{gap:7px}.portal-market-ohlc span{font-size:9px}.portal-periods button{min-width:34px;padding:6px}.portal-chart-empty{height:220px;padding:18px}}
 
+
 .portal-chat-widget { position: fixed; right: 20px; bottom: 20px; z-index: 50; }
-.portal-chat-toggle { width: 52px; height: 52px; border-radius: 50%; border: 0; background: #2962ff; color: #fff; font-size: 22px; cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
-.portal-chat-panel { position: absolute; right: 0; bottom: 64px; width: 340px; max-width: calc(100vw - 40px); background: #131722; border: 1px solid #2a2e39; border-radius: 10px; display: grid; grid-template-rows: auto 1fr auto; max-height: 480px; overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,.5); }
-.portal-chat-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid #2a2e39; color: #e7edf4; font-size: 13px; }
-.portal-chat-header button { border: 0; background: transparent; color: #8190a4; font-size: 18px; cursor: pointer; }
-.portal-chat-messages { padding: 10px; overflow: auto; display: grid; gap: 8px; }
-.portal-chat-msg { padding: 8px 10px; border-radius: 6px; font-size: 12px; max-width: 85%; }
-.portal-chat-msg.from-customer { background: #183244; justify-self: end; color: #dce5ef; }
-.portal-chat-msg.from-staff { background: #1e222d; justify-self: start; color: #dce5ef; }
-.portal-chat-meta { font-size: 9px; color: #8190a4; margin-bottom: 4px; }
-.portal-chat-composer { display: grid; gap: 6px; padding: 10px; border-top: 1px solid #2a2e39; }
-.portal-chat-composer textarea { width: 100%; border: 1px solid #2a2e39; border-radius: 6px; background: #1e222d; color: #e8edf6; padding: 6px 8px; resize: vertical; font: 12px 'DM Sans', sans-serif; }
+.portal-chat-toggle { width: 56px; height: 56px; border-radius: 50%; border: 0; background: linear-gradient(135deg, #2962ff, #26a69a); color: #fff; font-size: 24px; cursor: pointer; box-shadow: 0 10px 30px rgba(0,0,0,.45); transition: transform .15s; }
+.portal-chat-toggle:hover { transform: scale(1.06); }
+.portal-chat-panel { position: absolute; right: 0; bottom: 70px; width: 360px; max-width: calc(100vw - 40px); background: #131722; border: 1px solid #2a2e39; border-radius: 14px; display: grid; grid-template-rows: auto 1fr auto; max-height: 520px; overflow: hidden; box-shadow: 0 16px 48px rgba(0,0,0,.55); }
+.portal-chat-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid #2a2e39; background: linear-gradient(135deg, #1e2a4a, #131722); color: #e7edf4; font-size: 14px; font-weight: 600; }
+.portal-chat-header button { border: 0; background: transparent; color: #8190a4; font-size: 20px; cursor: pointer; }
+.portal-chat-messages { padding: 14px; overflow: auto; display: grid; gap: 10px; background: #0b0e11; }
+.portal-chat-msg { padding: 10px 12px; border-radius: 14px; font-size: 13px; max-width: 82%; line-height: 1.45; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+.portal-chat-msg.from-customer { background: #2962ff; justify-self: end; color: #fff; border-bottom-right-radius: 4px; }
+.portal-chat-msg.from-staff { background: #1e222d; justify-self: start; color: #dce5ef; border-bottom-left-radius: 4px; }
+.portal-chat-meta { font-size: 9px; opacity: .8; margin-bottom: 4px; }
+.portal-chat-composer { display: grid; gap: 8px; padding: 10px 12px; border-top: 1px solid #2a2e39; background: #131722; }
+.portal-chat-composer textarea { width: 100%; border: 1px solid #2a2e39; border-radius: 10px; background: #1e222d; color: #e8edf6; padding: 8px 10px; resize: none; font: 13px 'DM Sans', sans-serif; }
+.portal-chat-composer textarea:focus { border-color: #2962ff; outline: none; box-shadow: 0 0 0 2px #2962ff33; }
+.portal-chat-composer .primary-button { justify-self: end; width: auto; padding: 0 16px; height: 34px; }
 @media (max-width: 480px) { .portal-chat-panel { width: calc(100vw - 40px); } }

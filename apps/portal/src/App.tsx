@@ -172,13 +172,24 @@ export default function App() {
     const socket = io('/chat', { auth: { token: accessToken }, transports: ['websocket', 'polling'] });
     chatSocketRef.current = socket;
     socket.on('message', (msg: { id: string; conversationId: string; senderRole: string; body: string; createdAt: string; internal: boolean }) => {
-      if (msg.conversationId === chatConvId) setChatMessages((prev) => prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]);
+      setChatMessages((prev) => {
+        // only append if matches current conversation
+        if (msg.conversationId !== chatConvId) return prev;
+        return prev.some((m) => m.id === msg.id) ? prev : [...prev, msg];
+      });
     });
     socket.on('notification', () => {
-      api.get<Array<{ id: string; subject: string; status: string }>>('/conversations').then(() => undefined).catch(() => undefined);
+      api.get<Array<{ id: string; subject: string; status: string }>>('/conversations').then((res) => {
+        // refresh conversation list silently
+        if (res.data.length && !chatConvId) setChatConvId(res.data[0].id);
+      }).catch(() => undefined);
     });
     return () => { socket.disconnect(); chatSocketRef.current = null; };
-  }, [user, chatConvId]);
+  }, [user]);
+
+  useEffect(() => {
+    if (chatConvId && chatSocketRef.current) chatSocketRef.current.emit('join', { conversationId: chatConvId });
+  }, [chatConvId]);
 
   async function sendChat() {
     if (!chatBody.trim()) return;
@@ -193,10 +204,14 @@ export default function App() {
     try {
       const targetId = chatConvId;
       if (!targetId) return;
-      const { data } = await api.post<{ id: string; senderRole: string; body: string; createdAt: string; internal: boolean }>(`/conversations/${targetId}/messages`, { body: chatBody.trim(), internal: false });
-      setChatMessages((prev) => [...prev, data]);
-      setChatBody('');
-      chatSocketRef.current?.emit('message', { conversationId: targetId, body: chatBody.trim(), internal: false });
+      if (chatSocketRef.current?.connected) {
+        chatSocketRef.current.emit('message', { conversationId: targetId, body: chatBody.trim(), internal: false });
+        setChatBody('');
+      } else {
+        const { data } = await api.post<{ id: string; senderRole: string; body: string; createdAt: string; internal: boolean }>(`/conversations/${targetId}/messages`, { body: chatBody.trim(), internal: false });
+        setChatMessages((prev) => [...prev, data]);
+        setChatBody('');
+      }
     } catch {
       // ignore
     } finally {

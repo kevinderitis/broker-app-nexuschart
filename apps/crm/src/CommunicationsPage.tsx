@@ -54,10 +54,14 @@ export default function CommunicationsPage() {
     if (!selectedId || !body.trim()) return;
     setSending(true);
     try {
-      const msg = await api.post<Message>(`/conversations/${selectedId}/messages`, { body: body.trim(), internal });
-      queryClient.setQueryData<Message[]>(['conversation-messages', selectedId], (current) => [...(current ?? []), msg.data]);
-      setBody('');
-      socketRef.current?.emit('message', { conversationId: selectedId, body: body.trim(), internal });
+      if (socketRef.current?.connected) {
+        socketRef.current.emit('message', { conversationId: selectedId, body: body.trim(), internal });
+        setBody('');
+      } else {
+        const msg = await api.post<Message>(`/conversations/${selectedId}/messages`, { body: body.trim(), internal });
+        queryClient.setQueryData<Message[]>(['conversation-messages', selectedId], (current) => [...(current ?? []), msg.data]);
+        setBody('');
+      }
     } catch {
       // ignore
     } finally {
