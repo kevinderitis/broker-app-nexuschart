@@ -50,7 +50,7 @@
 .market-terminal{padding:0;overflow:hidden}
 .market-instrument-header{display:flex;align-items:center;gap:22px;flex-wrap:wrap;padding:16px 18px;border-bottom:1px solid #263344}
 .market-asset-select{display:grid!important;gap:6px!important;min-width:min(260px,100%);color:#8492a5!important;font-size:9px!important}
-.market-asset-select select{height:36px;min-width:230px;background:#0f1825!important}
+.market-asset-select select{height:36px;min-width:230px;background-color:#0f1825!important}
 .market-instrument-quote{display:grid;gap:4px}
 .market-instrument-quote strong{color:#edf2f8;font-size:20px;font-variant-numeric:tabular-nums}
 .market-instrument-quote span{color:#8291a6;font-size:9px}
@@ -150,3 +150,40 @@
 
 /* Los títulos existentes funcionan como encabezado de sección con una división sutil. */
 .data-heading { padding-bottom: 14px; border-bottom: 1px solid #1a2634; }
+
+/* Equipos: tres columnas simétricas con scroll y búsqueda independientes. */
+.teams-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
+.teams-card { display: flex; flex-direction: column; gap: 10px; height: calc(100vh - 190px); min-height: 420px; padding: 14px; }
+.teams-card .directory-heading { margin: 0; gap: 8px; flex-wrap: wrap; }
+.teams-card .directory-heading .primary-button.compact { min-width: 0; height: 32px; padding: 0 10px; font-size: 10px; }
+.management-panel input.teams-search { width: 100%; height: 36px; min-height: 36px; border: 1px solid #2a2e39; border-radius: 7px; background: #1e222d; color: #e8edf6; padding: 0 10px; font: 11px 'DM Sans', sans-serif; outline: none; }
+.management-panel input.teams-search:focus { border-color: #2962ff; box-shadow: 0 0 0 3px #2962ff20; }
+.teams-card-body { flex: 1; min-height: 0; overflow: auto; display: grid; align-content: start; gap: 2px; padding-right: 4px; }
+.teams-card .staff-row { padding: 9px 0; }
+.teams-count { color: #8795aa; font-size: 10px; }
+.team-summary { display: grid; gap: 4px; width: 100%; text-align: left; border: 1px solid #2a2e39; border-radius: 8px; background: #0b0e11; padding: 10px 12px; margin-bottom: 8px; }
+.team-summary:hover { background: #1e222d; border-color: #3a3f4b; }
+.team-summary strong { font-size: 12px; color: #e7edf4; }
+.team-summary small { font-size: 10px; color: #8190a4; }
+.unassigned-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid #2a2e39; }
+.unassigned-row:last-child { border-bottom: 0; }
+.unassigned-row > div { display: grid; gap: 3px; min-width: 0; }
+.unassigned-row strong { font-size: 11px; color: #dce5ef; overflow: hidden; text-overflow: ellipsis; }
+.unassigned-row small { font-size: 9px; color: #8190a4; overflow: hidden; text-overflow: ellipsis; }
+.teams-pagination { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #8795aa; font-size: 10px; }
+.teams-pagination .secondary-button { height: 30px; padding: 0 9px; }
+.team-operators-list { display: grid; }
+@media (max-width: 1100px) { .teams-grid { grid-template-columns: 1fr; } .teams-card { height: auto; max-height: 60vh; } }
+
+/* Flecha de los dropdowns separada del borde derecho. */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  padding-right: 30px !important;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238b9aad' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 9px center !important;
+  background-size: 12px 12px !important;
+}
+select::-ms-expand { display: none; }
