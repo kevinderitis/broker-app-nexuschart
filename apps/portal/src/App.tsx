@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Activity, ChartCandlestick, LayoutDashboard, ScrollText, WalletCards } from 'lucide-react';
+import { Activity, Bell, ChartCandlestick, LayoutDashboard, ScrollText, WalletCards } from 'lucide-react';
 import { io, Socket } from 'socket.io-client';
 import type { BalancePoint } from './BalanceChart';
 import type { PriceCandle } from './PriceChart';
@@ -85,6 +85,7 @@ export default function App() {
 
   const [section, setSection] = useState<Section>('dashboard');
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   useEffect(() => { if (!userMenuOpen) return; const handler = () => setUserMenuOpen(false); window.addEventListener('click', handler); return () => window.removeEventListener('click', handler); }, [userMenuOpen]);
   const [chatOpen, setChatOpen] = useState(() => { try { return sessionStorage.getItem('chatOpen') === '1'; } catch { return false; } });
   const [chatConvId, setChatConvId] = useState<string | null>(() => { try { return sessionStorage.getItem('chatConvId'); } catch { return null; } });
@@ -236,8 +237,13 @@ export default function App() {
       }
       if (!targetId) return;
       chatSocketRef.current?.emit('join', { conversationId: targetId });
-      const { data } = await api.post<{ id: string; senderRole: string; body: string; createdAt: string; internal: boolean }>(`/conversations/${targetId}/messages`, { body: chatBody.trim(), internal: false });
-      setChatMessages((prev) => prev.some((m) => m.id === data.id) ? prev : [...prev, data]);
+      const { data } = await api.post<{ id: string; senderRole: string; body: string; createdAt: string; internal: boolean; reopened?: boolean }>(`/conversations/${targetId}/messages`, { body: chatBody.trim(), internal: false });
+      if (data.reopened) {
+        setChatMessages([data]);
+        setHasMoreMessages(false);
+      } else {
+        setChatMessages((prev) => prev.some((m) => m.id === data.id) ? prev : [...prev, data]);
+      }
       setChatBody('');
     } catch {
       // ignore
@@ -385,7 +391,13 @@ export default function App() {
 
   return (
     <div className="portal-shell">
-      <aside className="portal-sidebar">
+      {!sidebarOpen && (
+        <button className="portal-hamburger" onClick={() => setSidebarOpen(true)} aria-label="Menú">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+          {unreadNotifications > 0 && <span className="portal-nav-badge">{unreadNotifications}</span>}
+        </button>
+      )}
+      <aside className={`portal-sidebar ${sidebarOpen ? 'open' : ''}`}>
         <div className="portal-sidebar-logo">
           <div className="portal-logo-mark"><Activity size={18} aria-hidden="true" /></div>
           <div>
@@ -401,6 +413,11 @@ export default function App() {
               <span>{SECTION_NAMES[key]}</span>
             </button>;
           })}
+          <button type="button" className={`portal-nav-item ${notificationsOpen ? 'active' : ''}`} onClick={() => { setNotificationsOpen((v) => !v); setSidebarOpen(false); if (!notificationsOpen) { api.get<PortalNotification[]>('/notifications').then(({ data }) => { const visible = data.filter((n) => n.status !== 'DISMISSED'); setNotifications(visible); setUnreadNotifications(visible.filter((n) => n.status === 'UNREAD').length); }).catch(() => undefined); } }} aria-label="Notificaciones">
+            <Bell size={17} aria-hidden="true" />
+            <span>Notificaciones</span>
+            {unreadNotifications > 0 && <span className="portal-nav-badge">{unreadNotifications}</span>}
+          </button>
         </nav>
         <div className="portal-sidebar-user" onClick={(e) => { e.stopPropagation(); setUserMenuOpen((v) => !v); }} style={{ cursor: 'pointer', position: 'relative' }}>
           <div className="portal-user-avatar">{user.email[0]?.toUpperCase()}</div>
@@ -416,15 +433,15 @@ export default function App() {
           )}
         </div>
       </aside>
+      {sidebarOpen && <div className="portal-sidebar-backdrop" onClick={() => setSidebarOpen(false)} />}
       <main className="portal-main">
-        <div className="portal-topbar">
-          <div className="portal-breadcrumb">NEXUSCHART <span>/</span> {SECTION_NAMES[section]}</div>
+        <div className="portal-topbar mobile-only">
+          <div className="portal-breadcrumb" aria-hidden="true"></div>
           <div className="portal-topbar-time">{clock}</div>
-          <button className="portal-bell" onClick={() => { setNotificationsOpen((v) => !v); if (!notificationsOpen) { api.get<PortalNotification[]>('/notifications').then(({ data }) => { const visible = data.filter((n) => n.status !== 'DISMISSED'); setNotifications(visible); setUnreadNotifications(visible.filter((n) => n.status === 'UNREAD').length); }).catch(() => undefined); } }} aria-label="Notificaciones">🔔{unreadNotifications > 0 && <span className="portal-chat-badge">{unreadNotifications}</span>}</button>
         </div>
         <div className="portal-content">{renderSection()}</div>
         {notificationsOpen && (
-          <div className="portal-notif-panel">
+          <div className="portal-notif-panel left">
             <div className="portal-notif-header"><strong>Notificaciones</strong><button onClick={() => setNotificationsOpen(false)}>×</button></div>
             <div className="portal-notif-list">
               {notifications.map((n) => (
@@ -444,7 +461,7 @@ export default function App() {
         )}
       </main>
       <div className="portal-chat-widget">
-        <button className="portal-chat-toggle" onClick={() => { setChatOpen((v) => { const next = !v; if (next) { api.get<Array<{ id: string; status: string }>>('/conversations').then(({ data }) => { const openConv = data.find((c) => c.status === 'OPEN' || c.status === 'PENDING'); if (openConv) { setChatConvId(openConv.id); } }).catch(() => undefined); } return next; }); }} aria-label="Chat de soporte">💬{unreadCount > 0 && <span className="portal-chat-badge">{unreadCount}</span>}</button>
+        <button className="portal-chat-toggle" onClick={() => { setChatOpen((v) => { const next = !v; if (next) { api.get<Array<{ id: string; status: string }>>('/conversations').then(({ data }) => { const latest = data[0]; if (latest) setChatConvId(latest.id); }).catch(() => undefined); } return next; }); }} aria-label="Chat de soporte">💬{unreadCount > 0 && <span className="portal-chat-badge">{unreadCount}</span>}</button>
         {chatOpen && (
           <div className="portal-chat-panel">
             <div className="portal-chat-header">

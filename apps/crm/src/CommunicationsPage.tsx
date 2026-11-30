@@ -4,7 +4,7 @@ import { io, Socket } from 'socket.io-client';
 import { useEffect, useRef, useState } from 'react';
 import { api, getAccessToken } from './auth';
 
-type Conversation = { id: string; customerId: string; customer: { id: string; email: string; firstName: string; lastName: string } | null; assignedTo: { id: string; email: string; firstName: string; lastName: string } | null; status: string; subject: string; lastMessageAt: string; createdAt: string; unreadCount: number; };
+type Conversation = { id: string; customerId: string; customer: { id: string; email: string; firstName: string; lastName: string } | null; assignedTo: { id: string; email: string; firstName: string; lastName: string } | null; status: string; subject: string; lastMessageAt: string; createdAt: string; unreadCount: number; events: Array<{ type: string; at: string }>; };
 type Message = { id: string; conversationId: string; senderId: string; senderRole: string; body: string; internal: boolean; createdAt: string; };
 
 export default function CommunicationsPage() {
@@ -129,10 +129,17 @@ export default function CommunicationsPage() {
               <div className="chat-messages">
                 <div ref={messagesEndRef} />
                 {hasMore && <button className="secondary-button" disabled={loadingMore} onClick={async () => { if (!selectedId || !threadMessages.length) return; setLoadingMore(true); try { const before = threadMessages[0].createdAt; const { data } = await api.get<Message[]>(`/conversations/${selectedId}/messages`, { params: { limit: 10, before } }); setThreadMessages((prev) => [...data, ...prev]); setHasMore(data.length === 10); } finally { setLoadingMore(false); } }}>{loadingMore ? 'Cargando…' : 'Cargar más'}</button>}
-                {threadMessages.map((m) => (
-                  <div key={m.id} className={`chat-message ${m.senderRole === 'CUSTOMER' ? 'from-customer' : 'from-staff'} ${m.internal ? 'internal' : ''}`}>
-                    <div className="chat-meta">{m.senderRole}{m.internal ? ' · NOTA INTERNA' : ''} · {new Date(m.createdAt).toLocaleString('es')}</div>
-                    <div className="chat-body">{m.body}</div>
+                {[
+                  ...(selected.events ?? []).map((event) => ({ kind: 'event' as const, at: new Date(event.at).getTime(), event })),
+                  ...threadMessages.map((message) => ({ kind: 'message' as const, at: new Date(message.createdAt).getTime(), message })),
+                ].sort((a, b) => a.at - b.at).map((item) => item.kind === 'event' ? (
+                  <div key={`${item.event.type}-${item.event.at}`} className={`chat-event ${item.event.type === 'CLOSED' ? 'closed' : 'reopened'}`}>
+                    {item.event.type === 'CLOSED' ? 'Chat cerrado' : 'Chat reabierto'} · {new Date(item.event.at).toLocaleString('es')}
+                  </div>
+                ) : (
+                  <div key={item.message.id} className={`chat-message ${item.message.senderRole === 'CUSTOMER' ? 'from-customer' : 'from-staff'} ${item.message.internal ? 'internal' : ''}`}>
+                    <div className="chat-meta">{item.message.senderRole}{item.message.internal ? ' · NOTA INTERNA' : ''} · {new Date(item.message.createdAt).toLocaleString('es')}</div>
+                    <div className="chat-body">{item.message.body}</div>
                   </div>
                 ))}
                 {!threadMessages.length && <p className="empty-note">Sin mensajes todavía.</p>}

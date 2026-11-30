@@ -3,6 +3,14 @@ import { HydratedDocument, Types } from 'mongoose';
 
 export type ConversationDocument = HydratedDocument<Conversation>;
 
+@Schema({ _id: false })
+export class ConversationEvent {
+  @Prop({ required: true, enum: ['CLOSED', 'REOPENED'] }) type!: string;
+  @Prop({ required: true, type: Date }) at!: Date;
+}
+
+const ConversationEventSchema = SchemaFactory.createForClass(ConversationEvent);
+
 @Schema({ timestamps: true, collection: 'conversations' })
 export class Conversation {
   @Prop({ type: Types.ObjectId, required: true, index: true, ref: 'User' }) customerId!: Types.ObjectId;
@@ -12,6 +20,8 @@ export class Conversation {
   @Prop() lastMessageAt?: Date;
   @Prop({ default: 0 }) unreadCount?: number;
   @Prop({ default: 0 }) unreadForCustomer?: number;
+  @Prop({ type: [ConversationEventSchema], default: [] }) events?: ConversationEvent[];
+  @Prop({ type: Date, default: null }) customerVisibleFrom?: Date | null;
 }
 
 export const ConversationSchema = SchemaFactory.createForClass(Conversation);

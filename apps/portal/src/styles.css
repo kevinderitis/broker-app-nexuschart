@@ -133,7 +133,7 @@
 .portal-chat-panel { position: absolute; right: 0; bottom: 70px; width: 420px; max-width: calc(100vw - 40px); background: #131722; border: 1px solid #2a2e39; border-radius: 14px; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 560px; overflow: hidden; box-shadow: 0 16px 48px rgba(0,0,0,.55); }
 .portal-chat-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid #2a2e39; background: linear-gradient(135deg, #1e2a4a, #131722); color: #e7edf4; font-size: 14px; font-weight: 600; }
 .portal-chat-header button { border: 0; background: transparent; color: #8190a4; font-size: 20px; cursor: pointer; }
-.portal-chat-messages { padding: 12px; overflow-y: auto; display: grid; gap: 8px; background: #0b0e11; min-height: 0; }
+.portal-chat-messages { padding: 12px; overflow-y: auto; display: grid; align-content: start; gap: 8px; background: #0b0e11; min-height: 0; }
 .portal-chat-msg { padding: 10px 14px; border-radius: 12px; font-size: 13px; max-width: 78%; line-height: 1.45; box-shadow: 0 2px 6px rgba(0,0,0,.25); word-wrap: break-word; overflow-wrap: break-word; white-space: pre-wrap; height: auto; }
 .portal-chat-msg.from-customer { background: #2962ff; justify-self: end; color: #fff; border-bottom-right-radius: 4px; }
 .portal-chat-msg.from-staff { background: #1e222d; justify-self: start; color: #dce5ef; border-bottom-left-radius: 4px; }
@@ -172,3 +172,40 @@
 .portal-user-menu { position: absolute; bottom: 48px; left: 10px; right: 10px; background: #1e222d; border: 1px solid #2a2e39; border-radius: 8px; padding: 4px; display: grid; gap: 2px; z-index: 20; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
 .portal-user-menu button { text-align: left; padding: 8px 10px; border: 0; background: transparent; color: #dce5ef; border-radius: 6px; cursor: pointer; font-size: 12px; }
 .portal-user-menu button:hover { background: #2a2e39; }
+
+/* Navegación: desktop sin topbar, notificaciones en el sidebar; mobile con hamburguesa. */
+.portal-topbar { display: none; }
+.portal-hamburger { display: none; }
+.portal-sidebar-backdrop { display: none; }
+
+.portal-nav-badge { margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #ef5350; color: #fff; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.portal-hamburger .portal-nav-badge { position: absolute; top: -5px; right: -5px; margin: 0; }
+
+.portal-notif-panel.left { position: fixed; left: 248px; top: 12px; right: auto; width: 360px; max-width: calc(100vw - 268px); max-height: calc(100vh - 24px); }
+
+@media (max-width: 760px) {
+  .portal-shell { display: flex; }
+
+  .portal-hamburger { display: flex; position: fixed; top: 7px; left: 12px; z-index: 45; width: 40px; height: 40px; align-items: center; justify-content: center; border: 1px solid #2a3b50; border-radius: 8px; background: #111c2b; color: #dce5ef; cursor: pointer; }
+
+  .portal-sidebar { position: fixed; top: 0; left: 0; right: auto; bottom: 0; z-index: 40; display: flex; flex-direction: column; width: 236px; min-width: 236px; height: 100dvh; min-height: 0; padding: 18px 10px 12px; border-top: 0; border-right: 1px solid #263344; background: #0e1726; transform: translateX(-100%); transition: transform .2s ease; }
+  .portal-sidebar.open { transform: translateX(0); }
+  .portal-sidebar-logo { display: flex; }
+  .portal-sidebar-user { display: flex; }
+  .portal-nav { display: grid; height: auto; align-content: start; align-items: normal; justify-content: normal; gap: 5px; overflow: visible; }
+  .portal-nav-item { width: 100%; min-width: 0; height: 42px; flex: none; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 12px; border-radius: 7px; font-size: 11px; text-align: left; }
+  .portal-nav-item svg { width: 17px; height: 17px; }
+  .portal-nav-item span { max-width: none; overflow: visible; text-overflow: clip; white-space: normal; }
+  .portal-sidebar-backdrop { display: block; position: fixed; inset: 0; z-index: 35; background: rgba(0,0,0,.55); }
+
+  .portal-topbar.mobile-only { display: flex; height: 54px; min-height: 54px; gap: 12px; padding: 0 15px 0 60px; background: #0b111d; border-bottom: 1px solid #263344; }
+  .portal-main { height: 100dvh; padding: 0; }
+  .portal-content { padding: 16px 15px 24px; }
+
+  .portal-notif-panel.left { left: 12px; right: 12px; top: 60px; width: auto; max-width: none; max-height: calc(100vh - 72px); }
+}
+
+@media (max-width: 480px) {
+  .portal-chat-widget { right: 12px; bottom: 12px; }
+  .portal-chat-panel { width: calc(100vw - 24px); height: 70vh; max-height: calc(100vh - 90px); }
+}

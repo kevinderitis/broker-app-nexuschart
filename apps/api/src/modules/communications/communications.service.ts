@@ -21,15 +21,23 @@ export class CommunicationsService {
   async createConversation(customerId: string, subject: string, actor: { sub: string; role: Role }) {
     if (actor.role === Role.CUSTOMER && actor.sub !== customerId) throw new ForbiddenException('No autorizado');
     if (actor.role !== Role.CUSTOMER && actor.role !== Role.MANAGER && actor.role !== Role.TEAM_LEADER && actor.role !== Role.OPERATOR) throw new ForbiddenException('No autorizado');
-    if (actor.role === Role.CUSTOMER) {
-      const existing = await this.conversations.findOne({ customerId: new Types.ObjectId(customerId), status: { $in: ['OPEN', 'PENDING'] } }).sort({ updatedAt: -1 });
-      if (existing) {
-        await this.conversations.updateOne({ _id: existing._id }, { $set: { lastMessageAt: new Date() } });
-        const populated = await this.conversations.findById(existing._id).populate('customerId', 'email firstName lastName').populate('assignedTo', 'email firstName lastName').lean();
-        return this.conversationView(populated as Record<string, any>);
+    // Cada cliente tiene una única conversación: si existe, se reutiliza (reabriéndola si estaba cerrada).
+    const existing = await this.conversations.findOne({ customerId: new Types.ObjectId(customerId) }).sort({ updatedAt: -1 });
+    if (existing) {
+      const now = new Date();
+      const update: Record<string, any> = { lastMessageAt: now };
+      if (subject?.trim()) update.subject = subject.trim();
+      if (existing.status === 'CLOSED') {
+        update.status = 'OPEN';
+        update.customerVisibleFrom = now;
+        update.$push = { events: { type: 'REOPENED', at: now } };
       }
+      await this.conversations.updateOne({ _id: existing._id }, update);
+      const populated = await this.conversations.findById(existing._id).populate('customerId', 'email firstName lastName').populate('assignedTo', 'email firstName lastName').lean();
+      return this.conversationView(populated as Record<string, any>);
     }
-    const conversation = await this.conversations.create({ customerId: new Types.ObjectId(customerId), subject: subject?.trim() ?? '', status: 'OPEN', lastMessageAt: new Date(), unreadCount: 0 });
+    const now = new Date();
+    const conversation = await this.conversations.create({ customerId: new Types.ObjectId(customerId), subject: subject?.trim() ?? '', status: 'OPEN', lastMessageAt: now, unreadCount: 0, events: [], customerVisibleFrom: now });
     return this.conversationView(conversation);
   }
 
@@ -49,7 +57,13 @@ export class CommunicationsService {
     if (assigned === 'unassigned' && actor.role !== Role.CUSTOMER) filter.assignedTo = null;
 
     const rows = await this.conversations.find(filter).populate('customerId', 'email firstName lastName').populate('assignedTo', 'email firstName lastName').sort({ lastMessageAt: -1, updatedAt: -1 }).lean();
-    return rows.map((row) => this.conversationView(row as Record<string, any>));
+    const seenCustomers = new Set<string>();
+    return rows.filter((row) => {
+      const key = String((row as Record<string, any>).customerId?._id ?? (row as Record<string, any>).customerId);
+      if (seenCustomers.has(key)) return false;
+      seenCustomers.add(key);
+      return true;
+    }).map((row) => this.conversationView(row as Record<string, any>));
   }
 
   async getConversation(id: string, actor: { sub: string; role: Role }) {
@@ -63,8 +77,16 @@ export class CommunicationsService {
     const conversation = await this.conversations.findById(conversationId).lean();
     if (!conversation) throw new NotFoundException('Conversación no encontrada');
     await this.assertAccess(conversation as Record<string, any>, actor);
+    const createdAt: Record<string, Date> = {};
+    if (actor.role === Role.CUSTOMER) {
+      // El cliente solo ve los mensajes desde la última reapertura del chat.
+      const visibleFrom = (conversation as Record<string, any>).customerVisibleFrom ?? (conversation as Record<string, any>).createdAt;
+      if (visibleFrom) createdAt.$gte = new Date(visibleFrom);
+    }
+    if (before) createdAt.$lt = new Date(before);
     const filter: Record<string, unknown> = { conversationId: new Types.ObjectId(conversationId) };
-    if (before) filter.createdAt = { $lt: new Date(before) };
+    if (actor.role === Role.CUSTOMER) filter.internal = false;
+    if (Object.keys(createdAt).length) filter.createdAt = createdAt;
     const rows = await this.messages.find(filter).sort({ createdAt: -1 }).limit(limit).lean();
     rows.reverse();
     // mark as read
@@ -79,13 +101,20 @@ export class CommunicationsService {
     if (!conversation) throw new NotFoundException('Conversación no encontrada');
     await this.assertAccess(conversation as Record<string, any>, actor);
     if (internal && actor.role === Role.CUSTOMER) throw new ForbiddenException('No autorizado');
-    const message = await this.messages.create({ conversationId: new Types.ObjectId(conversationId), senderId: new Types.ObjectId(actor.sub), senderRole: actor.role, body: body.trim(), internal: Boolean(internal) });
-    const update: Record<string, unknown> = { lastMessageAt: new Date() };
-    if (conversation.status === 'CLOSED') update.status = 'OPEN';
+    const now = new Date();
+    const update: Record<string, any> = { lastMessageAt: now };
+    // Un chat cerrado se reabre al recibir un mensaje; el cliente vuelve a ver desde ese momento.
+    if (conversation.status === 'CLOSED') {
+      update.status = 'OPEN';
+      update.customerVisibleFrom = now;
+      update.$push = { events: { type: 'REOPENED', at: now } };
+    }
     if (actor.role === Role.CUSTOMER) update.$inc = { unreadCount: 1 };
-    else update.$inc = { ...(update.$inc as object), unreadForCustomer: 1 };
+    else if (!internal) update.$inc = { unreadForCustomer: 1 };
     await this.conversations.updateOne({ _id: conversationId }, update);
-    return this.messageView(message.toObject() as Record<string, any>);
+    const message = await this.messages.create({ conversationId: new Types.ObjectId(conversationId), senderId: new Types.ObjectId(actor.sub), senderRole: actor.role, body: body.trim(), internal: Boolean(internal) });
+    const view = this.messageView(message.toObject() as Record<string, any>);
+    return conversation.status === 'CLOSED' ? { ...view, reopened: true } : view;
   }
 
   async assign(conversationId: string, operatorId: string | null, actor: { sub: string; role: Role }) {
@@ -106,7 +135,16 @@ export class CommunicationsService {
     const conversation = await this.conversations.findById(conversationId).lean();
     if (!conversation) throw new NotFoundException('Conversación no encontrada');
     await this.assertAccess(conversation as Record<string, any>, actor);
-    await this.conversations.updateOne({ _id: conversationId }, { $set: { status } });
+    const now = new Date();
+    const update: Record<string, any> = { status };
+    if (status === 'CLOSED' && conversation.status !== 'CLOSED') {
+      update.$push = { events: { type: 'CLOSED', at: now } };
+    }
+    if (status === 'OPEN' && conversation.status === 'CLOSED') {
+      update.customerVisibleFrom = now;
+      update.$push = { events: { type: 'REOPENED', at: now } };
+    }
+    await this.conversations.updateOne({ _id: conversationId }, update);
     return this.getConversation(conversationId, actor);
   }
 
@@ -148,6 +186,8 @@ export class CommunicationsService {
       lastMessageAt: row.lastMessageAt ?? row.updatedAt,
       unreadCount: row.unreadCount ?? 0,
       unreadForCustomer: row.unreadForCustomer ?? 0,
+      customerVisibleFrom: row.customerVisibleFrom ?? row.createdAt,
+      events: (row.events ?? []).map((event: Record<string, any>) => ({ type: event.type, at: event.at })),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };
