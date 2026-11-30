@@ -83,11 +83,13 @@ export default function App() {
   const [marketPrice, setMarketPrice] = useState<MarketPrice | null>(null);
 
   const [section, setSection] = useState<Section>('dashboard');
-  const [chatOpen, setChatOpen] = useState(false);
-  const [chatConvId, setChatConvId] = useState<string | null>(null);
+  const [chatOpen, setChatOpen] = useState(() => { try { return sessionStorage.getItem('chatOpen') === '1'; } catch { return false; } });
+  const [chatConvId, setChatConvId] = useState<string | null>(() => { try { return sessionStorage.getItem('chatConvId'); } catch { return null; } });
   const chatConvIdRef = useRef<string | null>(null);
   const [chatMessages, setChatMessages] = useState<Array<{ id: string; senderRole: string; body: string; createdAt: string; internal: boolean }>>([]);
   const [chatBody, setChatBody] = useState('');
+  useEffect(() => { try { sessionStorage.setItem('chatOpen', chatOpen ? '1' : '0'); } catch {} }, [chatOpen]);
+  useEffect(() => { try { if (chatConvId) sessionStorage.setItem('chatConvId', chatConvId); else sessionStorage.removeItem('chatConvId'); } catch {} }, [chatConvId]);
   const [unreadCount, setUnreadCount] = useState(0);
   useEffect(() => { if (chatMessagesRef.current) chatMessagesRef.current.scrollTop = chatMessagesRef.current.scrollHeight; }, [chatMessages, chatOpen]);
   useEffect(() => { chatConvIdRef.current = chatConvId; }, [chatConvId]);
