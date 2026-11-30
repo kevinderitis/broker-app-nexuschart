@@ -6,7 +6,7 @@ export type NotificationDocument = HydratedDocument<Notification>;
 @Schema({ timestamps: true, collection: 'notifications' })
 export class Notification {
   @Prop({ type: Types.ObjectId, required: true, index: true, ref: 'User' }) recipientId!: Types.ObjectId;
-  @Prop({ required: true, enum: ['INFO', 'PROMOTION', 'SYSTEM'] }) type!: string;
+  @Prop({ required: true, enum: ['INFO', 'PROMOTION', 'SYSTEM', 'POSITION', 'ORDER', 'MARGIN'], default: 'SYSTEM' }) type!: string;
   @Prop({ required: true, trim: true, maxlength: 120 }) title!: string;
   @Prop({ required: true, trim: true, maxlength: 2000 }) body!: string;
   @Prop({ trim: true, maxlength: 60, default: '' }) action!: string;
@@ -24,7 +24,7 @@ export class Campaign {
   @Prop({ required: true, trim: true, maxlength: 120 }) name!: string;
   @Prop({ required: true, trim: true, maxlength: 120 }) title!: string;
   @Prop({ required: true, trim: true, maxlength: 2000 }) body!: string;
-  @Prop({ required: true, enum: ['INFO', 'PROMOTION', 'SYSTEM'] }) type!: string;
+  @Prop({ required: true, enum: ['INFO', 'PROMOTION', 'SYSTEM', 'POSITION', 'ORDER', 'MARGIN'], default: 'SYSTEM' }) type!: string;
   @Prop({ trim: true, maxlength: 60, default: '' }) action!: string;
   @Prop({ trim: true, maxlength: 500, default: '' }) actionUrl!: string;
   @Prop({ required: true, enum: ['ALL', 'CUSTOMERS', 'OPERATORS', 'TEAM_LEADERS', 'MANAGERS', 'LEVEL', 'CUSTOMER'] }) segment!: string;

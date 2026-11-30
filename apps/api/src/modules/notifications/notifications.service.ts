@@ -49,6 +49,18 @@ export class NotificationsService {
   }
 
 
+  async notify(recipientId: Types.ObjectId | string, dto: { type?: string; title: string; body: string; action?: string; actionUrl?: string }) {
+    const recipient = Types.ObjectId.isValid(recipientId.toString()) ? new Types.ObjectId(recipientId.toString()) : null; if (!recipient) return;
+    await this.notifications.create({ recipientId: recipient, type: dto.type ?? 'SYSTEM', title: dto.title.slice(0, 120), body: dto.body.slice(0, 2000), action: dto.action ?? '', actionUrl: dto.actionUrl ?? '', status: 'UNREAD' });
+  }
+
+  async notifyCrm(customerId: Types.ObjectId | string, dto: { type?: string; title: string; body: string; action?: string; actionUrl?: string }) {
+    const recipients = new Set<string>(); const managers = await this.users.find({ role: Role.MANAGER, status: 'ACTIVE' }).select('_id').lean(); for (const m of managers) recipients.add(String(m._id));
+    const cust = await this.users.findOne({ _id: new Types.ObjectId(customerId.toString()), role: Role.CUSTOMER }).select('ownerId teamId').lean(); if (cust?.ownerId) recipients.add(String(cust.ownerId));
+    if (cust?.teamId) { const team = await this.teams.findOne({ _id: cust.teamId, active: true }).select('leaderId').lean(); if (team?.leaderId) recipients.add(String(team.leaderId)); }
+    const docs = [...recipients].filter((id) => Types.ObjectId.isValid(id)).map((id) => ({ recipientId: new Types.ObjectId(id), type: dto.type ?? 'POSITION', title: dto.title.slice(0, 120), body: dto.body.slice(0, 2000), action: dto.action ?? '', actionUrl: dto.actionUrl ?? '', status: 'UNREAD' })); if (docs.length) await this.notifications.insertMany(docs);
+  }
+
   async broadcast(actor: { sub: string; role: Role }, dto: { title: string; body: string; type: string; segment: string; levelId?: string; customerIds?: string[]; action?: string; actionUrl?: string }) {
     if (actor.role !== Role.MANAGER && actor.role !== Role.TEAM_LEADER && actor.role !== Role.OPERATOR) throw new UnprocessableEntityException('No autorizado');
     const recipients = await this.resolveRecipients(actor, dto);

@@ -22,18 +22,61 @@ const IMPERSONATION_KEY = 'nexus_impersonation';
 interface LedgerItem { id: string; type: string; direction: string; amount: string; balanceAfter: string; currency: string; reason: string; createdAt: string; actorId?: string; actorRole?: string; }
 interface RiskSummary { status: string; equity: string; balance: string; usedMargin: string; freeMargin: string; marginLevelPercent: string | null; openPositions: number; thresholds: { marginWarningPercent: number; marginCallPercent: number; criticalMarginPercent: number }; calculatedAt: string; }
 interface RiskAlertItem { id: string; previousStatus: string; status: string; marginLevelPercent: string | null; occurredAt: string; }
-interface PositionItem { id: string; symbol: string; side: 'LONG' | 'SHORT'; volume: string; leverage: string; entryPrice: string; currentPrice: string; currency: string | null; stopLoss: string | null; takeProfit: string | null; status: 'OPEN' | 'CLOSED'; pnl: string; createdAt: string; closedAt: string | null; }
-interface CustomerAccount { id: string; email: string; firstName: string; lastName: string; status: string; account: { id: string; accountNumber: string; balance: string; currency: string; status: string; level: null | { name: string; description: string; badgeColor: string; benefits: string[]; limits: Record<string, unknown> | null }; individualLimits: Record<string, unknown> | null }; }
-interface MarketAsset { id: string; symbol: string; name: string; currentPrice: number | null; }
+interface PositionItem { id: string; symbol: string; side: 'LONG' | 'SHORT'; openingAction: 'BUY' | 'SELL'; orderType: string; volume: string; leverage: string; entryPrice: string; currentPrice: string; currency: string | null; stopLoss: string | null; takeProfit: string | null; status: 'PENDING' | 'OPEN' | 'PARTIALLY_CLOSED' | 'CLOSED' | 'CANCELLED' | 'REJECTED'; pnl: string; pnlPercent: string; createdAt: string; closedAt: string | null; executionSource: string; executionSourceLabel: string; instrumentId: string; category: string; initialMargin: string; usedMargin: string; exposure: string; realizedPnl: string; closedVolume: string; }
+interface CustomerAccount { id: string; email: string; firstName: string; lastName: string; status: string; account: { id: string; accountNumber: string; balance: string; currency: string; status: string; level: null | { name: string; description: string; badgeColor: string; benefits: string[]; limits: Record<string, unknown> | null }; individualLimits: Record<string, unknown> | null; usedMargin?: string; availableMargin?: string; equity?: string; marginLevelPercent?: string; }; }
+interface MarketAsset { id: string; symbol: string; name: string; category: string; currentPrice: number | null; marketCapRank: number | null; image?: string | null; }
 interface MarketOhlc { asset: string; provider: string; vsCurrency: string; days: number; granularity: string; candles: PriceCandle[]; }
 interface PortalNotification { id: string; type: string; title: string; body: string; action: string; actionUrl: string; status: string; createdAt: string; }
-interface MarketPrice { id: string; price: number | null; change24h: number | null; }
+interface MarketPrice { id: string; price: number | null; change24h: number | null; high24h?: number | null; low24h?: number | null; }
+interface OrderPanelState {
+  open: boolean;
+  instrumentId: string;
+  symbol: string;
+  name: string;
+  price: number | null;
+  category: string;
+  direction: 'BUY' | 'SELL';
+  orderType: 'MARKET' | 'LIMIT' | 'STOP';
+  volume: string;
+  leverage: string;
+  stopLoss: string;
+  takeProfit: string;
+  triggerPrice: string;
+  requiredMargin: string | null;
+  availableMargin: string | null;
+  exposure: string | null;
+  fees: string | null;
+  computing: boolean;
+  error: string | null;
+}
+interface OrderConfirmState {
+  open: boolean;
+  instrumentId: string;
+  symbol: string;
+  name: string;
+  direction: 'BUY' | 'SELL';
+  openingAction: 'BUY' | 'SELL';
+  orderType: 'MARKET' | 'LIMIT' | 'STOP';
+  volume: string;
+  leverage: string;
+  entryPrice: string | null;
+  triggerPrice: string | null;
+  stopLoss: string | null;
+  takeProfit: string | null;
+  requiredMargin: string | null;
+  availableMargin: string | null;
+  exposure: string | null;
+  fees: string | null;
+  computing: boolean;
+  submitting: boolean;
+  error: string | null;
+}
 
-type Section = 'dashboard' | 'chart' | 'positions' | 'trades' | 'deposits';
+type Section = 'dashboard' | 'market' | 'positions' | 'trades' | 'deposits';
 
 const SECTION_NAMES: Record<Section, string> = {
   dashboard: 'Dashboard',
-  chart: 'Charts',
+  market: 'Market',
   positions: 'Open Positions',
   trades: 'Trade History',
   deposits: 'Deposits & Withdrawals',
@@ -41,7 +84,7 @@ const SECTION_NAMES: Record<Section, string> = {
 
 const SECTION_ICONS = {
   dashboard: LayoutDashboard,
-  chart: ChartCandlestick,
+  market: ChartCandlestick,
   positions: Activity,
   trades: ScrollText,
   deposits: WalletCards,
@@ -96,6 +139,21 @@ export default function App() {
   const [marketLoading, setMarketLoading] = useState(false);
   const [marketError, setMarketError] = useState(false);
   const [marketPrice, setMarketPrice] = useState<MarketPrice | null>(null);
+
+  const [marketCategory, setMarketCategory] = useState<string>('Crypto');
+  const [marketSearch, setMarketSearch] = useState('');
+
+  const [orderPanel, setOrderPanel] = useState<OrderPanelState>({
+    open: false, instrumentId: '', symbol: '', name: '', price: null, category: '', direction: 'BUY',
+    orderType: 'MARKET', volume: '', leverage: '1', stopLoss: '', takeProfit: '', triggerPrice: '',
+    requiredMargin: null, availableMargin: null, exposure: null, fees: null, computing: false, error: null,
+  });
+  const [orderConfirm, setOrderConfirm] = useState<OrderConfirmState>({
+    open: false, instrumentId: '', symbol: '', name: '', direction: 'BUY', openingAction: 'BUY',
+    orderType: 'MARKET', volume: '', leverage: '', entryPrice: null, triggerPrice: null,
+    stopLoss: null, takeProfit: null, requiredMargin: null, availableMargin: null, exposure: null,
+    fees: null, computing: false, submitting: false, error: null,
+  });
 
   const [section, setSection] = useState<Section>('dashboard');
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -220,6 +278,39 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
+    api.get<MarketAsset[]>(('/market/instruments?category=' + marketCategory + '&query=' + encodeURIComponent(marketSearch) + '&limit=100')).then(({ data }) => {
+      if (!cancelled) setMarketAssets(data);
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [marketCategory, marketSearch]);
+
+  const computeOrderValues = () => {
+    const price = orderPanel.price;
+    const volume = Number(orderPanel.volume);
+    const leverage = Number(orderPanel.leverage);
+    const balance = Number(account?.account.balance ?? '0');
+    const available = account?.account.availableMargin ? Number(account.account.availableMargin) : balance;
+    if (!price || !volume || !leverage) {
+      setOrderPanel(prev => ({ ...prev, requiredMargin: null, exposure: null, fees: null }));
+      return;
+    }
+    const exposure = price * volume;
+    const requiredMargin = exposure / leverage;
+    setOrderPanel(prev => ({
+      ...prev,
+      requiredMargin: requiredMargin.toFixed(2),
+      exposure: exposure.toFixed(2),
+      fees: null,
+      error: requiredMargin > available ? 'Margen insuficiente' : null,
+    }));
+  };
+
+  useEffect(() => {
+    void computeOrderValues();
+  }, [orderPanel.price, orderPanel.volume, orderPanel.leverage, account]);
+
+  useEffect(() => {
+    let cancelled = false;
     if (!marketAsset) return;
     setMarketOhlc(null);
     setMarketLoading(true); setMarketError(false);
@@ -237,10 +328,13 @@ export default function App() {
     const timer = window.setInterval(() => {
       api.get<MarketPrice[]>('/market/price', { params: { ids: marketAsset } }).then(({ data }) => {
         if (!cancelled) setMarketPrice(data[0] ?? null);
+        if (!cancelled && orderPanel.open && orderPanel.instrumentId === marketAsset && data[0]?.price != null) {
+          setOrderPanel(prev => ({ ...prev, price: data[0].price }));
+        }
       }).catch(() => undefined);
     }, 60_000);
     return () => { cancelled = true; window.clearInterval(timer); };
-  }, [marketAsset]);
+  }, [marketAsset, orderPanel.open, orderPanel.instrumentId]);
 
   // chat: load conversations
   useEffect(() => {
@@ -272,6 +366,20 @@ export default function App() {
       }).catch(() => undefined);
     });
     return () => { socket.disconnect(); chatSocketRef.current = null; };
+  }, [user]);
+
+  // position: real-time updates from backend
+  useEffect(() => {
+    if (!user) return;
+    const socket = io('/chat', { auth: { token: accessToken }, transports: ['websocket', 'polling'] });
+    socket.on('position', (position: PositionItem) => {
+      setPositions((prev) => {
+        const idx = prev.findIndex((p) => p.id === position.id);
+        if (idx >= 0) { const next = [...prev]; next[idx] = position; return next; }
+        return [...prev, position];
+      });
+    });
+    return () => { socket.disconnect(); };
   }, [user]);
 
   useEffect(() => {
@@ -330,6 +438,75 @@ export default function App() {
   }
   async function refreshMovements() {
     try { const result = await api.get<{ items: LedgerItem[] }>('/transactions/me', { params: { page: 1, pageSize: 50 } }); setMovements(result.data.items); setMovementsError(false); } catch { setMovementsError(true); }
+  }
+
+  async function openOrderPanel(instrument: MarketAsset, direction: 'BUY' | 'SELL') {
+    // Obtener precio actual del instrumento antes de abrir el panel
+    let currentPrice: number | null = instrument.currentPrice ?? null;
+    try {
+      const response = await api.get<MarketPrice>('/market/instrument', { params: { id: instrument.id } });
+      if (response.data?.price != null) currentPrice = response.data.price;
+    } catch { /* usar el precio en caché si falla */ }
+
+    setOrderPanel({
+      open: true, instrumentId: instrument.id, symbol: instrument.symbol, name: instrument.name,
+      price: currentPrice, category: instrument.category, direction,
+      orderType: 'MARKET', volume: '', leverage: '1', stopLoss: '', takeProfit: '', triggerPrice: '',
+      requiredMargin: null, availableMargin: null, exposure: null, fees: null, computing: false, error: null,
+    });
+    setOrderConfirm({ open: false, instrumentId: '', symbol: '', name: '', direction: 'BUY', openingAction: 'BUY', orderType: 'MARKET', volume: '', leverage: '', entryPrice: null, triggerPrice: null, stopLoss: null, takeProfit: null, requiredMargin: null, availableMargin: null, exposure: null, fees: null, computing: false, submitting: false, error: null });
+  }
+
+  async function submitOrder() {
+    if (!orderPanel.instrumentId || !orderPanel.volume || !orderPanel.leverage) return;
+    // Refrescar precio de mercado justo antes de crear la orden
+    try {
+      const { data } = await api.get<MarketPrice[]>('/market/price', { params: { ids: orderPanel.instrumentId } });
+      if (data?.[0]?.price != null) {
+        setOrderPanel(prev => ({ ...prev, price: data[0].price }));
+      }
+    } catch { /* ignorar, se usa el precio en caché */ }
+    setOrderConfirm(prev => ({ ...prev, submitting: true, error: null, open: true,
+      instrumentId: orderPanel.instrumentId, symbol: orderPanel.symbol, name: orderPanel.name,
+      direction: orderPanel.direction, openingAction: orderPanel.direction,
+      orderType: orderPanel.orderType, volume: orderPanel.volume, leverage: orderPanel.leverage,
+      entryPrice: orderPanel.orderType === 'MARKET' ? String(orderPanel.price) : null,
+      triggerPrice: orderPanel.orderType !== 'MARKET' ? orderPanel.triggerPrice || null : null,
+      stopLoss: orderPanel.stopLoss || null, takeProfit: orderPanel.takeProfit || null,
+      requiredMargin: orderPanel.requiredMargin, availableMargin: orderPanel.availableMargin,
+      exposure: orderPanel.exposure, fees: orderPanel.fees }));
+    setOrderPanel(prev => ({ ...prev, open: false }));
+  }
+
+  async function confirmOrder() {
+    if (!orderConfirm.instrumentId) return;
+    setOrderConfirm(prev => ({ ...prev, submitting: true, error: null }));
+    try {
+      const dto: any = {
+        accountId: account?.account.id ?? '',
+        instrumentId: orderConfirm.instrumentId,
+        symbol: orderConfirm.symbol,
+        category: orderPanel.category,
+        openingAction: orderConfirm.openingAction,
+        orderType: orderConfirm.orderType,
+        volume: Number(orderConfirm.volume),
+        leverage: Number(orderConfirm.leverage),
+      };
+      if (orderConfirm.orderType === 'MARKET' && orderConfirm.entryPrice != null) dto.entryPrice = Number(orderConfirm.entryPrice);
+      if (orderConfirm.orderType !== 'MARKET' && orderConfirm.triggerPrice != null) dto.triggerPrice = Number(orderConfirm.triggerPrice);
+      if (orderConfirm.stopLoss) dto.stopLoss = Number(orderConfirm.stopLoss);
+      if (orderConfirm.takeProfit) dto.takeProfit = Number(orderConfirm.takeProfit);
+      await api.post('/positions', dto);
+      setOrderConfirm(prev => ({ ...prev, open: false, submitting: false }));
+      void refreshPositions();
+    } catch (caught: any) {
+      const msg = caught.response?.data?.message || caught.message || 'No se pudo crear la orden';
+      setOrderConfirm(prev => ({ ...prev, submitting: false, error: msg }));
+    }
+  }
+
+  async function refreshPositions() {
+    try { const result = await api.get<{ items: PositionItem[] }>('/positions/me', { params: { page: 1, pageSize: 50 } }); setPositions(result.data.items); setPositionsError(false); } catch { setPositionsError(true); }
   }
 
   if (loading) return <div className="loading"><span/>Cargando sesión segura…</div>;
@@ -400,27 +577,142 @@ export default function App() {
             </>}
           </>
         );
-      case 'chart':
+      case 'market':
         return (
           <>
-            <div className="portal-page-header"><div><p className="eyebrow">MERCADO</p><h1>Charts</h1><p className="muted">Precios y velas disponibles del proveedor de mercado.</p></div></div>
             <section className="portal-panel portal-market-terminal">
+              <div className="portal-market-top">
+                <div className="portal-market-search">
+                  <input
+                    type="text"
+                    placeholder="Buscar por símbolo o nombre…"
+                    value={marketSearch}
+                    onChange={(e) => setMarketSearch(e.target.value)}
+                    disabled={marketLoading}
+                  />
+                </div>
+                <div className="portal-market-category-tabs">
+                  {[
+                    { key: 'Crypto', label: 'Crypto' },
+                    { key: 'Forex', label: 'Forex' },
+                    { key: 'Stocks', label: 'Stocks' },
+                    { key: 'ETFs', label: 'ETFs' },
+                    { key: 'Indices', label: 'Indices' },
+                    { key: 'Precious Metals', label: 'Metales' },
+                  ].map((cat) => (
+                    <button
+                      key={cat.key}
+                      type="button"
+                      className={`portal-market-cat-btn${marketCategory === cat.key ? ' active' : ''}`}
+                      onClick={() => { setMarketCategory(cat.key); setMarketSearch(''); }}
+                    >
+                      {cat.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <header className="portal-market-instrument">
-                <label>Instrumento<select value={marketAsset} onChange={(event) => setMarketAsset(event.target.value)} disabled={!marketAssets.length}><option value="bitcoin">BTC · Bitcoin</option>{marketAssets.filter((item) => item.id !== 'bitcoin').map((item) => <option key={item.id} value={item.id}>{item.symbol} · {item.name}</option>)}</select></label>
-                <div className="portal-market-quote"><strong>{currentMarketPrice == null ? '—' : formatMoney(currentMarketPrice, 'USD')}</strong><span className={marketPrice?.change24h == null ? '' : marketPrice.change24h >= 0 ? 'quote-positive' : 'quote-negative'}>{marketPrice?.change24h == null ? 'Cambio 24 h no disponible' : `${marketPrice.change24h >= 0 ? '+' : ''}${marketPrice.change24h.toFixed(2)}% · 24 h`}</span></div>
-                {marketOhlc?.candles.length ? <div className="portal-market-ohlc">{(['open', 'high', 'low', 'close'] as const).map((key) => <span key={key}><small>{key[0].toUpperCase()}</small>{formatPrice(marketOhlc.candles.at(-1)?.[key])}</span>)}</div> : null}
+                <label>Instrumento
+                  <select value={marketAsset} onChange={(event) => setMarketAsset(event.target.value)} disabled={marketAssets.length === 0 || marketLoading}>
+                    {marketAssets.map((item) => (
+                      <option key={item.id} value={item.id}>{item.symbol} · {item.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <div className="portal-market-quote">
+                  <strong>{currentMarketPrice == null ? '—' : formatMoney(currentMarketPrice, 'USD')}</strong>
+                  <span className={marketPrice?.change24h == null ? '' : marketPrice.change24h >= 0 ? 'quote-positive' : 'quote-negative'}>
+                    {marketPrice?.change24h == null ? 'Cambio 24 h no disponible' : `${marketPrice.change24h >= 0 ? '+' : ''}${marketPrice.change24h.toFixed(2)}% · 24 h`}
+                  </span>
+                </div>
+                {marketPrice?.high24h != null && marketPrice?.low24h != null && (
+                  <div className="portal-market-ohlc">
+                    <span><small>H</small>{formatPrice(marketPrice.high24h)}</span>
+                    <span><small>L</small>{formatPrice(marketPrice.low24h)}</span>
+                    <span><small>C</small>{formatPrice(marketPrice.price)}</span>
+                  </div>
+                )}
               </header>
-              <div className="portal-market-toolbar"><div className="portal-periods" role="group" aria-label="Período del gráfico">{[{ label: '24H', days: '1' }, { label: '7D', days: '7' }, { label: '14D', days: '14' }, { label: '30D', days: '30' }, { label: '90D', days: '90' }, { label: '1Y', days: '365' }].map((period) => <button key={period.days} type="button" className={marketDays === period.days ? 'active' : ''} aria-pressed={marketDays === period.days} onClick={() => setMarketDays(period.days)}>{period.label}</button>)}</div><span>{marketOhlc ? `${marketOhlc.candles.length} velas · ${marketOhlc.granularity}` : 'Granularidad según proveedor'}</span></div>
-              <Suspense fallback={<div className="price-chart-frame"><div className="price-chart-state">Preparando gráfico…</div></div>}><PriceChart candles={marketOhlc?.candles ?? []} loading={marketLoading} error={marketError} currency={marketOhlc?.vsCurrency ?? 'USD'} granularity={marketOhlc?.granularity ?? ''} /></Suspense>
+              <div className="portal-market-toolbar">
+                <div className="portal-periods" role="group" aria-label="Período del gráfico">
+                  {[{ label: '24H', days: '1' }, { label: '7D', days: '7' }, { label: '14D', days: '14' }, { label: '30D', days: '30' }, { label: '90D', days: '90' }, { label: '1Y', days: '365' }].map((period) => (
+                    <button key={period.days} type="button" className={marketDays === period.days ? 'active' : ''} aria-pressed={marketDays === period.days} onClick={() => setMarketDays(period.days)}>{period.label}</button>
+                  ))}
+                </div>
+                <span>{marketOhlc ? `${marketOhlc.candles.length} velas · ${marketOhlc.granularity}` : 'Granularidad según proveedor'}</span>
+              </div>
+              <Suspense fallback={<div className="price-chart-frame"><div className="price-chart-state">Preparando gráfico…</div></div>}>
+                <PriceChart candles={marketOhlc?.candles ?? []} loading={marketLoading} error={marketError} currency={marketOhlc?.vsCurrency ?? 'USD'} granularity={marketOhlc?.granularity ?? ''} />
+              </Suspense>
+              <div className="portal-market-actions-bottom">
+                <button className="portal-btn-buy" onClick={() => { const item = marketAssets.find((a) => a.id === marketAsset); if (item) openOrderPanel(item, 'BUY'); }} disabled={!marketAsset || marketLoading || orderPanel.open}>
+                  <span>BUY</span>
+                </button>
+                <button className="portal-btn-sell" onClick={() => { const item = marketAssets.find((a) => a.id === marketAsset); if (item) openOrderPanel(item, 'SELL'); }} disabled={!marketAsset || marketLoading || orderPanel.open}>
+                  <span>SELL</span>
+                </button>
+              </div>
             </section>
           </>
         );
       case 'positions':
         return (
           <>
-            <div className="portal-page-header"><div><p className="eyebrow">TRADING</p><h1>Open Positions</h1><p className="muted">Posiciones internas abiertas en tu cuenta.</p></div></div>
-            <div className="portal-summary-grid portal-summary-grid-three"><article className="portal-summary-card green"><span className="portal-card-label">Floating P&amp;L</span><strong className={`portal-card-value ${totalFloatingPnl >= 0 ? 'pos' : 'neg'}`}>{formatMoney(totalFloatingPnl, currency)}</strong><small className="portal-card-sub">{openPositions.filter((position) => Number(position.pnl) > 0).length} rentables</small></article><article className="portal-summary-card red"><span className="portal-card-label">Floating Loss</span><strong className="portal-card-value neg">{formatMoney(openPositions.reduce((sum, position) => sum + Math.min(Number(position.pnl), 0), 0), currency)}</strong><small className="portal-card-sub">{openPositions.filter((position) => Number(position.pnl) < 0).length} en pérdida</small></article><article className="portal-summary-card blue"><span className="portal-card-label">Posiciones abiertas</span><strong className="portal-card-value">{openPositions.length}</strong><small className="portal-card-sub">Volumen {openPositions.reduce((sum, position) => sum + Number(position.volume), 0).toLocaleString('es', { maximumFractionDigits: 4 })}</small></article></div>
-            <section className="portal-panel"><header className="portal-panel-header"><h2 className="portal-panel-title">Open Orders</h2></header>{positionsError ? <p className="portal-panel-hint">No se pudo cargar el historial de posiciones.</p> : openPositions.length ? <div className="portal-table-scroll"><table className="portal-table"><thead><tr><th>Instrumento</th><th>Tipo</th><th>Fecha</th><th>Volumen</th><th>Entrada</th><th>Actual</th><th>Stop Loss</th><th>Take Profit</th><th>P&amp;L</th></tr></thead><tbody>{openPositions.map((position) => <tr key={position.id}><td className="primary">{position.symbol}</td><td><span className={`portal-badge ${position.side === 'LONG' ? 'portal-badge-buy' : 'portal-badge-sell'}`}>{position.side}</span></td><td className="mono">{new Date(position.createdAt).toLocaleString('es')}</td><td className="mono">{position.volume} · {position.leverage}×</td><td className="mono">{formatPrice(position.entryPrice)}</td><td className="mono">{formatPrice(position.currentPrice)}</td><td className="mono">{formatPrice(position.stopLoss)}</td><td className="mono">{formatPrice(position.takeProfit)}</td><td className={Number(position.pnl) >= 0 ? 'pos' : 'neg'}>{formatMoney(position.pnl, position.currency ?? currency)}</td></tr>)}</tbody></table></div> : <p className="portal-panel-hint">No hay posiciones abiertas.</p>}</section>
+            <div className="portal-page-header">
+              <div><p className="eyebrow">TRADING</p><h1>Open Positions</h1><p className="muted">Posiciones internas abiertas en tu cuenta.</p></div>
+              <button className="portal-btn-primary" onClick={() => { const item = marketAssets.find((a) => a.symbol === 'BTC/USD'); if (item) openOrderPanel(item, 'BUY'); }} disabled={marketAssets.length === 0 || marketLoading}>Nueva orden</button>
+            </div>
+            <div className="portal-summary-grid portal-summary-grid-three">
+              <article className="portal-summary-card green"><span className="portal-card-label">Floating P&amp;L</span><strong className={`portal-card-value ${totalFloatingPnl >= 0 ? 'pos' : 'neg'}`}>{formatMoney(totalFloatingPnl, currency)}</strong><small className="portal-card-sub">{openPositions.filter((position) => Number(position.pnl) > 0).length} rentables</small></article>
+              <article className="portal-summary-card red"><span className="portal-card-label">Floating Loss</span><strong className="portal-card-value neg">{formatMoney(openPositions.reduce((sum, position) => sum + Math.min(Number(position.pnl), 0), 0), currency)}</strong><small className="portal-card-sub">{openPositions.filter((position) => Number(position.pnl) < 0).length} en pérdida</small></article>
+              <article className="portal-summary-card blue"><span className="portal-card-label">Posiciones abiertas</span><strong className="portal-card-value">{openPositions.length}</strong><small className="portal-card-sub">Volumen {openPositions.reduce((sum, position) => sum + Number(position.volume), 0).toLocaleString('es', { maximumFractionDigits: 4 })}</small></article>
+            </div>
+            <section className="portal-panel">
+              <header className="portal-panel-header"><h2 className="portal-panel-title">Open Positions</h2></header>
+              {positionsError ? <p className="portal-panel-hint">No se pudo cargar el historial de posiciones.</p> : openPositions.length ? (
+                <div className="portal-table-scroll">
+                  <table className="portal-table">
+                    <thead><tr><th>Instrumento</th><th>Tipo</th><th>Fecha</th><th>Volumen</th><th>Entrada</th><th>Actual</th><th>Stop Loss</th><th>Take Profit</th><th>P&amp;L</th><th>Acciones</th></tr></thead>
+                    <tbody>
+                    {openPositions.map((position) => {
+                      const slDisabled = position.stopLoss != null && position.stopLoss !== '';
+                      const tpDisabled = position.takeProfit != null && position.takeProfit !== '';
+                      return (
+                        <tr key={position.id}>
+                          <td className="primary">{position.symbol}</td>
+                          <td><span className={`portal-badge ${position.side === 'LONG' ? 'portal-badge-buy' : 'portal-badge-sell'}`}>{position.side} · {position.orderType}</span></td>
+                          <td className="mono">{new Date(position.createdAt).toLocaleString('es')}</td>
+                          <td className="mono">{position.volume} · {position.leverage}×</td>
+                          <td className="mono">{formatPrice(position.entryPrice)}</td>
+                          <td className="mono">{formatPrice(position.currentPrice)}</td>
+                          <td className="mono">{formatPrice(position.stopLoss)}</td>
+                          <td className="mono">{formatPrice(position.takeProfit)}</td>
+                          <td className={Number(position.pnl) >= 0 ? 'pos' : 'neg'}>{formatMoney(position.pnl, position.currency ?? currency)}</td>
+                          <td>
+                            <div className="portal-table-actions">
+                              <button className="portal-text-btn" onClick={() => {
+                                const nextSL = window.prompt('Nuevo Stop Loss', position.stopLoss ?? '');
+                                if (nextSL !== null) api.patch(`/positions/${position.id}`, { stopLoss: nextSL === '' ? null : Number(nextSL) }).then(() => void refreshPositions()).catch(() => setPositionsError(true));
+                              }} disabled={slDisabled}>SL</button>
+                              <button className="portal-text-btn" onClick={() => {
+                                const nextTP = window.prompt('Nuevo Take Profit', position.takeProfit ?? '');
+                                if (nextTP !== null) api.patch(`/positions/${position.id}`, { takeProfit: nextTP === '' ? null : Number(nextTP) }).then(() => void refreshPositions()).catch(() => setPositionsError(true));
+                              }} disabled={tpDisabled}>TP</button>
+                              <button className="portal-text-btn portal-text-btn-danger" onClick={() => {
+                                const price = window.prompt('Precio de cierre', position.currentPrice);
+                                const reason = window.prompt('Motivo del cierre', 'Cierre manual');
+                                if (price !== null && reason !== null) api.post(`/positions/${position.id}/close`, { closePrice: Number(price), reason }).then(() => void refreshPositions()).catch(() => setPositionsError(true));
+                              }}>Cerrar</button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : <p className="portal-panel-hint">No hay posiciones abiertas.</p>}
+            </section>
           </>
         );
       case 'trades':
@@ -523,7 +815,7 @@ export default function App() {
             <div className="portal-notif-header"><strong>Notificaciones</strong><button onClick={() => setNotificationsOpen(false)}>×</button></div>
             <div className="portal-notif-list">
               {notifications.map((n) => (
-                <div key={n.id} className={`portal-notif-item ${n.status === 'UNREAD' ? 'unread' : ''}`} onClick={() => { if (n.actionUrl) { window.open(n.actionUrl, '_blank', 'noopener,noreferrer'); } else if (n.action) { const target = n.action === 'chart' || n.action === 'market' ? 'chart' : n.action === 'positions' ? 'positions' : n.action === 'trades' ? 'trades' : n.action === 'deposits' ? 'deposits' : 'dashboard'; setSection(target as Section); } readNotificationIds.current.add(n.id); if (n.status === 'UNREAD') setUnreadNotifications((c) => Math.max(0, c - 1)); setNotifications((prev) => prev.map((x) => x.id === n.id ? { ...x, status: 'READ' } : x)); void api.post(`/notifications/${n.id}/read`).catch(() => undefined); setNotificationsOpen(false); }} style={{ cursor: (n.action || n.actionUrl) ? 'pointer' : 'default' }}>
+                <div key={n.id} className={`portal-notif-item ${n.status === 'UNREAD' ? 'unread' : ''}`} onClick={() => { if (n.actionUrl) { window.open(n.actionUrl, '_blank', 'noopener,noreferrer'); } else if (n.action) { const target = n.action === 'market' || n.action === 'chart' ? 'market' : n.action === 'positions' ? 'positions' : n.action === 'trades' ? 'trades' : n.action === 'deposits' ? 'deposits' : 'dashboard'; setSection(target as Section); } readNotificationIds.current.add(n.id); if (n.status === 'UNREAD') setUnreadNotifications((c) => Math.max(0, c - 1)); setNotifications((prev) => prev.map((x) => x.id === n.id ? { ...x, status: 'READ' } : x)); void api.post(`/notifications/${n.id}/read`).catch(() => undefined); setNotificationsOpen(false); }} style={{ cursor: (n.action || n.actionUrl) ? 'pointer' : 'default' }}>
                   <div className="portal-notif-top">
                     <strong>{n.title}</strong>
                     <button className="portal-notif-close" onClick={(e) => { e.stopPropagation(); api.post(`/notifications/${n.id}/dismiss`).catch(() => undefined); setNotifications((prev) => prev.filter((x) => x.id !== n.id)); setUnreadNotifications((c) => Math.max(0, c - (n.status === 'UNREAD' ? 1 : 0))); }} aria-label="Eliminar">×</button>
@@ -561,6 +853,76 @@ export default function App() {
                 <button className="portal-chat-send" disabled={chatSending || !chatBody.trim()} onClick={() => void sendChat()} aria-label="Enviar">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
                 </button>
+              </div>
+            </div>
+          </div>
+        )}
+        {orderPanel.open && (
+          <div className="portal-modal-overlay" onClick={() => setOrderPanel(prev => ({ ...prev, open: false }))}>
+            <div className="portal-modal portal-order-panel" onClick={(e) => e.stopPropagation()}>
+              <div className="portal-modal-header">
+                <h3>Orden de {orderPanel.direction === 'BUY' ? 'Compra' : 'Venta'}</h3>
+                <button className="portal-modal-close" onClick={() => setOrderPanel(prev => ({ ...prev, open: false }))}>×</button>
+              </div>
+              <div className="portal-modal-body">
+                <div className="portal-order-field"><label>Instrumento</label><span>{orderPanel.symbol} · {orderPanel.name}</span></div>
+                <div className="portal-order-field"><label>Categoría</label><span>{orderPanel.category}</span></div>
+                <div className="portal-order-field"><label>Precio de referencia</label><span>{orderPanel.price == null ? '—' : formatMoney(orderPanel.price, 'USD')}</span></div>
+                <div className="portal-order-row">
+                  <div className="portal-order-field"><label>Dirección</label><select value={orderPanel.direction} onChange={(e) => setOrderPanel(prev => ({ ...prev, direction: e.target.value as 'BUY' | 'SELL' }))}><option value="BUY">Compra (LONG)</option><option value="SELL">Venta (SHORT)</option></select></div>
+                  <div className="portal-order-field"><label>Tipo de orden</label><select value={orderPanel.orderType} onChange={(e) => setOrderPanel(prev => ({ ...prev, orderType: e.target.value as 'MARKET' | 'LIMIT' | 'STOP' }))}><option value="MARKET">Market</option><option value="LIMIT">Limit</option><option value="STOP">Stop</option></select></div>
+                </div>
+                <div className="portal-order-row">
+                  <div className="portal-order-field"><label>Volumen</label><input type="number" step="0.00000001" value={orderPanel.volume} onChange={(e) => setOrderPanel(prev => ({ ...prev, volume: e.target.value }))} /></div>
+                  <div className="portal-order-field"><label>Apalancamiento</label><input type="number" min="1" max="1000" value={orderPanel.leverage} onChange={(e) => setOrderPanel(prev => ({ ...prev, leverage: e.target.value }))} /></div>
+                </div>
+                <div className="portal-order-row">
+                  <div className="portal-order-field"><label>Stop Loss</label><input type="number" step="0.00000001" value={orderPanel.stopLoss} onChange={(e) => setOrderPanel(prev => ({ ...prev, stopLoss: e.target.value }))} /></div>
+                  <div className="portal-order-field"><label>Take Profit</label><input type="number" step="0.00000001" value={orderPanel.takeProfit} onChange={(e) => setOrderPanel(prev => ({ ...prev, takeProfit: e.target.value }))} /></div>
+                </div>
+                {orderPanel.orderType !== 'MARKET' && (
+                  <div className="portal-order-field"><label>Precio de activación</label><input type="number" step="0.00000001" value={orderPanel.triggerPrice} onChange={(e) => setOrderPanel(prev => ({ ...prev, triggerPrice: e.target.value }))} /></div>
+                )}
+                <div className="portal-order-summary">
+                  <div className="portal-summary-row"><span>Exposición</span><strong>{orderPanel.exposure == null ? '—' : formatMoney(orderPanel.exposure, 'USD')}</strong></div>
+                  <div className="portal-summary-row"><span>Margen requerido</span><strong>{orderPanel.requiredMargin == null ? '—' : formatMoney(orderPanel.requiredMargin, 'USD')}</strong></div>
+                  <div className="portal-summary-row"><span>Margen disponible</span><strong>{orderPanel.availableMargin == null ? '—' : formatMoney(orderPanel.availableMargin, 'USD')}</strong></div>
+                </div>
+                {orderPanel.error && <p className="portal-error">{orderPanel.error}</p>}
+                <div className="portal-modal-actions">
+                  <button className="portal-btn-secondary" onClick={() => setOrderPanel(prev => ({ ...prev, open: false }))}>Cancelar</button>
+                  <button className="portal-btn-primary" onClick={submitOrder} disabled={orderPanel.computing || !!orderPanel.error || !orderPanel.volume || !orderPanel.leverage}>{orderPanel.computing ? 'Calculando…' : 'Continuar'}</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+        {orderConfirm.open && (
+          <div className="portal-modal-overlay" onClick={() => setOrderConfirm(prev => ({ ...prev, open: false }))}>
+            <div className="portal-modal portal-order-confirm" onClick={(e) => e.stopPropagation()}>
+              <div className="portal-modal-header">
+                <h3>Confirmar orden</h3>
+                <button className="portal-modal-close" onClick={() => setOrderConfirm(prev => ({ ...prev, open: false }))}>×</button>
+              </div>
+              <div className="portal-modal-body">
+                <div className="portal-order-field"><label>Instrumento</label><span>{orderConfirm.symbol} · {orderConfirm.name}</span></div>
+                <div className="portal-order-field"><label>Dirección</label><span>{orderConfirm.direction === 'BUY' ? 'Compra (LONG)' : 'Venta (SHORT)'}</span></div>
+                <div className="portal-order-field"><label>Tipo</label><span>{orderConfirm.orderType}</span></div>
+                <div className="portal-order-field"><label>Volumen</label><span>{orderConfirm.volume}</span></div>
+                <div className="portal-order-field"><label>Apalancamiento</label><span>{orderConfirm.leverage}×</span></div>
+                {orderConfirm.entryPrice != null && (<div className="portal-order-field"><label>Precio de entrada</label><span>{formatMoney(Number(orderConfirm.entryPrice), 'USD')}</span></div>)}
+                {orderConfirm.triggerPrice != null && (<div className="portal-order-field"><label>Precio de activación</label><span>{formatMoney(Number(orderConfirm.triggerPrice), 'USD')}</span></div>)}
+                {orderConfirm.stopLoss != null && (<div className="portal-order-field"><label>Stop Loss</label><span>{formatMoney(Number(orderConfirm.stopLoss), 'USD')}</span></div>)}
+                {orderConfirm.takeProfit != null && (<div className="portal-order-field"><label>Take Profit</label><span>{formatMoney(Number(orderConfirm.takeProfit), 'USD')}</span></div>)}
+                <div className="portal-order-summary">
+                  <div className="portal-summary-row"><span>Margen requerido</span><strong>{orderConfirm.requiredMargin == null ? '—' : formatMoney(orderConfirm.requiredMargin, 'USD')}</strong></div>
+                  <div className="portal-summary-row"><span>Exposición</span><strong>{orderConfirm.exposure == null ? '—' : formatMoney(orderConfirm.exposure, 'USD')}</strong></div>
+                </div>
+                {orderConfirm.error && <p className="portal-error">{orderConfirm.error}</p>}
+                <div className="portal-modal-actions">
+                  <button className="portal-btn-secondary" onClick={() => setOrderConfirm(prev => ({ ...prev, open: false }))}>Cancelar</button>
+                  <button className="portal-btn-primary" onClick={confirmOrder} disabled={orderConfirm.submitting || !!orderConfirm.error}>{orderConfirm.submitting ? 'Enviando…' : 'Confirmar orden'}</button>
+                </div>
               </div>
             </div>
           </div>

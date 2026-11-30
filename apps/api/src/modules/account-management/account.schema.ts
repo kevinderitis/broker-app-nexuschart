@@ -26,6 +26,11 @@ export class Account {
   @Prop({ type: Types.ObjectId, ref: 'AccountLevel', default: null, index: true }) levelId?: Types.ObjectId | null;
   @Prop({ required: true, enum: ['ACTIVE', 'SUSPENDED', 'CLOSED'], default: 'ACTIVE', index: true }) status!: string;
   @Prop({ type: Types.Decimal128, required: true, default: '0' }) balance!: Types.Decimal128;
+  @Prop({ type: Types.Decimal128, default: '0' }) usedMargin!: Types.Decimal128;
+  @Prop({ type: Types.Decimal128, default: '0' }) availableMargin!: Types.Decimal128;
+  @Prop({ type: Types.Decimal128, default: '0' }) equity!: Types.Decimal128;
+  @Prop({ type: Types.Decimal128, default: '0' }) unrealizedPnl!: Types.Decimal128;
+  @Prop({ type: Types.Decimal128, default: '0' }) marginLevelPercent!: Types.Decimal128;
   @Prop() balanceUpdatedAt?: Date;
   @Prop({ type: AccountLimitsSchema, default: null }) individualLimits?: AccountLimits | null;
   @Prop({ default: 'USD', uppercase: true, minlength: 3, maxlength: 3 }) currency!: string;

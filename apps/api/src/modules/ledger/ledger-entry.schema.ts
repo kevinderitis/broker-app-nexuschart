@@ -7,7 +7,7 @@ export type LedgerEntryDocument = HydratedDocument<LedgerEntry>;
 export class LedgerEntry {
   @Prop({ type: Types.ObjectId, required: true, immutable: true, index: true, ref: 'Account' }) accountId!: Types.ObjectId;
   @Prop({ required: true, immutable: true }) accountNumber!: string;
-  @Prop({ required: true, immutable: true, enum: ['DEPOSIT', 'WITHDRAWAL', 'CORRECTION'], index: true }) type!: string;
+  @Prop({ required: true, immutable: true, enum: ['DEPOSIT', 'WITHDRAWAL', 'CORRECTION', 'REALIZED_PNL'], index: true }) type!: string;
   @Prop({ required: true, immutable: true, enum: ['CREDIT', 'DEBIT'] }) direction!: string;
   @Prop({ type: Types.Decimal128, required: true, immutable: true }) amount!: Types.Decimal128;
   @Prop({ type: Types.Decimal128, required: true, immutable: true }) balanceAfter!: Types.Decimal128;

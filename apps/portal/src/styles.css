@@ -230,3 +230,95 @@ select::-ms-expand { display: none; }
 .portal-impersonation-text span { font-size: 11px; line-height: 1.5; color: #e6d3a8; }
 .portal-impersonation-exit { border: 1px solid #8a6a2c; background: #4a3614; color: #ffe2a0; border-radius: 6px; padding: 8px 14px; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .portal-impersonation-exit:hover { background: #5a431a; }
+
+/* Fase adicional — Market y órdenes */
+.portal-market-top { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; }
+.portal-market-search { flex: 1; min-width: 200px; }
+.portal-market-search input { width: 100%; min-height: 38px; border: 1px solid #2a2e39; border-radius: 6px; background: #1e222d; color: #e8edf6; padding: 8px 10px; font: inherit; }
+.portal-market-category-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.portal-market-cat-btn { border: 1px solid #2a2e39; background: #1e222d; color: #b9c5d3; border-radius: 6px; padding: 6px 12px; font-size: 11px; cursor: pointer; white-space: nowrap; }
+.portal-market-cat-btn:hover { background: #2962ff; color: #fff; border-color: #2962ff; }
+.portal-market-cat-btn.active { border: 1px solid #2962ff; background: #2962ff; color: #fff; }
+.portal-btn-secondary { border: 1px solid #2a2e39; background: #1e222d; color: #b9c5d3; border-radius: 6px; padding: 6px 12px; font-size: 11px; cursor: pointer; }
+.portal-btn-secondary:hover { background: #2962ff; color: #fff; border-color: #2962ff; }
+.portal-btn-primary { border: 0; background: #2962ff; color: #fff; border-radius: 6px; padding: 8px 14px; font-size: 11px; font-weight: 700; cursor: pointer; }
+.portal-btn-primary:hover { background: #1d4edb; }
+.portal-btn-primary:disabled { opacity: .6; cursor: not-allowed; }
+.portal-btn-buy { border: 0; background: #0ea5a5; color: #fff; border-radius: 6px; padding: 10px 18px; font-size: 12px; font-weight: 800; cursor: pointer; min-width: 100px; }
+.portal-btn-buy:hover { background: #0c8585; }
+.portal-btn-buy:disabled { opacity: .6; cursor: not-allowed; }
+.portal-btn-sell { border: 0; background: #ef4444; color: #fff; border-radius: 6px; padding: 10px 18px; font-size: 12px; font-weight: 800; cursor: pointer; min-width: 100px; }
+.portal-btn-sell:hover { background: #dc2626; }
+.portal-btn-sell:disabled { opacity: .6; cursor: not-allowed; }
+.portal-market-actions-bottom { display: flex; gap: 10px; margin-top: 12px; }
+.portal-modal-overlay { position: fixed; inset: 0; z-index: 50; background: #050a12c9; backdrop-filter: blur(3px); display: grid; place-items: center; padding: 24px; }
+.portal-modal { width: min(640px, 92vw); max-height: 90vh; overflow: auto; border: 1px solid #2a2e39; border-radius: 12px; background: #131722; color: #e8edf6; box-shadow: 0 24px 80px #0009; display: flex; flex-direction: column; }
+.portal-modal-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid #2a2e39; }
+.portal-modal-header h3 { margin: 0; font-size: 15px; font-weight: 700; }
+.portal-modal-close { border: 0; background: transparent; color: #8291a6; cursor: pointer; font-size: 20px; line-height: 1; padding: 0 4px; }
+.portal-modal-close:hover { color: #fff; }
+.portal-modal-body { padding: 20px; display: grid; gap: 14px; }
+.portal-order-field { display: grid; gap: 4px; }
+.portal-order-field label { font-size: 10px; color: #7f8da1; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
+.portal-order-field span { font-size: 13px; color: #dce5ef; }
+.portal-order-field input, .portal-order-field select { width: 100%; min-height: 36px; border: 1px solid #2a2e39; border-radius: 6px; background: #1e222d; color: #e8edf6; padding: 0 10px; font: inherit; }
+.portal-order-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.portal-order-summary { border: 1px solid #2a2e39; border-radius: 8px; background: #1e222d; padding: 12px; display: grid; gap: 8px; }
+.portal-summary-row { display: flex; justify-content: space-between; font-size: 12px; }
+.portal-summary-row span { color: #7f8da1; }
+.portal-summary-row strong { color: #dce5ef; }
+.portal-error { color: #ff8585; font-size: 11px; margin: 0 0 8px; }
+.portal-modal-actions { display: flex; gap: 10px; justify-content: flex-end; padding: 12px 20px; border-top: 1px solid #2a2e39; }
+.portal-text-btn { border: 0; background: transparent; color: #6acbb0; font-size: 10px; cursor: pointer; padding: 4px 8px; border-radius: 4px; }
+.portal-text-btn:hover { background: #1e222d; }
+.portal-text-btn:disabled { opacity: .5; cursor: not-allowed; }
+.portal-text-btn.portal-text-btn-danger { color: #e28e8e; }
+.portal-text-btn.portal-text-btn-danger:hover { background: #332630; }
+.portal-table-actions { display: flex; gap: 6px; }
+@media (max-width: 640px) { .portal-order-row { grid-template-columns: 1fr; } .portal-market-actions { flex-direction: column; } }
+
+/* Fase adicional — Market y órdenes */
+.portal-market-top { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; }
+.portal-market-search { flex: 1; min-width: 200px; }
+.portal-market-search input { width: 100%; min-height: 38px; border: 1px solid #2a2e39; border-radius: 6px; background: #1e222d; color: #e8edf6; padding: 8px 10px; font: inherit; }
+.portal-market-category-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.portal-market-cat-btn { border: 1px solid #2a2e39; background: #1e222d; color: #b9c5d3; border-radius: 6px; padding: 6px 12px; font-size: 11px; cursor: pointer; white-space: nowrap; }
+.portal-market-cat-btn:hover { background: #2962ff; color: #fff; border-color: #2962ff; }
+.portal-market-cat-btn.active { border: 1px solid #2962ff; background: #2962ff; color: #fff; }
+.portal-btn-secondary { border: 1px solid #2a2e39; background: #1e222d; color: #b9c5d3; border-radius: 6px; padding: 6px 12px; font-size: 11px; cursor: pointer; }
+.portal-btn-secondary:hover { background: #2962ff; color: #fff; border-color: #2962ff; }
+.portal-btn-primary { border: 0; background: #2962ff; color: #fff; border-radius: 6px; padding: 8px 14px; font-size: 11px; font-weight: 700; cursor: pointer; }
+.portal-btn-primary:hover { background: #1d4edb; }
+.portal-btn-primary:disabled { opacity: .6; cursor: not-allowed; }
+.portal-btn-buy { border: 0; background: #0ea5a5; color: #fff; border-radius: 6px; padding: 10px 18px; font-size: 12px; font-weight: 800; cursor: pointer; min-width: 100px; }
+.portal-btn-buy:hover { background: #0c8585; }
+.portal-btn-buy:disabled { opacity: .6; cursor: not-allowed; }
+.portal-btn-sell { border: 0; background: #ef4444; color: #fff; border-radius: 6px; padding: 10px 18px; font-size: 12px; font-weight: 800; cursor: pointer; min-width: 100px; }
+.portal-btn-sell:hover { background: #dc2626; }
+.portal-btn-sell:disabled { opacity: .6; cursor: not-allowed; }
+.portal-market-actions-bottom { display: flex; gap: 10px; margin-top: 12px; }
+.portal-modal-overlay { position: fixed; inset: 0; z-index: 50; background: #050a12c9; backdrop-filter: blur(3px); display: grid; place-items: center; padding: 24px; }
+.portal-modal { width: min(640px, 92vw); max-height: 90vh; overflow: auto; border: 1px solid #2a2e39; border-radius: 12px; background: #131722; color: #e8edf6; box-shadow: 0 24px 80px #0009; display: flex; flex-direction: column; }
+.portal-modal-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid #2a2e39; }
+.portal-modal-header h3 { margin: 0; font-size: 15px; font-weight: 700; }
+.portal-modal-close { border: 0; background: transparent; color: #8291a6; cursor: pointer; font-size: 20px; line-height: 1; padding: 0 4px; }
+.portal-modal-close:hover { color: #fff; }
+.portal-modal-body { padding: 20px; display: grid; gap: 14px; }
+.portal-order-field { display: grid; gap: 4px; }
+.portal-order-field label { font-size: 10px; color: #7f8da1; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
+.portal-order-field span { font-size: 13px; color: #dce5ef; }
+.portal-order-field input, .portal-order-field select { width: 100%; min-height: 36px; border: 1px solid #2a2e39; border-radius: 6px; background: #1e222d; color: #e8edf6; padding: 0 10px; font: inherit; }
+.portal-order-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.portal-order-summary { border: 1px solid #2a2e39; border-radius: 8px; background: #1e222d; padding: 12px; display: grid; gap: 8px; }
+.portal-summary-row { display: flex; justify-content: space-between; font-size: 12px; }
+.portal-summary-row span { color: #7f8da1; }
+.portal-summary-row strong { color: #dce5ef; }
+.portal-error { color: #ff8585; font-size: 11px; margin: 0 0 8px; }
+.portal-modal-actions { display: flex; gap: 10px; justify-content: flex-end; padding: 12px 20px; border-top: 1px solid #2a2e39; }
+.portal-text-btn { border: 0; background: transparent; color: #6acbb0; font-size: 10px; cursor: pointer; padding: 4px 8px; border-radius: 4px; }
+.portal-text-btn:hover { background: #1e222d; }
+.portal-text-btn:disabled { opacity: .5; cursor: not-allowed; }
+.portal-text-btn.portal-text-btn-danger { color: #e28e8e; }
+.portal-text-btn.portal-text-btn-danger:hover { background: #332630; }
+.portal-table-actions { display: flex; gap: 6px; }
+@media (max-width: 640px) { .portal-order-row { grid-template-columns: 1fr; } .portal-market-actions { flex-direction: column; } }

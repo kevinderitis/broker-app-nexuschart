@@ -36,6 +36,18 @@ export class LedgerService {
     });
   }
 
+  async createRealizedPnl(accountId: string, amountRaw: string, reason: string, actor: TokenClaims, key: string) {
+    this.ensureId(accountId, 'Cuenta'); this.ensureKey(key);
+    const amount = this.parseAmount(amountRaw.startsWith('-') ? amountRaw.slice(1) : amountRaw);
+    if (amount === 0n) return this.view({ _id: new Types.ObjectId(), accountId, accountNumber: '', type: 'REALIZED_PNL', direction: 'CREDIT', amount: '0', balanceAfter: '0', currency: '', reason, actorId: new Types.ObjectId(actor.sub), actorRole: actor.role, idempotencyKey: key, createdAt: new Date() });
+    const negative = amountRaw.startsWith('-');
+    const direction = negative ? 'DEBIT' : 'CREDIT';
+    return this.execute(key, accountId, 'REALIZED_PNL', amount, reason.trim(), actor, async (session) => {
+      const account = await this.accounts.findById(accountId).session(session); if (!account) throw new NotFoundException('Cuenta no encontrada');
+      return this.apply(account, 'REALIZED_PNL', direction, amount, reason.trim(), actor, key, session);
+    });
+  }
+
   async correct(accountId: string, entryId: string, dto: CorrectLedgerEntryDto, key: string, actor: TokenClaims) {
     this.ensureId(accountId, 'Cuenta'); this.ensureId(entryId, 'Movimiento'); this.ensureKey(key);
     const reason = dto.reason.trim();
@@ -145,7 +157,7 @@ export class LedgerService {
   private async apply(account: AccountDocument & { _id: Types.ObjectId }, type: string, direction: string, amount: bigint, reason: string, actor: TokenClaims, key: string, session: ClientSession, correctionOf?: Types.ObjectId) {
     const before = this.parseAmount(account.balance.toString());
     const after = before + (direction === 'CREDIT' ? amount : -amount);
-    if (after < 0n) throw new UnprocessableEntityException('Saldo insuficiente');
+    if (after < 0n && type !== 'REALIZED_PNL') throw new UnprocessableEntityException('Saldo insuficiente');
     account.balance = Types.Decimal128.fromString(this.formatAmount(after));
     account.balanceUpdatedAt = new Date();
     await account.save({ session });

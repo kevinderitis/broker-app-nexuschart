@@ -21,6 +21,6 @@ import { CommunicationsGateway } from './communications.gateway';
   ],
   controllers: [CommunicationsController],
   providers: [CommunicationsService, CommunicationsGateway],
-  exports: [CommunicationsService],
+  exports: [CommunicationsService, CommunicationsGateway],
 })
 export class CommunicationsModule {}
