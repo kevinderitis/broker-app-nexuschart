@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Activity, ChartCandlestick, LayoutDashboard, LogOut, ScrollText, WalletCards } from 'lucide-react';
+import { Activity, ChartCandlestick, LayoutDashboard, ScrollText, WalletCards } from 'lucide-react';
 import { io, Socket } from 'socket.io-client';
 import type { BalancePoint } from './BalanceChart';
 import type { PriceCandle } from './PriceChart';
@@ -84,11 +84,15 @@ export default function App() {
   const [marketPrice, setMarketPrice] = useState<MarketPrice | null>(null);
 
   const [section, setSection] = useState<Section>('dashboard');
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  useEffect(() => { if (!userMenuOpen) return; const handler = () => setUserMenuOpen(false); window.addEventListener('click', handler); return () => window.removeEventListener('click', handler); }, [userMenuOpen]);
   const [chatOpen, setChatOpen] = useState(() => { try { return sessionStorage.getItem('chatOpen') === '1'; } catch { return false; } });
   const [chatConvId, setChatConvId] = useState<string | null>(() => { try { return sessionStorage.getItem('chatConvId'); } catch { return null; } });
   const chatConvIdRef = useRef<string | null>(null);
   const [chatMessages, setChatMessages] = useState<Array<{ id: string; senderRole: string; body: string; createdAt: string; internal: boolean }>>([]);
   const [chatBody, setChatBody] = useState('');
+  const [loadingMoreMessages, setLoadingMoreMessages] = useState(false);
+  const [hasMoreMessages, setHasMoreMessages] = useState(false);
   useEffect(() => { try { sessionStorage.setItem('chatOpen', chatOpen ? '1' : '0'); } catch {} }, [chatOpen]);
   useEffect(() => { try { if (chatConvId) sessionStorage.setItem('chatConvId', chatConvId); else sessionStorage.removeItem('chatConvId'); } catch {} }, [chatConvId]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -150,7 +154,7 @@ export default function App() {
   useEffect(() => {
     if (!chatOpen) return;
     if (!chatConvId) { setChatMessages([]); return; }
-    api.get<Array<{ id: string; senderRole: string; body: string; createdAt: string; internal: boolean }>>(`/conversations/${chatConvId}/messages`).then(({ data }) => setChatMessages(data)).catch(() => undefined);
+    api.get<Array<{ id: string; senderRole: string; body: string; createdAt: string; internal: boolean }>>(`/conversations/${chatConvId}/messages`).then(({ data }) => { setChatMessages(data); setHasMoreMessages(data.length === 10); }).catch(() => undefined);
     setUnreadCount(0);
   }, [chatOpen, chatConvId, user]);
 
@@ -193,7 +197,7 @@ export default function App() {
   // chat: load messages
   useEffect(() => {
     if (!chatConvId) return;
-    api.get<Array<{ id: string; senderRole: string; body: string; createdAt: string; internal: boolean }>>(`/conversations/${chatConvId}/messages`).then(({ data }) => setChatMessages(data)).catch(() => undefined);
+    api.get<Array<{ id: string; senderRole: string; body: string; createdAt: string; internal: boolean }>>(`/conversations/${chatConvId}/messages`).then(({ data }) => { setChatMessages(data); setHasMoreMessages(data.length === 10); }).catch(() => undefined);
   }, [chatConvId]);
 
   // chat: socket
@@ -398,12 +402,18 @@ export default function App() {
             </button>;
           })}
         </nav>
-        <div className="portal-sidebar-user">
+        <div className="portal-sidebar-user" onClick={(e) => { e.stopPropagation(); setUserMenuOpen((v) => !v); }} style={{ cursor: 'pointer', position: 'relative' }}>
           <div className="portal-user-avatar">{user.email[0]?.toUpperCase()}</div>
           <div>
             <div className="portal-user-name">{account?.firstName ? `${account.firstName} ${account.lastName}` : user.email}</div>
             <div className="portal-user-id">{account?.account?.accountNumber ?? user.id.slice(0, 8)}</div>
           </div>
+          {userMenuOpen && (
+            <div className="portal-user-menu">
+              <button type="button" onClick={(e) => { e.stopPropagation(); setUserMenuOpen(false); }}>Perfil</button>
+              <button type="button" onClick={(e) => { e.stopPropagation(); setUserMenuOpen(false); void signout(); }}>Cerrar sesión</button>
+            </div>
+          )}
         </div>
       </aside>
       <main className="portal-main">
@@ -411,7 +421,6 @@ export default function App() {
           <div className="portal-breadcrumb">NEXUSCHART <span>/</span> {SECTION_NAMES[section]}</div>
           <div className="portal-topbar-time">{clock}</div>
           <button className="portal-bell" onClick={() => { setNotificationsOpen((v) => !v); if (!notificationsOpen) { api.get<PortalNotification[]>('/notifications').then(({ data }) => { const visible = data.filter((n) => n.status !== 'DISMISSED'); setNotifications(visible); setUnreadNotifications(visible.filter((n) => n.status === 'UNREAD').length); }).catch(() => undefined); } }} aria-label="Notificaciones">🔔{unreadNotifications > 0 && <span className="portal-chat-badge">{unreadNotifications}</span>}</button>
-          <button className="portal-signout" onClick={() => void signout()} aria-label="Cerrar sesión"><LogOut size={16} /><span>Salir</span></button>
         </div>
         <div className="portal-content">{renderSection()}</div>
         {notificationsOpen && (
@@ -442,7 +451,7 @@ export default function App() {
               <strong>Soporte</strong>
               <button onClick={() => { setChatOpen(false); setChatConvId(null); setChatMessages([]); }}>×</button>
             </div>
-            <div className="portal-chat-messages" ref={chatMessagesRef}>
+            <div className="portal-chat-messages" ref={chatMessagesRef} onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop === 0 && hasMoreMessages && !loadingMoreMessages && chatMessages.length > 0) { setLoadingMoreMessages(true); const before = chatMessages[0].createdAt; api.get<Array<{ id: string; senderRole: string; body: string; createdAt: string; internal: boolean }>>(`/conversations/${chatConvId}/messages`, { params: { limit: 10, before } }).then(({ data }) => { if (data.length) { const prevHeight = chatMessagesRef.current?.scrollHeight ?? 0; setChatMessages((cur) => [...data, ...cur]); setHasMoreMessages(data.length === 10); requestAnimationFrame(() => { if (chatMessagesRef.current) chatMessagesRef.current.scrollTop = chatMessagesRef.current.scrollHeight - prevHeight; }); } else { setHasMoreMessages(false); } }).finally(() => setLoadingMoreMessages(false)); } }}>
               {chatMessages.map((m) => (
                 <div key={m.id} className={`portal-chat-msg ${m.senderRole === 'CUSTOMER' ? 'from-customer' : 'from-staff'}`}>
                   <div className="portal-chat-meta">{m.senderRole === 'CUSTOMER' ? 'Tú' : m.senderRole} · {new Date(m.createdAt).toLocaleTimeString('es')}</div>
