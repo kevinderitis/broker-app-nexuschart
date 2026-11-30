@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
 import { io, Socket } from 'socket.io-client';
 import { useEffect, useRef, useState } from 'react';
 import { api, getAccessToken } from './auth';
@@ -8,6 +9,7 @@ type Message = { id: string; conversationId: string; senderId: string; senderRol
 
 export default function CommunicationsPage() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selectedIdRef = useRef<string | null>(null);
   const [statusFilter, setStatusFilter] = useState('');
@@ -120,6 +122,7 @@ export default function CommunicationsPage() {
             <>
               <div className="detail-header"><div><p className="eyebrow">CONVERSACIÓN</p><h2>{selected.customer ? `${selected.customer.firstName} ${selected.customer.lastName}` : 'Cliente'}</h2><p className="subtle">{selected.subject || 'Sin asunto'} · {selected.status} · Asignado: {selected.assignedTo ? `${selected.assignedTo.firstName} ${selected.assignedTo.lastName}` : 'Sin asignar'}</p></div>
                 <div className="form-actions">
+                  {selected.customer && <button className="secondary-button" onClick={() => navigate(`/customers/${selected.customer!.id}`)}>Ver perfil</button>}
                   <button className="secondary-button" onClick={() => changeStatus(selected.status === 'CLOSED' ? 'OPEN' : 'CLOSED')}>{selected.status === 'CLOSED' ? 'Reabrir' : 'Cerrar'}</button>
                 </div>
               </div>
