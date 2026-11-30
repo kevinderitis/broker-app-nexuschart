@@ -25,6 +25,7 @@ export class NotificationsService {
   async list(actor: { sub: string; role: Role }, status?: string) {
     const filter: Record<string, unknown> = { recipientId: new Types.ObjectId(actor.sub) };
     if (status) filter.status = status;
+    else filter.status = { $ne: 'DISMISSED' };
     const rows = await this.notifications.find(filter).sort({ createdAt: -1 }).limit(100).lean();
     return rows.map((r) => this.view(r as Record<string, any>));
   }

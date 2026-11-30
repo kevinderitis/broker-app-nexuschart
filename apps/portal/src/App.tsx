@@ -140,7 +140,7 @@ export default function App() {
     api.get<Array<{ id: string; subject: string; status: string; unreadForCustomer?: number }>>('/conversations').then(({ data }) => {
       setUnreadCount(data.reduce((sum, c) => sum + (c.unreadForCustomer ?? 0), 0));
     }).catch(() => undefined);
-    const loadNotifs = () => api.get<PortalNotification[]>('/notifications').then(({ data }) => { setNotifications(data); setUnreadNotifications(data.filter((n) => n.status === 'UNREAD').length); }).catch(() => undefined);
+    const loadNotifs = () => api.get<PortalNotification[]>('/notifications').then(({ data }) => { const visible = data.filter((n) => n.status !== 'DISMISSED'); setNotifications(visible); setUnreadNotifications(visible.filter((n) => n.status === 'UNREAD').length); }).catch(() => undefined);
     loadNotifs();
     const t = setInterval(loadNotifs, 10_000);
     return () => clearInterval(t);
@@ -410,7 +410,7 @@ export default function App() {
         <div className="portal-topbar">
           <div className="portal-breadcrumb">NEXUSCHART <span>/</span> {SECTION_NAMES[section]}</div>
           <div className="portal-topbar-time">{clock}</div>
-          <button className="portal-bell" onClick={() => { setNotificationsOpen((v) => !v); if (!notificationsOpen) { api.get<PortalNotification[]>('/notifications').then(({ data }) => { setNotifications(data); setUnreadNotifications(data.filter((n) => n.status === 'UNREAD').length); }).catch(() => undefined); } }} aria-label="Notificaciones">🔔{unreadNotifications > 0 && <span className="portal-chat-badge">{unreadNotifications}</span>}</button>
+          <button className="portal-bell" onClick={() => { setNotificationsOpen((v) => !v); if (!notificationsOpen) { api.get<PortalNotification[]>('/notifications').then(({ data }) => { const visible = data.filter((n) => n.status !== 'DISMISSED'); setNotifications(visible); setUnreadNotifications(visible.filter((n) => n.status === 'UNREAD').length); }).catch(() => undefined); } }} aria-label="Notificaciones">🔔{unreadNotifications > 0 && <span className="portal-chat-badge">{unreadNotifications}</span>}</button>
           <button className="portal-signout" onClick={() => void signout()} aria-label="Cerrar sesión"><LogOut size={16} /><span>Salir</span></button>
         </div>
         <div className="portal-content">{renderSection()}</div>
