@@ -32,6 +32,7 @@ export class LedgerService {
       const account = await this.accounts.findById(accountId).session(session);
       if (!account) throw new NotFoundException('Cuenta no encontrada');
       if (account.status !== 'ACTIVE') throw new ConflictException('Solo se pueden mover fondos en cuentas activas');
+      await this.assertActorCanAccessAccount(account._id, actor, session);
       return this.apply(account, type, direction, amount, dto.reason.trim(), actor, key, session);
     });
   }
@@ -56,6 +57,7 @@ export class LedgerService {
       const original = await this.entries.findOne({ _id: entryId, accountId }).session(session);
       if (!account || !original) throw new NotFoundException('Cuenta o movimiento no encontrado');
       if (account.status !== 'ACTIVE') throw new ConflictException('Solo se pueden corregir movimientos en cuentas activas');
+      await this.assertActorCanAccessAccount(account._id, actor, session);
       if (original.type === 'CORRECTION') throw new BadRequestException('No se puede corregir una corrección');
       if (await this.entries.exists({ correctionOf: original._id }).session(session)) throw new ConflictException('Este movimiento ya fue corregido');
       return this.apply(account, 'CORRECTION', original.direction === 'CREDIT' ? 'DEBIT' : 'CREDIT', this.parseAmount(original.amount.toString()), reason, actor, key, session, original._id);
@@ -152,6 +154,17 @@ export class LedgerService {
   private replay(prior: Record<string, any>, accountId: string, type: string, amount: bigint | null, reason: string) {
     if (String(prior.accountId) !== accountId || prior.type !== type || (amount !== null && this.parseAmount(prior.amount.toString()) !== amount) || prior.reason !== reason) throw new ConflictException('La clave de idempotencia ya se usó para otra operación');
     return this.view(prior);
+  }
+
+  private async assertActorCanAccessAccount(accountId: Types.ObjectId, actor: TokenClaims, session: ClientSession) {
+    if (actor.role === Role.MANAGER) return;
+    const account = await this.accounts.findById(accountId).session(session).lean();
+    if (!account) throw new NotFoundException('Cuenta no encontrada');
+    const customer = await this.users.findOne({ _id: account.userId, role: Role.CUSTOMER }).session(session).select('teamId ownerId').lean();
+    if (!customer) throw new NotFoundException('Cliente no encontrado');
+    if (actor.role === Role.OPERATOR && String(customer.ownerId ?? '') === actor.sub) return;
+    if (actor.role === Role.TEAM_LEADER && customer.teamId && await this.teams.exists({ _id: customer.teamId, leaderId: new Types.ObjectId(actor.sub), active: true })) return;
+    throw new NotFoundException('Cuenta no encontrada');
   }
 
   private async apply(account: AccountDocument & { _id: Types.ObjectId }, type: string, direction: string, amount: bigint, reason: string, actor: TokenClaims, key: string, session: ClientSession, correctionOf?: Types.ObjectId) {

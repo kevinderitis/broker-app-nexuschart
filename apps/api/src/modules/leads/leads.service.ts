@@ -6,6 +6,8 @@ import { randomBytes } from 'node:crypto';
 import { AuditActor, AuditService } from '../audit/audit.service';
 import { Role } from '../auth/roles';
 import { User } from '../auth/user.schema';
+import { Account } from '../account-management/account.schema';
+import { AccountLevel } from '../account-management/account-level.schema';
 import { CreateLeadDto, CreateStaffDto, CreateTeamDto, LeadQueryDto, UpdateLeadDto, UpdateTeamDto } from './leads.dto';
 import { Team } from './team.schema';
 
@@ -14,6 +16,8 @@ export class LeadsService {
   constructor(
     @InjectModel(User.name) private readonly users: Model<User>,
     @InjectModel(Team.name) private readonly teams: Model<Team>,
+    @InjectModel(Account.name) private readonly accounts: Model<Account>,
+    @InjectModel(AccountLevel.name) private readonly levels: Model<AccountLevel>,
     private readonly audit: AuditService,
   ) {}
 
@@ -151,10 +155,40 @@ export class LeadsService {
       const update: Record<string, unknown> = { ...assignment };
       if (dto.status !== undefined) update.crmStatus = dto.status;
       if (dto.description !== undefined) update.crmDescription = dto.description.trim();
+      // Si se asigna operador, dejar customer activo + cuenta operativa activa; nivel de cuenta asignado automáticamente.
+      if (hasAssignmentUpdate && 'ownerId' in assignment && assignment.ownerId) {
+        await this.ensureActiveCustomerAccount(current._id, assignment);
+        update.status = 'ACTIVE';
+      }
       const lead = await this.users.findOneAndUpdate({ _id: new Types.ObjectId(id), role: Role.CUSTOMER }, { $set: update }, { new: true, runValidators: true }).populate('teamId', 'name').populate('ownerId', 'email firstName lastName role').lean();
       if (!lead) throw new NotFoundException('Cliente no encontrado');
       return this.leadView(lead as Record<string, any>);
     });
+  }
+
+  private async ensureActiveCustomerAccount(customerId: Types.ObjectId, assignment: Record<string, unknown>) {
+    const [existing, fallbackLevel] = await Promise.all([
+      this.accounts.findOne({ userId: customerId }).lean(),
+      this.levels.findOne({ active: true }).sort({ priority: 1, name: 1 }).lean(),
+    ]);
+    const level = existing?.levelId ? await this.levels.findOne({ _id: existing.levelId, active: true }).lean() : fallbackLevel;
+    if (!level) throw new UnprocessableEntityException('No hay un nivel de cuenta activo para crear/activar la cuenta operativa');
+    const teamId = assignment.teamId ?? null;
+    const ownerId = assignment.ownerId ?? null;
+    if (existing) {
+      await this.accounts.updateOne(
+        { _id: existing._id },
+        { $set: { status: 'ACTIVE', levelId: existing.levelId ?? level._id, teamId, ownerId } },
+      );
+    } else {
+      await this.accounts.create({
+        accountNumber: `NC-${randomBytes(5).toString('hex').toUpperCase()}`,
+        userId: customerId,
+        levelId: level._id,
+        status: 'ACTIVE',
+        currency: 'USD',
+      });
+    }
   }
 
   private async validateTeamStaff(leaderId: string, memberIds: string[]) {

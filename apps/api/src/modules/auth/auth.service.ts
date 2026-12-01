@@ -43,7 +43,7 @@ export class AuthService {
         email,
         passwordHash: await bcrypt.hash(dto.password, 12),
         role: Role.CUSTOMER,
-        status: 'ACTIVE',
+        status: 'PROVISIONING',
         firstName: dto.firstName.trim(),
         lastName: dto.lastName.trim(),
         leadSource: 'Portal de clientes',

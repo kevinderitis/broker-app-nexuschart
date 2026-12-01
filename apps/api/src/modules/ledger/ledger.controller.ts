@@ -10,13 +10,13 @@ import { LedgerService } from './ledger.service';
 export class LedgerController {
   constructor(private readonly ledger: LedgerService) {}
 
-  @Post('accounts/:accountId/deposits') @RequireRoles(Role.MANAGER)
+  @Post('accounts/:accountId/deposits') @RequireRoles(Role.MANAGER, Role.OPERATOR)
   deposit(@Param('accountId') id: string, @Body() dto: CreateLedgerMovementDto, @Headers('idempotency-key') key: string, @CurrentUser() actor: TokenClaims) { return this.ledger.createMovement(id, 'DEPOSIT', dto, key, actor); }
 
-  @Post('accounts/:accountId/withdrawals') @RequireRoles(Role.MANAGER)
+  @Post('accounts/:accountId/withdrawals') @RequireRoles(Role.MANAGER, Role.OPERATOR)
   withdraw(@Param('accountId') id: string, @Body() dto: CreateLedgerMovementDto, @Headers('idempotency-key') key: string, @CurrentUser() actor: TokenClaims) { return this.ledger.createMovement(id, 'WITHDRAWAL', dto, key, actor); }
 
-  @Post('accounts/:accountId/transactions/:entryId/correction') @RequireRoles(Role.MANAGER)
+  @Post('accounts/:accountId/transactions/:entryId/correction') @RequireRoles(Role.MANAGER, Role.OPERATOR)
   correct(@Param('accountId') id: string, @Param('entryId') entryId: string, @Body() dto: CorrectLedgerEntryDto, @Headers('idempotency-key') key: string, @CurrentUser() actor: TokenClaims) { return this.ledger.correct(id, entryId, dto, key, actor); }
 
   @Get('accounts/:accountId/transactions') @RequireRoles(Role.MANAGER, Role.TEAM_LEADER, Role.OPERATOR)

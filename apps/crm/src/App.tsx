@@ -119,7 +119,7 @@ function CustomersPage({ role }: { role: SessionUser['role'] }) {
 
 function CustomerProfilePage({ customerId, role }: { customerId: string; role: SessionUser['role'] }) {
   const queryClient = useQueryClient(); const navigate = useNavigate();
-  const manager = role === 'MANAGER'; const canAssign = manager || role === 'TEAM_LEADER';
+  const manager = role === 'MANAGER'; const canAssign = manager || role === 'TEAM_LEADER'; const canMoveFunds = manager || role === 'OPERATOR';
   const [page, setPage] = useState(1); const [movementType, setMovementType] = useState<'deposits' | 'withdrawals' | null>(null); const [movementAmount, setMovementAmount] = useState(''); const [movementReason, setMovementReason] = useState('');
   const [limitPositions, setLimitPositions] = useState(''); const [limitLeverage, setLimitLeverage] = useState(''); const [marginWarning, setMarginWarning] = useState(''); const [marginCall, setMarginCall] = useState(''); const [criticalMargin, setCriticalMargin] = useState(''); const [marginThresholdsTouched, setMarginThresholdsTouched] = useState(false); const [stopLossAllowed, setStopLossAllowed] = useState(true);
   const [teamId, setTeamId] = useState(''); const [ownerId, setOwnerId] = useState('');
@@ -220,7 +220,7 @@ function CustomerProfilePage({ customerId, role }: { customerId: string; role: S
           <div><dt>Nivel actual</dt><dd>{account.level?.name ?? 'Sin nivel'}</dd></div>
         </dl>}
         {manager && <label className="profile-level">Nivel de cuenta<select value={account?.level?.id ?? ''} onChange={(event) => assignLevel.mutate(event.target.value)} disabled={!account || assignLevel.isPending}><option value="">Sin nivel</option>{levels.data?.filter((level) => level.active).map((level) => <option key={level.id} value={level.id}>{level.name}</option>)}</select></label>}
-        {manager && account && <div className="account-actions"><button className="primary-button compact" disabled={account.status !== 'ACTIVE'} onClick={() => setMovementType('deposits')}>Acreditar saldo</button><button className="secondary-button" disabled={account.status !== 'ACTIVE'} onClick={() => setMovementType('withdrawals')}>Debitar saldo</button></div>}
+        {canMoveFunds && account && <div className="account-actions"><button className="primary-button compact" disabled={account.status !== 'ACTIVE'} onClick={() => setMovementType('deposits')}>Acreditar saldo</button><button className="secondary-button" disabled={account.status !== 'ACTIVE'} onClick={() => setMovementType('withdrawals')}>Debitar saldo</button></div>}
       </section>
 
       {canAssign && <section className="management-panel profile-assignment-card">
