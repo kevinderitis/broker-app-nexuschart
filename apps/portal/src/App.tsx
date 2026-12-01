@@ -272,12 +272,6 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
-    api.get<MarketAsset[]>('/market/assets', { params: { limit: 100 } }).then(({ data }) => { if (!cancelled) setMarketAssets(data); }).catch(() => undefined);
-    return () => { cancelled = true; };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
     const categories = ['Crypto', 'Forex', 'Stocks', 'ETFs', 'Indices', 'Precious Metals'];
     const loadAll = async () => {
       const all: MarketAsset[] = [];
@@ -287,7 +281,14 @@ export default function App() {
           all.push(...data);
         } catch { /* ignore category errors */ }
       }
-      if (!cancelled) setMarketAssets(all);
+      if (cancelled) return;
+      setMarketAssets(all);
+      // Mantener el instrumento actual si sigue existiendo; si no, tomar el primero de la categoría activa.
+      setMarketAsset((current) => {
+        if (current && all.some((item) => item.id === current)) return current;
+        const first = all.find((item) => item.category === marketCategory) ?? all[0];
+        return first ? first.id : '';
+      });
     };
     void loadAll();
     return () => { cancelled = true; };
@@ -324,7 +325,7 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
-    if (!marketAsset) return;
+    if (!marketAsset) { setMarketOhlc(null); setMarketLoading(false); setMarketError(false); return; }
     setMarketOhlc(null);
     setMarketLoading(true); setMarketError(false);
     api.get<MarketOhlc>('/market/ohlc', { params: { asset: marketAsset, days: marketDays } }).then(({ data }) => { if (!cancelled) setMarketOhlc(data); }).catch(() => { if (!cancelled) setMarketError(true); }).finally(() => { if (!cancelled) setMarketLoading(false); });
@@ -333,7 +334,7 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
-    if (!marketAsset) return;
+    if (!marketAsset) { setMarketPrice(null); return; }
     setMarketPrice(null);
     api.get<MarketPrice[]>('/market/price', { params: { ids: marketAsset } }).then(({ data }) => {
       if (!cancelled) setMarketPrice(data[0] ?? null);
@@ -582,26 +583,24 @@ export default function App() {
     }, []);
   const selectedMarketAsset = marketAssets.find((item) => item.id === marketAsset);
   const currentMarketPrice = marketPrice?.price ?? selectedMarketAsset?.currentPrice ?? null;
-  const filteredMarketAssets = marketAssets.filter((item) => {
-    const matchSearch = marketSearch === '' || item.symbol.toLowerCase().includes(marketSearch.toLowerCase()) || item.name.toLowerCase().includes(marketSearch.toLowerCase());
-    const matchCategory = marketSearch !== '' || marketCategory === '' || item.category === marketCategory;
-    return matchSearch && matchCategory;
-  });
-
-  // Resetear mercado seleccionado cuando cambie categoría o búsqueda
-  useEffect(() => {
-    if (!marketAsset) return;
-    const filtered = marketAssets.filter((item) => {
-      const matchSearch = marketSearch === '' || item.symbol.toLowerCase().includes(marketSearch.toLowerCase()) || item.name.toLowerCase().includes(marketSearch.toLowerCase());
-      const matchCategory = marketSearch !== '' || marketCategory === '' || item.category === marketCategory;
+  const filterMarketAssets = (category: string, search: string) => {
+    const query = search.trim().toLowerCase();
+    return marketAssets.filter((item) => {
+      const matchSearch = query === '' || item.symbol.toLowerCase().includes(query) || item.name.toLowerCase().includes(query);
+      // Con búsqueda activa se muestran coincidencias de todas las categorías.
+      const matchCategory = query !== '' || category === '' || item.category === category;
       return matchSearch && matchCategory;
     });
-    if (!filtered.find((a) => a.id === marketAsset)) {
-      const first = filtered[0];
-      if (first) setMarketAsset(first.id);
-      else setMarketAsset('');
-    }
-  }, [marketCategory, marketSearch]);
+  };
+  const filteredMarketAssets = filterMarketAssets(marketCategory, marketSearch);
+  // Cambia filtros y deja seleccionado un instrumento que sí pertenezca al resultado visible.
+  const applyMarketFilters = (category: string, search: string) => {
+    setMarketCategory(category);
+    setMarketSearch(search);
+    const list = filterMarketAssets(category, search);
+    const next = list.find((item) => item.id === marketAsset) ?? list[0];
+    setMarketAsset(next ? next.id : '');
+  };
 
   const currency = account?.account.currency ?? 'USD';
 
@@ -655,15 +654,6 @@ export default function App() {
           <>
             <section className="portal-panel portal-market-terminal">
               <div className="portal-market-top">
-                <div className="portal-market-search">
-                  <input
-                    type="text"
-                    placeholder="Buscar por símbolo o nombre…"
-                    value={marketSearch}
-                    onChange={(e) => setMarketSearch(e.target.value)}
-                    disabled={marketLoading}
-                  />
-                </div>
                 <div className="portal-market-category-tabs">
                   {[
                     { key: 'Crypto', label: 'Crypto' },
@@ -677,7 +667,7 @@ export default function App() {
                       key={cat.key}
                       type="button"
                       className={`portal-market-cat-btn${marketCategory === cat.key ? ' active' : ''}`}
-                      onClick={() => setMarketCategory(cat.key)}
+                      onClick={() => applyMarketFilters(cat.key, '')}
                     >
                       {cat.label}
                     </button>
@@ -685,8 +675,18 @@ export default function App() {
                 </div>
               </div>
               <header className="portal-market-instrument">
+                <div className="portal-market-search">
+                  <input
+                    type="text"
+                    placeholder="Buscar instrumento…"
+                    value={marketSearch}
+                    onChange={(e) => applyMarketFilters(marketCategory, e.target.value)}
+                    disabled={marketAssets.length === 0}
+                  />
+                </div>
                 <label>Instrumento
-                  <select value={marketAsset} onChange={(event) => setMarketAsset(event.target.value)} disabled={filteredMarketAssets.length === 0 || marketLoading}>
+                  <select value={marketAsset} onChange={(event) => setMarketAsset(event.target.value)} disabled={filteredMarketAssets.length === 0}>
+                    {filteredMarketAssets.length === 0 && <option value="">Sin resultados</option>}
                     {filteredMarketAssets.map((item) => (
                       <option key={item.id} value={item.id}>{item.symbol} · {item.name}</option>
                     ))}
