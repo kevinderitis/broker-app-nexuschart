@@ -697,3 +697,18 @@ aside.portal-sidebar.collapsed ~ .portal-main .portal-notif-panel.left { left: 7
   .portal-topbar.tablet-topbar { display: none !important; }
   .portal-topbar.mobile-only { display: flex !important; visibility: hidden !important; pointer-events: none !important; height: 47px !important; min-height: 47px !important; }
 }
+
+/* Ensure every editable field receives taps on mobile/PWA. */
+input,
+select,
+textarea,
+[contenteditable="true"] {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  -webkit-touch-callout: default !important;
+  touch-action: manipulation !important;
+  pointer-events: auto !important;
+}
+input:not([disabled]):not([readonly]),
+textarea:not([disabled]):not([readonly]),
+[contenteditable="true"] { cursor: text !important; }
