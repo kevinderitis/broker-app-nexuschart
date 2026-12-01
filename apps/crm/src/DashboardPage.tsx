@@ -67,7 +67,7 @@ export default function DashboardPage() {
   const visibleMovements = data.recentMovements.slice(safeMovementPage * rowsPerPage, safeMovementPage * rowsPerPage + rowsPerPage);
 
   return (
-    <div className="data-page">
+    <div className="data-page dashboard-page">
       <div className="data-heading"><div><p className="eyebrow">CENTRO DE OPERACIONES</p><h1>Dashboard</h1></div><span className="role-pill">{data.scope}</span></div>
       <div className="dashboard-cards">
         <section className="management-panel dashboard-card"><span>Clientes</span><strong>{data.customers.total}</strong><small>{data.customers.active} activos · {data.customers.suspended} suspendidos</small></section>

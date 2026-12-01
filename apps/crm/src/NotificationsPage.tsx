@@ -67,7 +67,7 @@ export default function NotificationsPage({ mode }: { mode: 'inbox' | 'send' }) 
 
   if (mode === 'inbox') {
     return (
-      <div className="data-page">
+      <div className="data-page notifications-page">
         <div className="data-heading"><div><p className="eyebrow">BANDEJA</p><h1>Notificaciones recibidas</h1><p className="subtle">Mensajes del sistema y comunicaciones internas dirigidas a tu usuario.</p></div>{unread > 0 && <span className="notification-unread-pill">{unread} sin leer</span>}</div>
         <section className="management-panel notification-inbox">
           {received.isLoading ? <p className="empty-note">Cargando notificaciones…</p> : received.isError ? <p className="error-message">No se pudieron cargar las notificaciones.</p> : (received.data ?? []).length ? (
@@ -93,7 +93,7 @@ export default function NotificationsPage({ mode }: { mode: 'inbox' | 'send' }) 
   }
 
   return (
-    <div className="data-page">
+    <div className="data-page notifications-page">
       <div className="data-heading"><div><p className="eyebrow">COMUNICACIONES</p><h1>Campañas y notificaciones</h1><p className="subtle">Envía comunicaciones masivas a los distintos segmentos.</p></div><button className="primary-button compact" onClick={() => setShowForm(true)}>Crear campaña</button></div>
       <section className="management-panel customer-detail" style={{ marginTop: 0 }}>
         <div className="detail-header"><div><p className="eyebrow">HISTORIAL</p><h2>Campañas enviadas</h2></div></div>

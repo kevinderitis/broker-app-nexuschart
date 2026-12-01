@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from './auth';
 import type { ImpersonationSessionView } from './ImpersonationStarter';
 
-type SessionList = { items: ImpersonationSessionView[]; active: number; total: number };
+type SessionList = { items: ImpersonationSessionView[]; active: number; total: number; pages: number; page: number };
 
 const statusLabel: Record<string, string> = { ACTIVE: 'Activa', ENDED: 'Finalizada', EXPIRED: 'Expirada' };
 const endReasonLabel: Record<string, string> = { MANUAL: 'Finalizada', REVOKED: 'Revocada', EXPIRED: 'Expirada', SESSION_INVALID: 'Sesión inválida' };
