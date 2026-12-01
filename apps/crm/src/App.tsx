@@ -268,16 +268,14 @@ type CrmNotification = { id: string; type: string; title: string; body: string; 
 function Dashboard({ user }: { user: SessionUser }) {
   const queryClient = useQueryClient(); const navigate = useNavigate();
   const location = useLocation();
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.matchMedia('(min-width: 761px) and (max-width: 1024px)').matches);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.matchMedia('(min-width: 761px) and (max-width: 1376px)').matches);
   useEffect(() => {
     const checkWidth = () => {
-      if (window.matchMedia('(min-width: 761px) and (max-width: 1024px)').matches) {
+      if (window.matchMedia('(min-width: 761px) and (max-width: 1376px)').matches) {
         setSidebarCollapsed(true);
       }
     };
     checkWidth();
-    window.addEventListener('resize', checkWidth);
-    return () => window.removeEventListener('resize', checkWidth);
   }, []);
   const signout = useMutation({ mutationFn: logout, onSettled: () => { queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'session' }); queryClient.setQueryData(['session'], null); navigate('/login', { replace: true }); } });
   const manager = user.role === 'MANAGER';

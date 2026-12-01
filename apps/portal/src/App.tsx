@@ -159,7 +159,7 @@ export default function App() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const isTabletWidth = () => window.innerWidth >= 761 && window.innerWidth <= 1024;
+  const isTabletWidth = () => window.innerWidth >= 761 && window.innerWidth <= 1376;
   const [sidebarCollapsed, setSidebarCollapsed] = useState(isTabletWidth);
   const [portalRowsPerPage, setPortalRowsPerPage] = useState(2);
   const dashboardSectionRef = useRef<HTMLDivElement | null>(null);
@@ -171,8 +171,6 @@ export default function App() {
       }
     };
     checkWidth();
-    window.addEventListener('resize', checkWidth);
-    return () => window.removeEventListener('resize', checkWidth);
   }, []);
   useLayoutEffect(() => {
     const el = dashboardSectionRef.current;

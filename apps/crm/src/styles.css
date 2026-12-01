@@ -281,16 +281,16 @@ aside.sidebar.collapsed ~ main.main-area { margin-left: 64px; }
 .sidebar .crm-sidebar-toggle:hover { background: #16283b; color: #d3dce9; }
 
 /* iPad: sidebar collapsed por defecto */
-@media (min-width: 761px) and (max-width: 1024px) {
-  .sidebar { width: 64px; padding: 12px 6px; }
-  .sidebar .brand { justify-content: center; padding: 0; }
-  .sidebar .brand span:not(.brand-mark) { display: none; }
-  .sidebar .nav-label { display: none; }
-  .sidebar .nav-item { justify-content: center; padding: 0 6px; }
-  .sidebar .nav-item span { display: none; }
-  .sidebar .sidebar-footer { justify-content: center; }
-  .sidebar .user-label { display: none; }
-  .sidebar .crm-sidebar-toggle { display: grid; position: absolute; top: 12px; right: -12px; background: #0e1726; border: 1px solid #2a2e39; border-radius: 50%; width: 24px; height: 24px; padding: 0; place-items: center; cursor: pointer; z-index: 5; color: #8291a6; font-size: 14px; line-height: 1; }
+@media (min-width: 761px) and (max-width: 1376px) {
+  .sidebar.collapsed { width: 64px; padding: 12px 6px; }
+  .sidebar.collapsed .brand { justify-content: center; padding: 0; }
+  .sidebar.collapsed .brand span:not(.brand-mark) { display: none; }
+  .sidebar.collapsed .nav-label { display: none; }
+  .sidebar.collapsed .nav-item { justify-content: center; padding: 0 6px; }
+  .sidebar.collapsed .nav-item span { display: none; }
+  .sidebar.collapsed .sidebar-footer { justify-content: center; }
+  .sidebar.collapsed .user-label { display: none; }
+  .sidebar.collapsed .crm-sidebar-toggle { display: grid; position: absolute; top: 12px; right: -12px; background: #0e1726; border: 1px solid #2a2e39; border-radius: 50%; width: 24px; height: 24px; padding: 0; place-items: center; cursor: pointer; z-index: 5; color: #8291a6; font-size: 14px; line-height: 1; }
   .main-area { margin-left: 64px; }
 }
 
