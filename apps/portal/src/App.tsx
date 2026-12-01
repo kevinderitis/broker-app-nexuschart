@@ -142,6 +142,8 @@ export default function App() {
 
   const [marketCategory, setMarketCategory] = useState<string>('Crypto');
   const [marketSearch, setMarketSearch] = useState('');
+  const [marketSearchOpen, setMarketSearchOpen] = useState(false);
+  const marketSearchRef = useRef<HTMLDivElement | null>(null);
 
   const [orderPanel, setOrderPanel] = useState<OrderPanelState>({
     open: false, instrumentId: '', symbol: '', name: '', price: null, category: '', direction: 'BUY',
@@ -400,6 +402,16 @@ export default function App() {
     if (chatConvId && chatSocketRef.current) chatSocketRef.current.emit('join', { conversationId: chatConvId });
   }, [chatConvId]);
 
+  // Cerrar la lista de resultados del buscador al hacer clic fuera.
+  useEffect(() => {
+    if (!marketSearchOpen) return;
+    const handler = (event: MouseEvent) => {
+      if (marketSearchRef.current && !marketSearchRef.current.contains(event.target as Node)) setMarketSearchOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [marketSearchOpen]);
+
   async function sendChat() {
     if (!chatBody.trim()) return;
     setChatSending(true);
@@ -583,23 +595,31 @@ export default function App() {
     }, []);
   const selectedMarketAsset = marketAssets.find((item) => item.id === marketAsset);
   const currentMarketPrice = marketPrice?.price ?? selectedMarketAsset?.currentPrice ?? null;
-  const filterMarketAssets = (category: string, search: string) => {
-    const query = search.trim().toLowerCase();
-    return marketAssets.filter((item) => {
-      const matchSearch = query === '' || item.symbol.toLowerCase().includes(query) || item.name.toLowerCase().includes(query);
-      // Con búsqueda activa se muestran coincidencias de todas las categorías.
-      const matchCategory = query !== '' || category === '' || item.category === category;
-      return matchSearch && matchCategory;
-    });
+  const matchMarketSearch = (item: MarketAsset, query: string) => {
+    const q = query.trim().toLowerCase();
+    return q === '' || item.symbol.toLowerCase().includes(q) || item.name.toLowerCase().includes(q);
   };
-  const filteredMarketAssets = filterMarketAssets(marketCategory, marketSearch);
-  // Cambia filtros y deja seleccionado un instrumento que sí pertenezca al resultado visible.
-  const applyMarketFilters = (category: string, search: string) => {
+  // Resultados del buscador: global, en todas las categorías. No cambia la selección por sí solo.
+  const searchResults = marketSearch.trim() === '' ? [] : marketAssets.filter((item) => matchMarketSearch(item, marketSearch)).slice(0, 20);
+  // El dropdown muestra el instrumento activo dentro de su categoría.
+  const filteredMarketAssets = marketAssets.filter((item) => marketCategory === '' || item.category === marketCategory);
+  const dropdownMarketAssets = selectedMarketAsset && !filteredMarketAssets.some((item) => item.id === selectedMarketAsset.id)
+    ? [selectedMarketAsset, ...filteredMarketAssets]
+    : filteredMarketAssets;
+  const applyMarketCategory = (category: string) => {
     setMarketCategory(category);
-    setMarketSearch(search);
-    const list = filterMarketAssets(category, search);
+    setMarketSearch('');
+    setMarketSearchOpen(false);
+    const list = marketAssets.filter((item) => category === '' || item.category === category);
     const next = list.find((item) => item.id === marketAsset) ?? list[0];
     setMarketAsset(next ? next.id : '');
+  };
+  // Elegir un resultado del buscador: lo fija en el dropdown y pasa a su categoría.
+  const selectMarketAsset = (item: MarketAsset) => {
+    setMarketAsset(item.id);
+    setMarketCategory(item.category);
+    setMarketSearch('');
+    setMarketSearchOpen(false);
   };
 
   const currency = account?.account.currency ?? 'USD';
@@ -667,7 +687,7 @@ export default function App() {
                       key={cat.key}
                       type="button"
                       className={`portal-market-cat-btn${marketCategory === cat.key ? ' active' : ''}`}
-                      onClick={() => applyMarketFilters(cat.key, '')}
+                      onClick={() => applyMarketCategory(cat.key)}
                     >
                       {cat.label}
                     </button>
@@ -675,19 +695,47 @@ export default function App() {
                 </div>
               </div>
               <header className="portal-market-instrument">
-                <label className="portal-market-search">Buscar
+                <div className="portal-market-search" ref={marketSearchRef}>
+                  <span className="portal-market-field-label">Buscar</span>
                   <input
                     type="text"
                     placeholder="Buscar instrumento…"
                     value={marketSearch}
-                    onChange={(e) => applyMarketFilters(marketCategory, e.target.value)}
+                    onChange={(e) => { setMarketSearch(e.target.value); setMarketSearchOpen(true); }}
+                    onFocus={() => { if (marketSearch.trim() !== '') setMarketSearchOpen(true); }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') setMarketSearchOpen(false);
+                      if (e.key === 'Enter') { e.preventDefault(); const first = searchResults[0]; if (first) selectMarketAsset(first); }
+                    }}
                     disabled={marketAssets.length === 0}
+                    aria-expanded={marketSearchOpen && marketSearch.trim() !== ''}
+                    aria-controls="portal-market-results"
                   />
-                </label>
+                  {marketSearchOpen && marketSearch.trim() !== '' && (
+                    <ul className="portal-market-results" id="portal-market-results" role="listbox" aria-label="Resultados de búsqueda">
+                      {searchResults.length === 0 && <li className="portal-market-results-empty">Sin coincidencias</li>}
+                      {searchResults.map((item) => (
+                        <li key={item.id}>
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected={item.id === marketAsset}
+                            className={`portal-market-result${item.id === marketAsset ? ' active' : ''}`}
+                            onClick={() => selectMarketAsset(item)}
+                          >
+                            <span className="portal-market-result-symbol">{item.symbol}</span>
+                            <span className="portal-market-result-name">{item.name}</span>
+                            <span className="portal-market-result-cat">{item.category}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
                 <label className="portal-market-select">Instrumento
-                  <select value={marketAsset} onChange={(event) => setMarketAsset(event.target.value)} disabled={filteredMarketAssets.length === 0}>
-                    {filteredMarketAssets.length === 0 && <option value="">Sin resultados</option>}
-                    {filteredMarketAssets.map((item) => (
+                  <select value={marketAsset} onChange={(event) => setMarketAsset(event.target.value)} disabled={dropdownMarketAssets.length === 0}>
+                    {dropdownMarketAssets.length === 0 && <option value="">Sin resultados</option>}
+                    {dropdownMarketAssets.map((item) => (
                       <option key={item.id} value={item.id}>{item.symbol} · {item.name}</option>
                     ))}
                   </select>
