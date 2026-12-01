@@ -644,3 +644,31 @@ aside.portal-sidebar.collapsed ~ .portal-main .portal-notif-panel.left { left: 7
   .portal-market-category-select { display: none !important; }
   .portal-market-top { display: flex !important; }
 }
+
+/* Mobile order modal: centered in viewport. */
+@media (max-width: 760px) {
+  .portal-modal-overlay {
+    position: fixed !important;
+    inset: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    padding: 12px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    box-sizing: border-box !important;
+  }
+  .portal-modal-overlay .portal-modal {
+    margin: 0 auto !important;
+    left: auto !important;
+    right: auto !important;
+    transform: none !important;
+    width: min(100%, 640px) !important;
+    max-width: calc(100vw - 24px) !important;
+    box-sizing: border-box !important;
+  }
+}
