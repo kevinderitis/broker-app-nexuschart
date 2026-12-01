@@ -252,3 +252,8 @@ select::-ms-expand { display: none; }
 .pager-arrow { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid #2a2e39; border-radius: 6px; background: #1e222d; color: #b9c5d3; font-size: 12px; line-height: 1; }
 .pager-arrow:hover:not(:disabled) { background: #2962ff; border-color: #2962ff; color: #fff; }
 .pager-arrow:disabled { opacity: .4; cursor: not-allowed; }
+.dashboard-list-panel { display: flex; flex-direction: column; }
+.dashboard-list-title { display: flex; align-items: center; gap: 8px; }
+.count-pill { display: inline-flex; align-items: center; padding: 2px 8px; border: 1px solid #2a2e39; border-radius: 12px; color: #65c9ae; font: 600 9px 'DM Sans', sans-serif; letter-spacing: .04em; }
+.dashboard-list-panel .table-wrap { min-height: calc(var(--rows-per-page, 5) * 46px + 40px); }
+.dashboard-list-panel .empty-note { display: grid; place-items: center; min-height: calc(var(--rows-per-page, 5) * 46px); margin: 0; }

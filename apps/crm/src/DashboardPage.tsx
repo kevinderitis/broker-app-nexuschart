@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './auth';
 
@@ -38,11 +38,11 @@ function useRowsPerPage() {
   return rows;
 }
 
-function Pager({ page, pages, total, onChange }: { page: number; pages: number; total: number; onChange: (page: number) => void }) {
+function Pager({ page, pages, onChange }: { page: number; pages: number; onChange: (page: number) => void }) {
   return (
     <div className="panel-pager" role="group" aria-label="Paginación">
       <button type="button" className="pager-arrow" onClick={() => onChange(page - 1)} disabled={page <= 0} aria-label="Página anterior">←</button>
-      <span>Página {page + 1} de {pages} · {total}</span>
+      <span>Página {page + 1} de {pages}</span>
       <button type="button" className="pager-arrow" onClick={() => onChange(page + 1)} disabled={page >= pages - 1} aria-label="Página siguiente">→</button>
     </div>
   );
@@ -79,8 +79,8 @@ export default function DashboardPage() {
       </div>
 
       <div className="dashboard-grid">
-        <section className="management-panel customer-detail">
-          <div className="detail-header"><div><p className="eyebrow">RIESGO</p><h2>Alertas recientes</h2></div><Pager page={safeAlertPage} pages={alertPages} total={data.recentAlerts.length} onChange={setAlertPage} /></div>
+        <section className="management-panel customer-detail dashboard-list-panel" style={{ '--rows-per-page': rowsPerPage } as CSSProperties}>
+          <div className="detail-header"><div><p className="eyebrow">RIESGO</p><h2 className="dashboard-list-title">Alertas recientes <span className="count-pill">{data.recentAlerts.length}</span></h2></div><Pager page={safeAlertPage} pages={alertPages} onChange={setAlertPage} /></div>
           {visibleAlerts.length ? (
             <div className="table-wrap"><table><thead><tr><th>Fecha</th><th>Cliente</th><th>Cuenta</th><th>Cambio</th></tr></thead><tbody>
               {visibleAlerts.map((alert) => (
@@ -90,8 +90,8 @@ export default function DashboardPage() {
           ) : <p className="empty-note">Sin alertas recientes.</p>}
         </section>
 
-        <section className="management-panel customer-detail">
-          <div className="detail-header"><div><p className="eyebrow">LEDGER</p><h2>Movimientos recientes</h2></div><Pager page={safeMovementPage} pages={movementPages} total={data.recentMovements.length} onChange={setMovementPage} /></div>
+        <section className="management-panel customer-detail dashboard-list-panel" style={{ '--rows-per-page': rowsPerPage } as CSSProperties}>
+          <div className="detail-header"><div><p className="eyebrow">LEDGER</p><h2 className="dashboard-list-title">Movimientos recientes <span className="count-pill">{data.recentMovements.length}</span></h2></div><Pager page={safeMovementPage} pages={movementPages} onChange={setMovementPage} /></div>
           {visibleMovements.length ? (
             <div className="table-wrap"><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Monto</th><th>Saldo</th></tr></thead><tbody>
               {visibleMovements.map((entry) => (
