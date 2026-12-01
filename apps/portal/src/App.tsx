@@ -675,7 +675,7 @@ export default function App() {
                 </div>
               </div>
               <header className="portal-market-instrument">
-                <div className="portal-market-search">
+                <label className="portal-market-search">Buscar
                   <input
                     type="text"
                     placeholder="Buscar instrumento…"
@@ -683,8 +683,8 @@ export default function App() {
                     onChange={(e) => applyMarketFilters(marketCategory, e.target.value)}
                     disabled={marketAssets.length === 0}
                   />
-                </div>
-                <label>Instrumento
+                </label>
+                <label className="portal-market-select">Instrumento
                   <select value={marketAsset} onChange={(event) => setMarketAsset(event.target.value)} disabled={filteredMarketAssets.length === 0}>
                     {filteredMarketAssets.length === 0 && <option value="">Sin resultados</option>}
                     {filteredMarketAssets.map((item) => (
