@@ -9,6 +9,7 @@ export class LoginDto {
 export class RegisterCustomerDto {
   @IsEmail() @MaxLength(254) email!: string;
   @IsString() @Length(12, 128) password!: string;
+  @IsString() @Length(12, 128) confirmPassword!: string;
   @IsString() @Length(1, 80) firstName!: string;
   @IsString() @Length(1, 80) lastName!: string;
 }

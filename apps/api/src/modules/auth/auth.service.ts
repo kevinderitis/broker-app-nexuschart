@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException, ConflictException, ForbiddenException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ConflictException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { JwtService } from '@nestjs/jwt';
@@ -37,6 +37,7 @@ export class AuthService {
   }
 
   async registerCustomer(dto: RegisterCustomerDto) {
+    if (dto.password !== dto.confirmPassword) throw new BadRequestException('Las contraseñas no coinciden');
     const email = dto.email.trim().toLowerCase();
     try {
       const user = await this.users.create({
@@ -60,7 +61,8 @@ export class AuthService {
 
   async login(dto: LoginDto) {
     const user = await this.users.findOne({ email: dto.email.trim().toLowerCase() }).select('+passwordHash');
-    if (!user || user.status !== 'ACTIVE' || !(await bcrypt.compare(dto.password, user.passwordHash))) throw new UnauthorizedException('Invalid email or password');
+    const canLogin = user?.status === 'ACTIVE' || (user?.role === Role.CUSTOMER && user.status === 'PROVISIONING');
+    if (!user || !canLogin || !(await bcrypt.compare(dto.password, user.passwordHash))) throw new UnauthorizedException('Invalid email or password');
     user.lastLoginAt = new Date();
     await user.save();
     return this.issueSession(user);
@@ -71,8 +73,8 @@ export class AuthService {
     const oldHash = hashToken(rawToken);
     const session = await this.sessions.findOne({ tokenHash: oldHash, revokedAt: { $exists: false }, expiresAt: { $gt: new Date() } }).select('+tokenHash');
     if (!session) throw new UnauthorizedException('Session expired');
-    const user = await this.users.findOne({ _id: session.userId, status: 'ACTIVE' });
-    if (!user) throw new UnauthorizedException('Session expired');
+    const user = await this.users.findOne({ _id: session.userId, status: { $in: ['ACTIVE', 'PROVISIONING'] } });
+    if (!user || (user.status === 'PROVISIONING' && user.role !== Role.CUSTOMER)) throw new UnauthorizedException('Session expired');
     const nextRaw = randomBytes(48).toString('base64url');
     const nextHash = hashToken(nextRaw);
     const now = new Date();
@@ -102,8 +104,8 @@ export class AuthService {
   }
 
   async publicProfile(userId: string) {
-    const user = await this.users.findOne({ _id: userId, status: 'ACTIVE' });
-    if (!user) throw new UnauthorizedException();
+    const user = await this.users.findOne({ _id: userId, status: { $in: ['ACTIVE', 'PROVISIONING'] } });
+    if (!user || (user.status === 'PROVISIONING' && user.role !== Role.CUSTOMER)) throw new UnauthorizedException();
     return { id: user.id, email: user.email, role: user.role, permissions: RolePermissions[user.role] };
   }
 

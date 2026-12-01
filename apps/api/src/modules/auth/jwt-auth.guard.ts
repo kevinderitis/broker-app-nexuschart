@@ -29,7 +29,9 @@ export class JwtAuthGuard implements CanActivate {
 
       // Usuario objetivo (cliente impersonado o usuario real) debe seguir activo con la misma versión de token.
       const active = await this.users.exists({ _id: claims.sub, status: 'ACTIVE', role: claims.role, tokenVersion: claims.ver });
-      if (!active) throw new UnauthorizedException();
+      // Un cliente cuyo perfil ya fue creado puede entrar aunque aún no tenga cuenta operativa ni operador asignado.
+      const pendingCustomer = !active && claims.role === Role.CUSTOMER && await this.users.exists({ _id: claims.sub, status: 'PROVISIONING', role: Role.CUSTOMER, tokenVersion: claims.ver });
+      if (!active && !pendingCustomer) throw new UnauthorizedException();
 
       if (claims.imp) await this.assertActiveImpersonation(claims);
       if (claims.imp) await this.auditImpersonation(request, claims);

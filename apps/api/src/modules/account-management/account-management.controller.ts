@@ -3,7 +3,7 @@ import { CurrentUser, JwtAuthGuard, TokenClaims } from '../auth/jwt-auth.guard';
 import { RequireRoles, RolesGuard } from '../auth/roles.guard';
 import { Role } from '../auth/roles';
 import { AccountManagementService } from './account-management.service';
-import { AccountLimitsDto, AssignLevelDto, CreateAccountLevelDto, CreateCustomerDto, CustomerListQueryDto, UpdateCustomerProfileDto, UpdateCustomerStatusDto, UpdateIndividualLimitsDto } from './dto';
+import { AccountLimitsDto, AssignLevelDto, ChangeCustomerPasswordDto, CreateAccountLevelDto, CreateCustomerAccountDto, CreateCustomerDto, CustomerListQueryDto, UpdateCustomerProfileDto, UpdateCustomerStatusDto, UpdateIndividualLimitsDto } from './dto';
 
 @Controller()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -11,7 +11,7 @@ export class AccountManagementController {
   constructor(private readonly service: AccountManagementService) {}
 
   @Get('account-levels')
-  @RequireRoles(Role.MANAGER)
+  @RequireRoles(Role.MANAGER, Role.TEAM_LEADER)
   listLevels() { return this.service.listLevels(); }
 
   @Post('account-levels')
@@ -34,6 +34,10 @@ export class AccountManagementController {
   @RequireRoles(Role.MANAGER)
   createCustomer(@Body() dto: CreateCustomerDto, @CurrentUser() actor: TokenClaims) { return this.service.createCustomer(dto, actor); }
 
+  @Post('customers/:id/account')
+  @RequireRoles(Role.MANAGER, Role.TEAM_LEADER)
+  createCustomerAccount(@Param('id') id: string, @Body() dto: CreateCustomerAccountDto, @CurrentUser() actor: TokenClaims) { return this.service.createCustomerAccount(id, dto, actor); }
+
   @Get('customers/:id')
   @RequireRoles(Role.MANAGER, Role.TEAM_LEADER, Role.OPERATOR)
   getCustomer(@Param('id') id: string, @CurrentUser() actor: TokenClaims) { return this.service.getCustomer(id, actor); }
@@ -41,6 +45,10 @@ export class AccountManagementController {
   @Patch('customers/:id/profile')
   @RequireRoles(Role.MANAGER)
   updateCustomerProfile(@Param('id') id: string, @Body() dto: UpdateCustomerProfileDto, @CurrentUser() actor: TokenClaims) { return this.service.updateCustomerProfile(id, dto, actor); }
+
+  @Patch('customers/:id/password')
+  @RequireRoles(Role.MANAGER)
+  changeCustomerPassword(@Param('id') id: string, @Body() dto: ChangeCustomerPasswordDto, @CurrentUser() actor: TokenClaims) { return this.service.changeCustomerPassword(id, dto, actor); }
 
   @Patch('customers/:id/status')
   @RequireRoles(Role.MANAGER)

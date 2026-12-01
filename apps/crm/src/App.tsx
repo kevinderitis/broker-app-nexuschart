@@ -123,11 +123,13 @@ function CustomerProfilePage({ customerId, role }: { customerId: string; role: S
   const [page, setPage] = useState(1); const [movementType, setMovementType] = useState<'deposits' | 'withdrawals' | null>(null); const [movementAmount, setMovementAmount] = useState(''); const [movementReason, setMovementReason] = useState('');
   const [limitPositions, setLimitPositions] = useState(''); const [limitLeverage, setLimitLeverage] = useState(''); const [marginWarning, setMarginWarning] = useState(''); const [marginCall, setMarginCall] = useState(''); const [criticalMargin, setCriticalMargin] = useState(''); const [marginThresholdsTouched, setMarginThresholdsTouched] = useState(false); const [stopLossAllowed, setStopLossAllowed] = useState(true);
   const [teamId, setTeamId] = useState(''); const [ownerId, setOwnerId] = useState('');
+  const [creatingAccount, setCreatingAccount] = useState(false); const [createAccountLevelId, setCreateAccountLevelId] = useState(''); const [createAccountCurrency, setCreateAccountCurrency] = useState('USD'); const [createAccountTeamId, setCreateAccountTeamId] = useState(''); const [createAccountOwnerId, setCreateAccountOwnerId] = useState('');
   const [editingProfile, setEditingProfile] = useState(false); const [editingAssignment, setEditingAssignment] = useState(false);
   const [profileFirstName, setProfileFirstName] = useState(''); const [profileLastName, setProfileLastName] = useState(''); const [profileEmail, setProfileEmail] = useState(''); const [profilePhone, setProfilePhone] = useState(''); const [profileCrmStatus, setProfileCrmStatus] = useState<CustomerRecord['crmStatus']>('NEW'); const [profileStatus, setProfileStatus] = useState('ACTIVE');
+  const [customerPassword, setCustomerPassword] = useState(''); const [customerPasswordConfirm, setCustomerPasswordConfirm] = useState(''); const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const customerQuery = useQuery({ queryKey: ['customer', customerId], queryFn: async () => (await api.get<CustomerRecord>(`/customers/${customerId}`)).data });
   const customer = customerQuery.data;
-  const levels = useQuery({ queryKey: ['account-levels'], enabled: manager, queryFn: async () => (await api.get<AccountLevel[]>('/account-levels')).data });
+  const levels = useQuery({ queryKey: ['account-levels'], enabled: canAssign, queryFn: async () => (await api.get<AccountLevel[]>('/account-levels')).data });
   const teams = useQuery({ queryKey: ['teams'], enabled: canAssign, queryFn: async () => (await api.get<Array<{ id: string; name: string; active: boolean; members: Array<{ id: string; firstName: string; lastName: string }> }>>('/teams')).data });
   const movements = useQuery({ queryKey: ['ledger', customer?.account?.id, page], enabled: Boolean(customer?.account?.id), queryFn: async () => (await api.get<{ items: LedgerRecord[]; page: number; pages: number; total: number }>(`/accounts/${customer!.account!.id}/transactions`, { params: { page, pageSize: 10 } })).data });
   const activeTeamId = teams.data?.find((team) => team.id === teamId)?.id ?? '';
@@ -141,6 +143,22 @@ function CustomerProfilePage({ customerId, role }: { customerId: string; role: S
     if (manager && profileStatus !== customer?.status) requests.push(api.patch(`/customers/${customerId}/status`, { status: profileStatus }));
     if (requests.length) await Promise.all(requests);
   }, onSuccess: async () => { setEditingProfile(false); await Promise.all([queryClient.invalidateQueries({ queryKey: ['customer', customerId] }), queryClient.invalidateQueries({ queryKey: ['customers'] }), queryClient.invalidateQueries({ queryKey: ['leads'] })]); } });
+  const changeCustomerPassword = useMutation({ mutationFn: async () => (await api.patch(`/customers/${customerId}/password`, { password: customerPassword, confirmPassword: customerPasswordConfirm })).data, onSuccess: () => { setCustomerPassword(''); setCustomerPasswordConfirm(''); setPasswordModalOpen(false); } });
+  const createAccount = useMutation({ mutationFn: async () => (await api.post(`/customers/${customerId}/account`, {
+    levelId: createAccountLevelId,
+    currency: createAccountCurrency.trim().toUpperCase() || undefined,
+    teamId: createAccountTeamId || undefined,
+    ownerId: createAccountOwnerId || undefined,
+  })).data, onSuccess: async () => {
+    setCreatingAccount(false); setCreateAccountLevelId(''); setCreateAccountCurrency('USD'); setCreateAccountTeamId(''); setCreateAccountOwnerId('');
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['customer', customerId] }),
+      queryClient.invalidateQueries({ queryKey: ['customers'] }),
+      queryClient.invalidateQueries({ queryKey: ['leads'] }),
+      queryClient.invalidateQueries({ queryKey: ['unassigned-customers'] }),
+      queryClient.invalidateQueries({ queryKey: ['teams'] }),
+    ]);
+  } });
   const assignLevel = useMutation({ mutationFn: async (levelId: string) => (await api.patch(`/customers/${customerId}/level`, { levelId })).data, onSuccess: async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['customer', customerId] }), queryClient.invalidateQueries({ queryKey: ['customers'] })]); } });
   const moveFunds = useMutation({ mutationFn: async () => {
     if (!account?.id || !movementType) throw new Error('No hay una cuenta operativa activa seleccionada.');
@@ -161,7 +179,7 @@ function CustomerProfilePage({ customerId, role }: { customerId: string; role: S
     return (await api.patch(`/customers/${customerId}/limits`, { limits })).data;
   }, onSuccess: async () => { setMarginThresholdsTouched(false); await Promise.all([queryClient.invalidateQueries({ queryKey: ['customer', customerId] }), queryClient.invalidateQueries({ queryKey: ['customers'] })]); } });
   const correctEntry = useMutation({ mutationFn: async (entry: LedgerRecord) => { const reason = window.prompt('Motivo de la corrección (mínimo 3 caracteres):'); if (!reason) return null; return (await api.post(`/accounts/${entry.accountId}/transactions/${entry.id}/correction`, { reason }, { headers: { 'Idempotency-Key': crypto.randomUUID() } })).data; }, onSuccess: async (result) => { if (result) await Promise.all([queryClient.invalidateQueries({ queryKey: ['customer', customerId] }), queryClient.invalidateQueries({ queryKey: ['ledger', customer?.account?.id] }), queryClient.invalidateQueries({ queryKey: ['ledger-global'] })]); } });
-  useEffect(() => { if (!customer) return; setTeamId(customer.team?.id ?? ''); setOwnerId(customer.owner?.id ?? ''); setProfileFirstName(customer.firstName ?? ''); setProfileLastName(customer.lastName ?? ''); setProfileEmail(customer.email ?? ''); setProfilePhone(customer.phone ?? ''); setProfileCrmStatus(customer.crmStatus); setProfileStatus(customer.status); setLimitPositions(String(customer.account?.individualLimits?.maxOpenPositions ?? '')); setLimitLeverage(String(customer.account?.individualLimits?.maxLeverage ?? '')); setMarginWarning(String(customer.account?.individualLimits?.marginWarningPercent ?? '')); setMarginCall(String(customer.account?.individualLimits?.marginCallPercent ?? '')); setCriticalMargin(String(customer.account?.individualLimits?.criticalMarginPercent ?? '')); setMarginThresholdsTouched(false); setStopLossAllowed(customer.account?.individualLimits?.stopLossAllowed !== false); }, [customerId, customer?.id]);
+  useEffect(() => { if (!customer) return; setTeamId(customer.team?.id ?? ''); setOwnerId(customer.owner?.id ?? ''); setProfileFirstName(customer.firstName ?? ''); setProfileLastName(customer.lastName ?? ''); setProfileEmail(customer.email ?? ''); setProfilePhone(customer.phone ?? ''); setProfileCrmStatus(customer.crmStatus); setProfileStatus(customer.status); setLimitPositions(String(customer.account?.individualLimits?.maxOpenPositions ?? '')); setLimitLeverage(String(customer.account?.individualLimits?.maxLeverage ?? '')); setMarginWarning(String(customer.account?.individualLimits?.marginWarningPercent ?? '')); setMarginCall(String(customer.account?.individualLimits?.marginCallPercent ?? '')); setCriticalMargin(String(customer.account?.individualLimits?.criticalMarginPercent ?? '')); setMarginThresholdsTouched(false); setStopLossAllowed(customer.account?.individualLimits?.stopLossAllowed !== false); setCreatingAccount(false); }, [customerId, customer?.id]);
 
   function startProfileEdit() {
     if (!customer) return;
@@ -203,7 +221,7 @@ function CustomerProfilePage({ customerId, role }: { customerId: string; role: S
           </div>
           {!manager && <p className="form-help">Solo un manager puede editar los datos personales y el estado de cuenta.</p>}
           {saveProfile.isError && <p className="error-message">{mutationErrorMessage(saveProfile.error, 'No se pudo guardar el perfil')}</p>}
-          <div className="form-actions"><button type="button" className="secondary-button" onClick={cancelProfileEdit}>Cancelar</button><button type="submit" className="primary-button compact" disabled={saveProfile.isPending}>{saveProfile.isPending ? 'Guardando…' : 'Guardar cambios'}</button></div>
+          <div className="form-actions"><button type="button" className="secondary-button" onClick={cancelProfileEdit}>Cancelar</button>{manager && <button type="button" className="secondary-button" onClick={() => { setCustomerPassword(''); setCustomerPasswordConfirm(''); setPasswordModalOpen(true); }}>Cambiar contraseña</button>}<button type="submit" className="primary-button compact" disabled={saveProfile.isPending}>{saveProfile.isPending ? 'Guardando…' : 'Guardar cambios'}</button></div>
         </form> : <dl className="profile-fields">
           <div><dt>Nombre</dt><dd>{customer.firstName} {customer.lastName}</dd></div>
           <div><dt>Correo</dt><dd>{customer.email}</dd></div>
@@ -212,6 +230,13 @@ function CustomerProfilePage({ customerId, role }: { customerId: string; role: S
           <div><dt>Estado de cuenta</dt><dd><span className={`state-pill ${customer.status.toLowerCase()}`}>{statusLabel[customer.status] ?? customer.status}</span></dd></div>
         </dl>}
       </section>
+      {manager && passwordModalOpen && <Modal title="Cambiar contraseña" onClose={() => { setPasswordModalOpen(false); setCustomerPassword(''); setCustomerPasswordConfirm(''); }}><form className="management-panel level-form modal-form" onSubmit={(event) => { event.preventDefault(); changeCustomerPassword.mutate(); }}>
+        <label>Nueva contraseña<input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={customerPassword} onChange={(event) => setCustomerPassword(event.target.value)}/></label>
+        <label>Confirmar contraseña<input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={customerPasswordConfirm} onChange={(event) => setCustomerPasswordConfirm(event.target.value)}/></label>
+        {customerPassword !== customerPasswordConfirm && customerPasswordConfirm && <p className="error-message">Las contraseñas no coinciden.</p>}
+        {changeCustomerPassword.isError && <p className="error-message">{mutationErrorMessage(changeCustomerPassword.error, 'No se pudo cambiar la contraseña')}</p>}
+        <div className="form-actions"><button type="button" className="secondary-button" onClick={() => { setPasswordModalOpen(false); setCustomerPassword(''); setCustomerPasswordConfirm(''); }}>Cancelar</button><button type="submit" className="primary-button compact" disabled={changeCustomerPassword.isPending || !customerPassword || !customerPasswordConfirm || customerPassword !== customerPasswordConfirm}>{changeCustomerPassword.isPending ? 'Guardando…' : 'Cambiar contraseña'}</button></div>
+      </form></Modal>}
 
       <section className="management-panel profile-account-card">
         <div><p className="eyebrow">SALDO DE CUENTA</p><h2 className="profile-balance">{account ? `${account.balance} ${account.currency}` : 'Sin cuenta operativa'}</h2><p className="subtle">{account ? account.accountNumber : 'Este cliente aún no tiene una cuenta creada.'}</p></div>
@@ -219,6 +244,19 @@ function CustomerProfilePage({ customerId, role }: { customerId: string; role: S
           <div><dt>Estado</dt><dd><span className={`state-pill ${account.status.toLowerCase()}`}>{statusLabel[account.status] ?? account.status}</span></dd></div>
           <div><dt>Nivel actual</dt><dd>{account.level?.name ?? 'Sin nivel'}</dd></div>
         </dl>}
+        {!account && canAssign && <div className="profile-account-create">
+          {!creatingAccount ? <button type="button" className="primary-button compact" onClick={() => setCreatingAccount(true)}>Crear cuenta operativa</button> : <form className="profile-edit-form" onSubmit={(event) => { event.preventDefault(); createAccount.mutate(); }}>
+            <label>Nivel de cuenta<select required value={createAccountLevelId} onChange={(event) => setCreateAccountLevelId(event.target.value)}><option value="">Selecciona un nivel</option>{levels.data?.filter((level) => level.active).map((level) => <option key={level.id} value={level.id}>{level.name}</option>)}</select></label>
+            <label>Moneda<input required maxLength={3} pattern="[A-Za-z]{3}" value={createAccountCurrency} onChange={(event) => setCreateAccountCurrency(event.target.value.toUpperCase())}/></label>
+            <label>Equipo<select value={createAccountTeamId} onChange={(event) => { setCreateAccountTeamId(event.target.value); setCreateAccountOwnerId(''); }}><option value="">Sin equipo</option>{(teams.data ?? []).filter((team) => team.active).map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select></label>
+            <label>Operador<select value={createAccountOwnerId} onChange={(event) => setCreateAccountOwnerId(event.target.value)} disabled={!createAccountTeamId}><option value="">Sin operador</option>{(teams.data ?? []).find((team) => team.id === createAccountTeamId)?.members.map((member) => <option key={member.id} value={member.id}>{member.firstName} {member.lastName}</option>)}</select></label>
+            <p className="form-help">Sin operador seleccionado, la cuenta se crea sin asignar. El saldo inicial es 0; hay que acreditar fondos para operar.</p>
+            {levels.isError && <p className="error-message">No se pudieron cargar los niveles de cuenta.</p>}
+            {!levels.isLoading && !levels.data?.some((level) => level.active) && <p className="error-message">No hay niveles de cuenta activos.</p>}
+            {createAccount.isError && <p className="error-message">{mutationErrorMessage(createAccount.error, 'No se pudo crear la cuenta operativa')}</p>}
+            <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setCreatingAccount(false)}>Cancelar</button><button type="submit" className="primary-button compact" disabled={createAccount.isPending || !createAccountLevelId || Boolean(createAccountTeamId) !== Boolean(createAccountOwnerId)}>{createAccount.isPending ? 'Creando…' : 'Crear cuenta operativa'}</button></div>
+          </form>}
+        </div>}
         {manager && <label className="profile-level">Nivel de cuenta<select value={account?.level?.id ?? ''} onChange={(event) => assignLevel.mutate(event.target.value)} disabled={!account || assignLevel.isPending}><option value="">Sin nivel</option>{levels.data?.filter((level) => level.active).map((level) => <option key={level.id} value={level.id}>{level.name}</option>)}</select></label>}
         {canMoveFunds && account && <div className="account-actions"><button className="primary-button compact" disabled={account.status !== 'ACTIVE'} onClick={() => setMovementType('deposits')}>Acreditar saldo</button><button className="secondary-button" disabled={account.status !== 'ACTIVE'} onClick={() => setMovementType('withdrawals')}>Debitar saldo</button></div>}
       </section>

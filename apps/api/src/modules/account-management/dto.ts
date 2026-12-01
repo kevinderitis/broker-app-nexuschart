@@ -37,11 +37,23 @@ export class CreateCustomerDto {
   @IsOptional() @IsString() @Matches(/^[A-Z]{3}$/) currency?: string;
 }
 
+export class CreateCustomerAccountDto {
+  @IsMongoId() levelId!: string;
+  @IsOptional() @IsString() @Matches(/^[A-Z]{3}$/) currency?: string;
+  @IsOptional() @IsMongoId() teamId?: string;
+  @IsOptional() @IsMongoId() ownerId?: string;
+}
+
 export class UpdateCustomerProfileDto {
   @IsOptional() @IsString() @Length(1, 80) firstName?: string;
   @IsOptional() @IsString() @Length(1, 80) lastName?: string;
   @IsOptional() @IsEmail() @MaxLength(254) email?: string;
   @IsOptional() @IsString() @MaxLength(40) phone?: string;
+}
+
+export class ChangeCustomerPasswordDto {
+  @IsString() @Length(12, 128) password!: string;
+  @IsString() @Length(12, 128) confirmPassword!: string;
 }
 
 export class UpdateCustomerStatusDto {

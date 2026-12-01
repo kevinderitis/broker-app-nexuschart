@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import * as bcrypt from 'bcryptjs';
 import { randomBytes } from 'node:crypto';
@@ -7,9 +7,11 @@ import { User, UserDocument } from '../auth/user.schema';
 import { Role } from '../auth/roles';
 import { Account, AccountLimits } from './account.schema';
 import { AccountLevel, AccountLevelDocument } from './account-level.schema';
-import { AccountLimitsDto, CreateAccountLevelDto, CreateCustomerDto, CustomerListQueryDto, UpdateCustomerProfileDto } from './dto';
+import { AccountLimitsDto, ChangeCustomerPasswordDto, CreateAccountLevelDto, CreateCustomerAccountDto, CreateCustomerDto, CustomerListQueryDto, UpdateCustomerProfileDto } from './dto';
 import { AuditActor, AuditService } from '../audit/audit.service';
 import { Team } from '../leads/team.schema';
+
+export const PENDING_ACCOUNT_MESSAGE = 'La creación de tu cuenta está en proceso y todavía no hay una cuenta creada. Contacta a tu representante para obtener ayuda o habla por el chat de soporte.';
 
 @Injectable()
 export class AccountManagementService {
@@ -113,6 +115,62 @@ export class AccountManagementService {
     }
   }
 
+  async createCustomerAccount(customerId: string, dto: CreateCustomerAccountDto, actor: AuditActor) {
+    this.ensureObjectId(customerId, 'Cliente');
+    this.ensureObjectId(dto.levelId, 'Nivel');
+    return this.audited(actor, 'customer.account.create', 'customer', customerId, { levelId: dto.levelId }, async () => {
+      const customer = await this.users.findOne({ _id: new Types.ObjectId(customerId), role: Role.CUSTOMER }).lean();
+      if (!customer) throw new NotFoundException('Cliente no encontrado');
+      if (customer.status !== 'PROVISIONING' && customer.status !== 'ACTIVE') throw new UnprocessableEntityException('El cliente no está activo ni pendiente de activación');
+      if (await this.accounts.exists({ userId: customer._id })) throw new ConflictException('El cliente ya tiene una cuenta operativa');
+      const level = await this.levels.findOne({ _id: new Types.ObjectId(dto.levelId), active: true });
+      if (!level) throw new UnprocessableEntityException('El nivel seleccionado no existe o está inactivo');
+      const assignment = await this.validateCustomerAssignment(dto.teamId, dto.ownerId);
+      await this.assertCanCreateAccount(customer, actor, assignment);
+      const account = await this.accounts.create({
+        userId: customer._id,
+        accountNumber: `NC-${randomBytes(5).toString('hex').toUpperCase()}`,
+        levelId: level._id,
+        status: 'ACTIVE',
+        currency: dto.currency ?? 'USD',
+        balance: Types.Decimal128.fromString('0'),
+        usedMargin: Types.Decimal128.fromString('0'),
+        availableMargin: Types.Decimal128.fromString('0'),
+        equity: Types.Decimal128.fromString('0'),
+        unrealizedPnl: Types.Decimal128.fromString('0'),
+      });
+      const userUpdate: Record<string, unknown> = { status: 'ACTIVE' };
+      // No automatic operator unless teamId + ownerId are explicitly provided.
+      if (dto.teamId !== undefined || dto.ownerId !== undefined) {
+        userUpdate.teamId = assignment.teamId;
+        userUpdate.ownerId = assignment.ownerId;
+      }
+      try {
+        const updated = await this.users.findOneAndUpdate(
+          { _id: customer._id, role: Role.CUSTOMER },
+          { $set: userUpdate },
+          { new: true, runValidators: true },
+        ).populate('teamId', 'name').populate('ownerId', 'email firstName lastName').lean();
+        const populatedAccount = await this.accounts.findById(account._id).populate('levelId').lean();
+        return this.customerView(updated ?? customer, populatedAccount, level);
+      } catch (error) {
+        await this.accounts.deleteOne({ _id: account._id }).catch(() => undefined);
+        throw error;
+      }
+    });
+  }
+
+  private async assertCanCreateAccount(customer: Record<string, any>, actor: AuditActor, assignment: { teamId: Types.ObjectId | null; ownerId: Types.ObjectId | null }) {
+    if (actor.role === Role.MANAGER) return;
+    if (actor.role !== Role.TEAM_LEADER) throw new ForbiddenException('No tienes permiso para crear la cuenta operativa');
+    const customerTeamId = customer.teamId && typeof customer.teamId === 'object' ? String(customer.teamId._id ?? '') : String(customer.teamId ?? '');
+    const targetTeamId = assignment.teamId ? assignment.teamId.toHexString() : customerTeamId || null;
+    if (!targetTeamId || !Types.ObjectId.isValid(actor.sub)) throw new ForbiddenException('El cliente no pertenece a un equipo asignado');
+    if (!(await this.teams.exists({ _id: new Types.ObjectId(targetTeamId), leaderId: new Types.ObjectId(actor.sub), active: true }))) {
+      throw new ForbiddenException('El cliente no pertenece a un equipo asignado');
+    }
+  }
+
   private async validateCustomerAssignment(teamId?: string, ownerId?: string) {
     if (!teamId && !ownerId) return { teamId: null, ownerId: null };
     if (!teamId || !ownerId || !Types.ObjectId.isValid(teamId) || !Types.ObjectId.isValid(ownerId)) throw new UnprocessableEntityException('Selecciona un operador activo de un equipo');
@@ -187,6 +245,21 @@ export class AccountManagementService {
     });
   }
 
+  async changeCustomerPassword(id: string, dto: ChangeCustomerPasswordDto, actor: AuditActor) {
+    this.ensureObjectId(id, 'Cliente');
+    return this.audited(actor, 'customer.password.update', 'customer', id, {}, async () => {
+      if (dto.password !== dto.confirmPassword) throw new BadRequestException('Las contraseñas no coinciden');
+      const passwordHash = await bcrypt.hash(dto.password, 12);
+      const customer = await this.users.findOneAndUpdate(
+        { _id: new Types.ObjectId(id), role: Role.CUSTOMER, status: { $ne: 'CLOSED' } },
+        { $set: { passwordHash }, $inc: { tokenVersion: 1 } },
+        { new: false },
+      ).select('_id').lean();
+      if (!customer) throw new NotFoundException('Cliente no encontrado');
+      return { status: 'ok' };
+    });
+  }
+
   private async assertCustomerAccess(customer: Record<string, any>, actor: AuditActor) {
     if (actor.role === Role.MANAGER) return;
     const ownerId = customer.ownerId && typeof customer.ownerId === 'object' ? String(customer.ownerId._id ?? '') : String(customer.ownerId ?? '');
@@ -256,12 +329,12 @@ export class AccountManagementService {
   }
 
   async getOwnAccount(userId: string) {
-    const customer = await this.users.findOne({ _id: userId, role: Role.CUSTOMER, status: 'ACTIVE' }).lean();
-    if (!customer) throw new NotFoundException('No se encontró el perfil de cliente activo');
+    const customer = await this.users.findOne({ _id: userId, role: Role.CUSTOMER, status: { $in: ['ACTIVE', 'PROVISIONING'] } }).lean();
+    if (!customer) throw new NotFoundException('No se encontró el perfil de cliente');
     // Account status controls trading access, not whether the customer can view
     // their profile, balance, limits, and account history.
     const account = await this.accounts.findOne({ userId: customer._id }).populate('levelId').lean();
-    if (!account) throw new NotFoundException('No se encontró una cuenta asociada a este cliente');
+    if (!account) throw new NotFoundException(PENDING_ACCOUNT_MESSAGE);
     return this.customerView(customer, account);
   }
 

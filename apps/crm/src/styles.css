@@ -454,3 +454,36 @@ body { overflow: hidden; }
   .main-area.chat-mode .page-content { padding: 10px !important; }
   .main-area.chat-mode .chat-layout { min-height: 0 !important; }
 }
+
+/* Customer profile must always be fully scrollable inside the CRM shell. */
+.app-shell { height: 100dvh !important; min-height: 100dvh !important; }
+.app-shell .main-area:not(.chat-mode) {
+  min-height: 0 !important;
+  height: 100% !important;
+  max-height: 100dvh !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+}
+.app-shell .main-area:not(.chat-mode) .page-content {
+  min-height: 0 !important;
+  height: 100% !important;
+  max-height: 100dvh !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding-bottom: 48px !important;
+  box-sizing: border-box !important;
+}
+.data-page.customer-profile-page {
+  height: auto !important;
+  max-height: none !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding-bottom: 32px !important;
+}
+.customer-profile-page {
+  height: auto !important;
+  max-height: none !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+}
+.profile-account-create { display: grid; gap: 12px; margin-top: 14px; }
