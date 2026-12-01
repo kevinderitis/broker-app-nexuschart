@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Activity, Bell, ChartCandlestick, LayoutDashboard, ScrollText, WalletCards } from 'lucide-react';
 import { io, Socket } from 'socket.io-client';
@@ -157,29 +157,62 @@ export default function App() {
 
   const [section, setSection] = useState<Section>('dashboard');
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [portalRowsPerPage, setPortalRowsPerPage] = useState(5);
+  const isTabletWidth = () => window.innerWidth >= 761 && window.innerWidth <= 1024;
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(isTabletWidth);
+  const [portalRowsPerPage, setPortalRowsPerPage] = useState(2);
+  const dashboardSectionRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const checkWidth = () => {
-      if (window.matchMedia('(min-width: 761px) and (max-width: 1024px)').matches) {
+      if (isTabletWidth()) {
         setSidebarCollapsed(true);
+        setSidebarOpen(false);
       }
     };
-    const computeRows = () => {
-      const available = window.innerHeight - 600;
-      return Math.min(8, Math.max(3, Math.floor(available / 46)));
-    };
-    setPortalRowsPerPage(computeRows());
     checkWidth();
     window.addEventListener('resize', checkWidth);
-    window.addEventListener('resize', () => setPortalRowsPerPage(computeRows()));
+    return () => window.removeEventListener('resize', checkWidth);
+  }, []);
+  useLayoutEffect(() => {
+    const el = dashboardSectionRef.current;
+    if (!el) return;
+    const ROW_HEIGHT = 46;
+    const TABLE_HEADER = 37;
+    const PANEL_HEADER = 48;
+    const BOTTOM_GUTTER = 32;
+    const computeRows = () => {
+      const positions = el.querySelector<HTMLElement>('.portal-dashboard-positions');
+      if (!positions) { setPortalRowsPerPage(2); return; }
+      const sectionRect = el.getBoundingClientRect();
+      const positionsRect = positions.getBoundingClientRect();
+      const sectionBottom = Math.min(sectionRect.bottom, window.innerHeight - BOTTOM_GUTTER);
+      const available = sectionBottom - positionsRect.top;
+      const rows = Math.floor((available - PANEL_HEADER - TABLE_HEADER - BOTTOM_GUTTER) / ROW_HEIGHT);
+      setPortalRowsPerPage(Math.max(2, rows));
+    };
+    let raf = 0;
+    const frame = () => { window.cancelAnimationFrame(raf); raf = window.requestAnimationFrame(computeRows); };
+    const observer = new ResizeObserver(frame);
+    observer.observe(el);
+    window.addEventListener('resize', frame);
+    frame();
     return () => {
-      window.removeEventListener('resize', checkWidth);
-      window.removeEventListener('resize', () => setPortalRowsPerPage(computeRows()));
+      observer.disconnect();
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('resize', frame);
     };
   }, []);
-  useEffect(() => { if (!userMenuOpen) return; const handler = () => setUserMenuOpen(false); window.addEventListener('click', handler); return () => window.removeEventListener('click', handler); }, [userMenuOpen]);
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    const handler = (event: MouseEvent) => {
+      const target = event.target as Node | null;
+      if (userMenuRef.current?.contains(target)) return;
+      setUserMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [userMenuOpen]);
   const [chatOpen, setChatOpen] = useState(() => { try { return sessionStorage.getItem('chatOpen') === '1'; } catch { return false; } });
   const [chatConvId, setChatConvId] = useState<string | null>(() => { try { return sessionStorage.getItem('chatConvId'); } catch { return null; } });
   const chatConvIdRef = useRef<string | null>(null);
@@ -661,7 +694,7 @@ export default function App() {
     switch (section) {
       case 'dashboard':
         return (
-          <div className="portal-dashboard-section">
+          <div className="portal-dashboard-section" ref={dashboardSectionRef}>
             <div className="portal-page-header">
               <div><p className="eyebrow">PORTAL DE CLIENTES</p><h1>Hola, {account?.firstName || user.email.split('@')[0]}</h1><p className="muted">Resumen de la cuenta · Actualizado {clock}</p></div>
               {account?.account && <span className="portal-account-pill">Cuenta {account.account.accountNumber} · {account.account.status === 'ACTIVE' ? 'Activa' : account.account.status}</span>}
@@ -940,7 +973,7 @@ export default function App() {
             {unreadNotifications > 0 && <span className="portal-nav-badge">{unreadNotifications}</span>}
           </button>
         </nav>
-        <div className="portal-sidebar-user" onClick={(e) => { e.stopPropagation(); setUserMenuOpen((v) => !v); }} style={{ cursor: 'pointer', position: 'relative' }}>
+        <div className="portal-sidebar-user" ref={userMenuRef} onClick={(e) => { e.stopPropagation(); setUserMenuOpen((v) => !v); }} style={{ cursor: 'pointer', position: 'relative', overflow: 'visible' }}>
           <div className="portal-user-avatar">{user.email[0]?.toUpperCase()}</div>
           <div>
             <div className="portal-user-name">{account?.firstName ? `${account.firstName} ${account.lastName}` : user.email}</div>
@@ -1017,7 +1050,17 @@ export default function App() {
                   <div>{m.body}</div>
                 </div>
               ))}
-              {!chatMessages.length && <p className="muted">Inicia una conversación con soporte.</p>}
+              {!chatMessages.length && (
+                <div className="portal-chat-empty" role="status">
+                  <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/>
+                    <path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.6-2.5 1.8-2.5 3.2"/>
+                    <path d="M12 16h.01"/>
+                  </svg>
+                  <strong>Inicia una conversación con soporte.</strong>
+                  <span>Estamos aquí para ayudarte. Escribe tu consulta y te responderemos.</span>
+                </div>
+              )}
             </div>
             <div className="portal-chat-composer">
               <div className="portal-chat-input-row">

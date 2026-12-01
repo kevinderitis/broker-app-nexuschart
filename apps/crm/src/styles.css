@@ -361,7 +361,8 @@ aside.sidebar.collapsed ~ main.main-area { margin-left: 64px !important; width: 
 .sidebar.collapsed .crm-sidebar-toggle-solapa { right: -12px !important; top: 12px !important; }
 
 /* CRM notificaciones flotantes (como portal cliente), no seccion aparte */
-.crm-notif-panel { position: fixed; right: 20px; top: 54px; width: 360px; max-width: calc(100vw - 40px); max-height: 70vh; background: #131722; border: 1px solid #2a2e39; border-radius: 12px; display: grid; grid-template-rows: auto 1fr; overflow: hidden; box-shadow: 0 16px 48px #0000008c; z-index: 60; }
+/* CRM notificaciones: misma posicion que portal cliente */
+.crm-notif-panel { position: fixed; left: 244px; top: 12px; right: auto; width: 360px; max-width: calc(100vw - 264px); max-height: calc(100vh - 24px); background: #131722; border: 1px solid #2a2e39; border-radius: 12px; display: grid; grid-template-rows: auto 1fr; overflow: hidden; box-shadow: 0 16px 48px #0000008c; z-index: 60; }
 .crm-notif-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid #2a2e39; color: #e7edf4; }
 .crm-notif-header button { border: 0; background: transparent; color: #8190a4; font-size: 20px; cursor: pointer; }
 .crm-notif-list { padding: 12px; overflow: auto; display: grid; gap: 10px; }
@@ -376,3 +377,13 @@ aside.sidebar.collapsed ~ main.main-area { margin-left: 64px !important; width: 
 .notification-toggle { border: 0; background: transparent; color: #8291a6; }
 .notification-toggle.active { background: #183547; color: #64d3b5; }
 @media (max-width: 620px) { .crm-notif-panel { left: 12px; right: 12px; top: 60px; width: auto; max-width: none; max-height: calc(100vh - 72px); } }
+/* CRM notificaciones colapsado: cerca sidebar 64px, como portal */
+.app-shell:has(aside.sidebar.collapsed) .crm-notif-panel { left: 76px !important; max-width: calc(100vw - 96px) !important; }
+aside.sidebar.collapsed ~ .crm-notif-panel { left: 76px !important; }
+
+/* CRM sidebar: separar items del icono de aplicación */
+.brand-row { margin-bottom: 18px !important; padding-bottom: 10px !important; }
+.nav-label { margin-top: 18px !important; margin-bottom: 10px !important; }
+.sidebar nav { margin-top: 10px !important; }
+.sidebar.collapsed .brand-row { margin-bottom: 16px !important; padding-bottom: 8px !important; }
+.sidebar.collapsed nav { margin-top: 14px !important; }

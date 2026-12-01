@@ -362,3 +362,82 @@ select::-ms-expand { display: none; }
   .portal-market-header .eyebrow { display: block; }
   .portal-market-header h1 { display: block !important; }
 }
+
+/* Portal user menu: overlay clickable sobre resto */
+.portal-sidebar { overflow: visible !important; }
+.portal-sidebar-user { overflow: visible !important; }
+.portal-user-menu { z-index: 9999 !important; pointer-events: auto !important; }
+.portal-user-menu button { position: relative; z-index: 9999; pointer-events: auto !important; }
+
+/* Portal dashboard open positions: tarjeta completa + filas adaptativas sin scroll, minimo 2 */
+.portal-dashboard-section { height: 100%; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.portal-dashboard-section .portal-page-header { flex: none; }
+.portal-dashboard-section .portal-summary-grid { flex: none; }
+.portal-dashboard-section .portal-dashboard-grid { flex: none; }
+.portal-dashboard-section .portal-dashboard-positions { margin-top: 12px; margin-bottom: 16px; flex: 0 0 auto; }
+.portal-dashboard-section .portal-dashboard-positions .portal-table-scroll { overflow-x: auto; overflow-y: hidden; }
+.portal-dashboard-section .portal-dashboard-positions .portal-table { min-width: 840px; }
+
+/* Notificaciones portal colapsado: cerca del sidebar (64px), no posicion expandido */
+.portal-shell:has(aside.portal-sidebar.collapsed) .portal-notif-panel.left { left: 76px !important; max-width: calc(100vw - 96px) !important; }
+aside.portal-sidebar.collapsed ~ .portal-main .portal-notif-panel.left { left: 76px !important; max-width: calc(100vw - 96px) !important; }
+
+/* Portal user menu: no heredar ancho sidebar colapsado; clickable overlay */
+.portal-user-menu { width: 180px !important; min-width: 180px !important; max-width: calc(100vw - 24px) !important; right: auto !important; left: 8px !important; }
+.portal-user-menu button { width: 100% !important; white-space: nowrap !important; overflow: visible !important; }
+.portal-sidebar.collapsed .portal-user-menu { width: 180px !important; min-width: 180px !important; left: 8px !important; right: auto !important; }
+.portal-sidebar.collapsed .portal-sidebar-user { overflow: visible !important; }
+
+/* Sidebar: separar items del icono de aplicación */
+.portal-sidebar-logo { margin-bottom: 18px !important; padding-bottom: 14px !important; }
+.portal-sidebar .portal-nav { margin-top: 10px !important; }
+.portal-sidebar.collapsed .portal-sidebar-logo { margin-bottom: 16px !important; padding-bottom: 12px !important; }
+.portal-sidebar.collapsed .portal-nav { margin-top: 12px !important; }
+
+/* Chat vacío profesional centrado */
+.portal-chat-messages { align-content: center; }
+.portal-chat-messages:has(.portal-chat-empty) { align-content: center; justify-items: center; }
+.portal-chat-empty { margin: auto; text-align: center; color: #8795aa; display: grid; justify-items: center; gap: 8px; padding: 24px 18px; max-width: 240px; }
+.portal-chat-empty svg { color: #58d0b3; width: 34px; height: 34px; }
+.portal-chat-empty strong { color: #e7edf4; font-size: 13px; font-weight: 600; line-height: 1.4; }
+.portal-chat-empty span { font-size: 11px; line-height: 1.5; color: #8190a4; }
+
+/* Open positions: no cortar inferior; espacio inferior y contenido completo */
+.portal-dashboard-section { box-sizing: border-box !important; height: 100% !important; max-height: 100% !important; min-height: 0 !important; overflow: hidden !important; padding-bottom: 24px !important; }
+.portal-dashboard-section .portal-dashboard-positions { margin-top: 12px !important; margin-bottom: 24px !important; flex: 0 0 auto !important; overflow: visible !important; }
+.portal-dashboard-section .portal-dashboard-positions .portal-table-scroll { overflow-x: auto !important; overflow-y: hidden !important; }
+.portal-dashboard-section .portal-dashboard-positions .portal-panel { border-bottom: 1px solid #263344 !important; }
+.portal-dashboard-section .portal-dashboard-positions .portal-table tbody tr:last-child td { border-bottom: 1px solid #202d3d !important; }
+
+/* Dashboard hard layout: open positions never clipped by portal-content */
+.portal-main > .portal-content { background: transparent; }
+.portal-dashboard-section { position: relative; box-sizing: border-box !important; width: 100% !important; height: 100% !important; max-height: 100% !important; min-height: 0 !important; overflow: hidden !important; display: flex !important; flex-direction: column !important; padding-bottom: 32px !important; }
+.portal-dashboard-section .portal-dashboard-positions { position: relative; z-index: 1; margin-top: 12px !important; margin-bottom: 32px !important; flex: 0 0 auto !important; min-height: 0 !important; overflow: visible !important; background: #111a28 !important; }
+.portal-dashboard-section .portal-dashboard-positions .portal-panel { background: #111a28 !important; }
+.portal-dashboard-section .portal-dashboard-positions .portal-table-scroll { overflow-x: auto !important; overflow-y: hidden !important; }
+.portal-dashboard-section .portal-dashboard-positions .portal-table { margin-bottom: 0 !important; }
+.portal-content { scroll-padding-bottom: 32px !important; }
+
+/* Tablet: sidebar colapsado por defecto 761-1024 */
+@media (min-width: 761px) and (max-width: 1024px) {
+  .portal-sidebar { width: 64px !important; min-width: 64px !important; max-width: 64px !important; padding-left: 6px !important; padding-right: 6px !important; }
+  .portal-sidebar .portal-logo-text,
+  .portal-sidebar .portal-logo-sub,
+  .portal-sidebar .portal-user-name,
+  .portal-sidebar .portal-user-id,
+  .portal-sidebar .portal-nav-item span,
+  .portal-sidebar .nav-label { display: none !important; }
+  .portal-sidebar .portal-logo-mark { margin: 0 auto !important; }
+  .portal-sidebar .portal-nav-item { justify-content: center !important; padding: 0 8px !important; }
+  .portal-sidebar .portal-sidebar-user { justify-content: center !important; }
+  .portal-sidebar .portal-user-avatar { margin: 0 auto !important; }
+}
+
+
+/* Open positions above portal-content: no black overlay clipping; restores previous height model */
+.portal-main > .portal-content { position: relative; z-index: 0; background: transparent; }
+.portal-dashboard-section { position: relative; z-index: 1 !important; }
+.portal-dashboard-section, .portal-dashboard-section * { position: relative; z-index: 2; }
+.portal-dashboard-section { overflow: visible !important; }
+.portal-dashboard-section .portal-dashboard-positions { position: relative; z-index: 3 !important; overflow: visible !important; }
+.portal-dashboard-section .portal-dashboard-positions .portal-table-scroll { position: relative; z-index: 4 !important; }

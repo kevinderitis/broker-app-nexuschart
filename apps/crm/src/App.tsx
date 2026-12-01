@@ -268,7 +268,7 @@ type CrmNotification = { id: string; type: string; title: string; body: string; 
 function Dashboard({ user }: { user: SessionUser }) {
   const queryClient = useQueryClient(); const navigate = useNavigate();
   const location = useLocation();
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.matchMedia('(min-width: 761px) and (max-width: 1024px)').matches);
   useEffect(() => {
     const checkWidth = () => {
       if (window.matchMedia('(min-width: 761px) and (max-width: 1024px)').matches) {
