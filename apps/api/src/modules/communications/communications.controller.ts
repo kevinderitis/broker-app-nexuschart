@@ -41,7 +41,9 @@ export class CommunicationsController {
   }
 
   @Patch(':id/status') @RequireRoles(Role.MANAGER, Role.TEAM_LEADER, Role.OPERATOR, Role.CUSTOMER)
-  status(@Param('id') id: string, @Body() body: { status: 'OPEN' | 'PENDING' | 'CLOSED' }, @CurrentUser() actor: TokenClaims) {
-    return this.comms.updateStatus(id, body.status, actor);
+  async status(@Param('id') id: string, @Body() body: { status: 'OPEN' | 'PENDING' | 'CLOSED' }, @CurrentUser() actor: TokenClaims) {
+    const conversation = await this.comms.updateStatus(id, body.status, actor);
+    this.gateway.notifyConversationStatus(id, body.status, conversation.customer?.id ?? null, conversation.assignedTo?.id ?? null);
+    return conversation;
   }
 }

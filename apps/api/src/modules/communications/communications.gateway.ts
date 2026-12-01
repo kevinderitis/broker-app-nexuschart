@@ -40,6 +40,14 @@ export class CommunicationsGateway implements OnGatewayConnection, OnGatewayDisc
 
   emitPosition(customerId: string, position: unknown) { if (!this.server) return; this.server.to(`user:${customerId}`).emit('position', position); }
 
+  notifyConversationStatus(conversationId: string, status: string, customerId?: string | null, assignedToId?: string | null) {
+    if (!this.server) return;
+    const payload = { conversationId, status };
+    this.server.to(`conv:${conversationId}`).emit('notification', payload);
+    if (customerId) this.server.to(`user:${customerId}`).emit('notification', payload);
+    if (assignedToId) this.server.to(`user:${assignedToId}`).emit('notification', payload);
+  }
+
   broadcastMessage(conversationId: string, message: unknown) {
     this.server.to(`conv:${conversationId}`).emit('message', message);
   }

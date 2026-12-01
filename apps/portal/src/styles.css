@@ -295,7 +295,7 @@ select::-ms-expand { display: none; }
 .portal-sidebar.collapsed .portal-logo-sub,
 .portal-sidebar.collapsed .portal-user-name,
 .portal-sidebar.collapsed .portal-user-id,
-.portal-sidebar.collapsed .portal-nav-item span { display: none; }
+.portal-sidebar.collapsed .portal-nav-item span:not(.portal-nav-badge) { display: none; }
 /* FIX: .portal-logo-mark must NOT flex - fixed 34x34 always */
 .portal-logo-mark { flex: none !important; flex-grow: 0 !important; flex-shrink: 0 !important; flex-basis: 34px !important; width: 34px !important; height: 34px !important; min-width: 34px !important; max-width: 34px !important; min-height: 34px !important; max-height: 34px !important; }
 .portal-sidebar.collapsed .portal-logo-mark { width: 34px !important; height: 34px !important; min-width: 34px !important; max-width: 34px !important; min-height: 34px !important; max-height: 34px !important; margin: 0 auto !important; flex: none !important; flex-shrink: 0 !important; flex-grow: 0 !important; }
@@ -326,7 +326,7 @@ select::-ms-expand { display: none; }
   .portal-sidebar.collapsed .portal-logo-sub,
   .portal-sidebar.collapsed .portal-user-name,
   .portal-sidebar.collapsed .portal-user-id,
-  .portal-sidebar.collapsed .portal-nav-item span { display: none; }
+  .portal-sidebar.collapsed .portal-nav-item span:not(.portal-nav-badge) { display: none; }
   .portal-sidebar.collapsed .portal-logo-mark { margin: 0 auto; }
   .portal-sidebar.collapsed .portal-nav-item { justify-content: center; padding: 0 8px; }
   .portal-sidebar.collapsed .portal-user-avatar { margin: 0 auto; }
@@ -425,7 +425,7 @@ aside.portal-sidebar.collapsed ~ .portal-main .portal-notif-panel.left { left: 7
   .portal-sidebar.collapsed .portal-logo-sub,
   .portal-sidebar.collapsed .portal-user-name,
   .portal-sidebar.collapsed .portal-user-id,
-  .portal-sidebar.collapsed .portal-nav-item span,
+  .portal-sidebar.collapsed .portal-nav-item span:not(.portal-nav-badge),
   .portal-sidebar.collapsed .nav-label { display: none !important; }
   .portal-sidebar.collapsed .portal-logo-mark { margin: 0 auto !important; }
   .portal-sidebar.collapsed .portal-nav-item { justify-content: center !important; padding: 0 8px !important; }
@@ -441,3 +441,47 @@ aside.portal-sidebar.collapsed ~ .portal-main .portal-notif-panel.left { left: 7
 .portal-dashboard-section { overflow: visible !important; }
 .portal-dashboard-section .portal-dashboard-positions { position: relative; z-index: 3 !important; overflow: visible !important; }
 .portal-dashboard-section .portal-dashboard-positions .portal-table-scroll { position: relative; z-index: 4 !important; }
+
+/* Collapsed sidebar tooltips + unread badge */
+.portal-sidebar.collapsed .portal-nav-item { position: relative; }
+.portal-sidebar.collapsed .portal-nav-item::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: calc(100% + 12px);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 10000;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  background: #131722;
+  color: #e7edf4;
+  border: 1px solid #263344;
+  border-radius: 7px;
+  padding: 6px 9px;
+  font: 500 11px 'DM Sans', sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(0,0,0,.4);
+  transition: opacity .12s ease, visibility .12s ease;
+}
+.portal-sidebar.collapsed .portal-nav-item::before {
+  content: '';
+  position: absolute;
+  left: calc(100% + 6px);
+  top: 50%;
+  transform: translateY(-50%);
+  border: 6px solid transparent;
+  border-right-color: #263344;
+  z-index: 10000;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .12s ease, visibility .12s ease;
+}
+.portal-sidebar.collapsed .portal-nav-item:hover::after,
+.portal-sidebar.collapsed .portal-nav-item:focus-visible::after,
+.portal-sidebar.collapsed .portal-nav-item:hover::before,
+.portal-sidebar.collapsed .portal-nav-item:focus-visible::before { opacity: 1; visibility: visible; }
+.portal-sidebar.collapsed .portal-nav-badge { display: inline-flex !important; position: absolute; top: 4px; right: 4px; margin: 0 !important; min-width: 18px; height: 18px; z-index: 3; }

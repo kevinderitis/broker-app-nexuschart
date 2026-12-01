@@ -315,13 +315,45 @@ export default function App() {
     return () => clearInterval(t);
   }, [user]);
 
-  // chat: load messages when opened
+  // chat: load messages when opened; closed conversations are hidden from customer
   useEffect(() => {
-    if (!chatOpen) return;
-    if (!chatConvId) { setChatMessages([]); return; }
-    api.get<Array<{ id: string; senderRole: string; body: string; createdAt: string; internal: boolean }>>(`/conversations/${chatConvId}/messages`).then(({ data }) => { setChatMessages(data); setHasMoreMessages(data.length === 10); }).catch(() => undefined);
-    setUnreadCount(0);
-  }, [chatOpen, chatConvId, user]);
+    if (!chatOpen || !user) return;
+    let cancelled = false;
+    const conversationsUrl = '/conversations';
+    const currentId = chatConvIdRef.current;
+    api.get<Array<{ id: string; subject: string; status: string; unreadForCustomer?: number }>>(conversationsUrl).then(async ({ data }) => {
+      if (cancelled) return;
+      setUnreadCount(data.reduce((sum, c) => sum + (c.unreadForCustomer ?? 0), 0));
+      const current = data.find((c) => c.id === currentId && c.status !== 'CLOSED');
+      const active = current ?? data.find((c) => c.status !== 'CLOSED') ?? null;
+      if (!active) {
+        setChatConvId(null);
+        setChatMessages([]);
+        setHasMoreMessages(false);
+        setUnreadCount(0);
+        return;
+      }
+      if (active.id !== currentId) setChatConvId(active.id);
+      try {
+        const result = await api.get<Array<{ id: string; senderRole: string; body: string; createdAt: string; internal: boolean }>>(`/conversations/${active.id}/messages`);
+        if (cancelled) return;
+        setChatMessages(result.data);
+        setHasMoreMessages(result.data.length === 10);
+        setUnreadCount(0);
+      } catch {
+        if (cancelled) return;
+        setChatMessages([]);
+        setHasMoreMessages(false);
+      }
+    }).catch(() => {
+      if (cancelled) return;
+      setChatConvId(null);
+      setChatMessages([]);
+      setHasMoreMessages(false);
+      setUnreadCount(0);
+    });
+    return () => { cancelled = true; };
+  }, [chatOpen, user]);
 
   useEffect(() => {
     let cancelled = false;
@@ -430,6 +462,21 @@ export default function App() {
     socket.on('notification', () => {
       api.get<Array<{ id: string; subject: string; status: string; unreadForCustomer?: number }>>('/conversations').then(({ data }) => {
         setUnreadCount(data.reduce((sum, c) => sum + (c.unreadForCustomer ?? 0), 0));
+        const currentId = chatConvIdRef.current;
+        const current = data.find((c) => c.id === currentId && c.status !== 'CLOSED');
+        const active = current ?? data.find((c) => c.status !== 'CLOSED') ?? null;
+        if (!active) {
+          setChatConvId(null);
+          setChatMessages([]);
+          setHasMoreMessages(false);
+          setUnreadCount(0);
+          return;
+        }
+        if (active.id !== currentId) {
+          setChatConvId(active.id);
+          setChatMessages([]);
+          setHasMoreMessages(false);
+        }
       }).catch(() => undefined);
     });
     return () => { socket.disconnect(); chatSocketRef.current = null; };
@@ -960,12 +1007,12 @@ export default function App() {
         <nav className="portal-nav" aria-label="Navegación del portal">
           {(Object.keys(SECTION_NAMES) as Section[]).map((key) => {
             const Icon = SECTION_ICONS[key];
-            return <button key={key} type="button" className={`portal-nav-item ${section === key ? 'active' : ''}`} aria-current={section === key ? 'page' : undefined} onClick={() => { setSection(key); setSidebarOpen(false); }}>
+            return <button key={key} type="button" className={`portal-nav-item ${section === key ? 'active' : ''}`} aria-current={section === key ? 'page' : undefined} aria-label={SECTION_NAMES[key]} data-tooltip={sidebarCollapsed ? SECTION_NAMES[key] : undefined} title={sidebarCollapsed ? SECTION_NAMES[key] : undefined} onClick={() => { setSection(key); setSidebarOpen(false); }}>
               <Icon size={17} aria-hidden="true" />
               <span>{SECTION_NAMES[key]}</span>
             </button>;
           })}
-          <button type="button" data-notifications-toggle className={`portal-nav-item ${notificationsOpen ? 'active' : ''}`} onClick={() => { setNotificationsOpen((v) => !v); setSidebarOpen(false); if (!notificationsOpen) { api.get<PortalNotification[]>('/notifications').then(({ data }) => applyNotifications(data)).catch(() => undefined); } }} aria-label="Notificaciones">
+          <button type="button" data-notifications-toggle className={`portal-nav-item ${notificationsOpen ? 'active' : ''}`} aria-label="Notificaciones" data-tooltip={sidebarCollapsed ? 'Notificaciones' : undefined} title={sidebarCollapsed ? 'Notificaciones' : undefined} onClick={() => { setNotificationsOpen((v) => !v); setSidebarOpen(false); if (!notificationsOpen) { api.get<PortalNotification[]>('/notifications').then(({ data }) => applyNotifications(data)).catch(() => undefined); } }}>
             <Bell size={17} aria-hidden="true" />
             <span>Notificaciones</span>
             {unreadNotifications > 0 && <span className="portal-nav-badge">{unreadNotifications}</span>}
@@ -1034,7 +1081,7 @@ export default function App() {
         )}
       </main>
       <div className="portal-chat-widget">
-        <button className="portal-chat-toggle" onClick={() => { setChatOpen((v) => { const next = !v; if (next) { api.get<Array<{ id: string; status: string }>>('/conversations').then(({ data }) => { const latest = data[0]; if (latest) setChatConvId(latest.id); }).catch(() => undefined); } return next; }); }} aria-label="Chat de soporte">💬{unreadCount > 0 && <span className="portal-chat-badge">{unreadCount}</span>}</button>
+        <button className="portal-chat-toggle" onClick={() => { setChatOpen((v) => { const next = !v; if (next) { api.get<Array<{ id: string; subject: string; status: string; unreadForCustomer?: number }>>('/conversations').then(({ data }) => { const latest = data.find((c) => c.status !== 'CLOSED') ?? null; setChatConvId(latest?.id ?? null); setChatMessages([]); setHasMoreMessages(false); if (!latest) setUnreadCount(0); }).catch(() => undefined); } return next; }); }} aria-label="Chat de soporte">💬{unreadCount > 0 && <span className="portal-chat-badge">{unreadCount}</span>}</button>
         {chatOpen && (
           <div className="portal-chat-panel">
             <div className="portal-chat-header">
