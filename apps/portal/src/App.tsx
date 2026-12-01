@@ -240,10 +240,12 @@ export default function App() {
     setUnreadNotifications(visible.filter((n) => n.status === 'UNREAD').length);
   };
   useEffect(() => { if (chatMessagesRef.current) chatMessagesRef.current.scrollTop = chatMessagesRef.current.scrollHeight; }, [chatMessages, chatOpen]);
+  useEffect(() => { if (!chatOpen) return; requestAnimationFrame(() => chatTextareaRef.current?.focus({ preventScroll: true })); }, [chatOpen]);
   useEffect(() => { chatConvIdRef.current = chatConvId; }, [chatConvId]);
   const [chatSending, setChatSending] = useState(false);
   const chatSocketRef = useRef<Socket | null>(null);
   const chatMessagesRef = useRef<HTMLDivElement | null>(null);
+  const chatTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   useEffect(() => { if (user && (section === 'trades' || section === 'deposits')) void refreshMovements(); }, [section, user]);
   const [clock, setClock] = useState('');
 
@@ -1125,7 +1127,7 @@ export default function App() {
             </div>
             <div className="portal-chat-composer">
               <div className="portal-chat-input-row">
-                <textarea value={chatBody} onChange={(e) => setChatBody(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void sendChat(); } }} placeholder="Escribe un mensaje…" rows={1} />
+                <textarea ref={chatTextareaRef} autoFocus value={chatBody} onChange={(e) => setChatBody(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void sendChat(); } }} placeholder="Escribe un mensaje…" rows={1} />
                 <button className="portal-chat-send" disabled={chatSending || !chatBody.trim()} onClick={() => void sendChat()} aria-label="Enviar">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
                 </button>
