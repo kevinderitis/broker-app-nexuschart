@@ -804,18 +804,25 @@ export default function App() {
                     { key: 'Indices', label: 'Indices' },
                     { key: 'Precious Metals', label: 'Metales' },
                   ].map((cat) => (
-                    <button
-                      key={cat.key}
-                      type="button"
-                      className={`portal-market-cat-btn${marketCategory === cat.key ? ' active' : ''}`}
-                      onClick={() => applyMarketCategory(cat.key)}
-                    >
-                      {cat.label}
-                    </button>
+                    <button key={cat.key} type="button" className={`portal-market-cat-btn${marketCategory === cat.key ? ' active' : ''}`} onClick={() => applyMarketCategory(cat.key)}>{cat.label}</button>
                   ))}
                 </div>
               </div>
               <header className="portal-market-instrument">
+                <div className="portal-market-filter-row">
+                <label className="portal-market-category-select">Categoría
+                  <select value={marketCategory} onChange={(event) => applyMarketCategory(event.target.value)}>
+                    <option value="">Todas</option>
+                    {[
+                      { key: 'Crypto', label: 'Crypto' },
+                      { key: 'Forex', label: 'Forex' },
+                      { key: 'Stocks', label: 'Stocks' },
+                      { key: 'ETFs', label: 'ETFs' },
+                      { key: 'Indices', label: 'Indices' },
+                      { key: 'Precious Metals', label: 'Metales' },
+                    ].map((cat) => <option key={cat.key} value={cat.key}>{cat.label}</option>)}
+                  </select>
+                </label>
                 <div className="portal-market-search" ref={marketSearchRef}>
                   <span className="portal-market-field-label">Buscar</span>
                   <input
@@ -861,6 +868,7 @@ export default function App() {
                     ))}
                   </select>
                 </label>
+                </div>
                 <div className="portal-market-quote">
                   <strong>{currentMarketPrice == null ? '—' : formatMoney(currentMarketPrice, 'USD')}</strong>
                   <span className={marketPrice?.change24h == null ? '' : marketPrice.change24h >= 0 ? 'quote-positive' : 'quote-negative'}>

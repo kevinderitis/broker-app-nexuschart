@@ -487,3 +487,9 @@ body { overflow: hidden; }
   overflow-x: hidden !important;
 }
 .profile-account-create { display: grid; gap: 12px; margin-top: 14px; }
+
+.crm-mobile-not-supported { min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: #0b0e11; color: #e6ebf4; text-align: center; }
+.crm-mobile-not-supported section { max-width: 420px; padding: 28px; border: 1px solid #2a2e39; border-radius: 16px; background: #131722; }
+.crm-mobile-not-supported h1 { margin: 8px 0; font: 700 22px Manrope, sans-serif; }
+.crm-mobile-not-supported p { color: #8795aa; line-height: 1.55; }
+.crm-mobile-not-supported .eyebrow { margin: 0; color: #6ea995; }

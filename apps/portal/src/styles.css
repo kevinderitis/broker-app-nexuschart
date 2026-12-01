@@ -247,6 +247,8 @@ select::-ms-expand { display: none; }
 /* Fase adicional — Market y órdenes */
 .portal-market-top { display: flex; align-items: center; gap: 12px; padding: 20px 26px 0; margin-bottom: 0; flex-wrap: wrap; }
 .portal-market-category-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.portal-market-filter-row { display: contents; }
+.portal-market-category-select { display: none; }
 .portal-market-cat-btn { border: 1px solid #2a2e39; background: #1e222d; color: #b9c5d3; border-radius: 6px; padding: 8px 16px; font-size: 11px; cursor: pointer; white-space: nowrap; transition: background .15s ease, color .15s ease, border-color .15s ease; }
 .portal-market-cat-btn:hover { background: #2962ff; color: #fff; border-color: #2962ff; }
 .portal-market-cat-btn.active { border: 1px solid #2962ff; background: #2962ff; color: #fff; }
@@ -571,4 +573,74 @@ aside.portal-sidebar.collapsed ~ .portal-main .portal-notif-panel.left { left: 7
   .portal-sidebar.collapsed .portal-nav-item { justify-content: flex-start !important; padding: 0 12px !important; }
   .portal-content { padding-bottom: 24px !important; }
   .portal-main { padding-bottom: 0 !important; }
+}
+
+/* Mobile market/trade scrolling: fixed topbar, scrollable content. */
+@media (max-width: 760px) {
+  body { overflow: hidden; }
+  .portal-shell { height: 100dvh !important; max-height: 100dvh !important; min-height: 0 !important; overflow: hidden !important; }
+  .portal-main { flex: 1 1 auto !important; display: flex !important; flex-direction: column !important; height: 100dvh !important; max-height: 100dvh !important; min-height: 0 !important; overflow: hidden !important; padding: 0 !important; }
+  .portal-topbar { position: sticky !important; top: 0 !important; z-index: 30 !important; flex: none !important; flex-shrink: 0 !important; background: #0b111d !important; }
+  .portal-main > .portal-content {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior: contain !important;
+    scroll-padding-bottom: 24px !important;
+    box-sizing: border-box !important;
+  }
+  .portal-market-section { height: auto !important; min-height: 100% !important; max-height: none !important; overflow: visible !important; }
+  .portal-table-scroll { overflow-x: auto !important; -webkit-overflow-scrolling: touch !important; }
+  .portal-page-header { flex: none !important; }
+}
+
+/* Avoid iOS/Android automatic zoom on focus; keep user pinch-zoom enabled. */
+@media (max-width: 760px) {
+  body { touch-action: manipulation; }
+  input,
+  select,
+  textarea,
+  .login-card input,
+  .login-shell form input,
+  .portal-chat-composer textarea,
+  .portal-chat-input-row textarea { font-size: 16px !important; }
+}
+
+@media (max-width: 760px) {
+  .portal-hamburger { border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 !important; outline: none; }
+
+  .portal-sidebar.open .portal-sidebar-user { display: flex !important; }
+  .portal-sidebar.open .portal-user-name,
+  .portal-sidebar.collapsed.open .portal-user-name { display: block !important; }
+  .portal-sidebar.open .portal-user-id,
+  .portal-sidebar.collapsed.open .portal-user-id { display: block !important; }
+
+  .portal-market-section { width: 100%; max-width: 100%; min-width: 0; overflow-x: hidden; }
+  .portal-panel.portal-market-terminal { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; overflow-x: hidden; }
+  .portal-market-instrument { width: 100%; max-width: 100%; min-width: 0; padding: 10px 12px; gap: 8px; flex-wrap: wrap; box-sizing: border-box; }
+  .portal-market-top { display: none; }
+  .portal-market-filter-row { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 8px; width: 100%; min-width: 0; }
+  .portal-market-category-select { display: grid !important; flex: 0 1 115px; min-width: 105px; }
+  .portal-market-category-select select,
+  .portal-market-search input { min-width: 0; }
+  .portal-market-search { flex: 1 1 160px; min-width: 140px; }
+  .portal-market-instrument label.portal-market-select { display: grid !important; flex: 1 1 100% !important; min-width: 0 !important; }
+  .portal-market-quote, .portal-market-ohlc { width: 100%; margin-left: 0; }
+  .portal-market-toolbar { gap: 4px; padding: 6px 8px; }
+  .portal-periods { max-width: 100%; }
+  .portal-periods button { min-width: 32px; padding: 4px 5px; }
+  .price-chart-frame { width: 100% !important; max-width: 100% !important; min-width: 0 !important; height: clamp(260px, 45vh, 420px) !important; }
+  .price-chart-canvas { max-width: 100%; min-width: 0; }
+  .portal-market-actions-bottom { display: flex !important; justify-content: center !important; align-items: center !important; gap: 10px !important; padding: 8px 12px !important; border-top: 1px solid #202d3d; }
+  .portal-market-actions-bottom .portal-btn-buy,
+  .portal-market-actions-bottom .portal-btn-sell { min-width: 74px !important; width: auto !important; max-width: 42% !important; padding: 6px 10px !important; font-size: 10px !important; height: 32px !important; border-radius: 6px !important; }
+}
+
+@media (min-width: 761px) {
+  .portal-market-category-select { display: none !important; }
+  .portal-market-top { display: flex !important; }
 }

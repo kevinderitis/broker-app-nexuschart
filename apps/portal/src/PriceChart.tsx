@@ -16,6 +16,17 @@ export interface PriceCandle {
   close: number;
 }
 
+function formatMobilePrice(price: number) {
+  if (!Number.isFinite(price)) return '';
+  const abs = Math.abs(price);
+  if (abs >= 1_000_000_000) return `${(price / 1_000_000_000).toFixed(1)}B`;
+  if (abs >= 1_000_000) return `${(price / 1_000_000).toFixed(1)}M`;
+  if (abs >= 1_000) return `${(price / 1_000).toFixed(1)}K`;
+  if (abs >= 100) return price.toFixed(0);
+  if (abs >= 1) return price.toFixed(1);
+  return price.toFixed(3);
+}
+
 interface PriceChartProps {
   candles: PriceCandle[];
   loading: boolean;
@@ -33,12 +44,21 @@ export default function PriceChart({ candles, loading, error, currency, granular
     const host = hostRef.current;
     if (!host) return;
 
+    const isMobile = window.matchMedia('(max-width: 760px)').matches;
     const chart = createChart(host, {
       autoSize: true,
       layout: { background: { type: ColorType.Solid, color: '#131722' }, textColor: '#8997aa', attributionLogo: false },
       grid: { vertLines: { color: '#1c2730' }, horzLines: { color: '#1c2730' } },
       crosshair: { mode: CrosshairMode.Normal, vertLine: { color: '#718096', style: 2, labelBackgroundColor: '#26384a' }, horzLine: { color: '#718096', style: 2, labelBackgroundColor: '#26384a' } },
-      rightPriceScale: { borderColor: '#263344', scaleMargins: { top: 0.12, bottom: 0.08 } },
+      rightPriceScale: {
+        borderColor: '#263344',
+        scaleMargins: { top: 0.12, bottom: 0.08 },
+        minimumWidth: isMobile ? 48 : 0,
+        borderVisible: !isMobile,
+        ticksVisible: !isMobile,
+        entireTextOnly: isMobile,
+      },
+      localization: isMobile ? { priceFormatter: formatMobilePrice } : undefined,
       timeScale: { borderColor: '#263344', timeVisible: true, secondsVisible: false, rightOffset: 4, barSpacing: 9, minBarSpacing: 4 },
       handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
       handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },

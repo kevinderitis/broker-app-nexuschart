@@ -399,8 +399,19 @@ function Dashboard({ user }: { user: SessionUser }) {
   </div>;
 }
 
+const CRM_MOBILE_QUERY = '(max-width: 767px)';
+
 export default function App() {
+  const [isMobile, setIsMobile] = useState(() => window.matchMedia(CRM_MOBILE_QUERY).matches);
+  useEffect(() => {
+    const media = window.matchMedia(CRM_MOBILE_QUERY);
+    const update = () => setIsMobile(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
   const session = useQuery({ queryKey: ['session'], queryFn: async () => { try { const user = (await refresh()).user; if (user.role === 'CUSTOMER') { clearAccessToken(); return null; } return user; } catch { return null; } }, staleTime: Infinity, retry: false });
+  if (isMobile) return <main className="crm-mobile-not-supported"><section><p className="eyebrow">CRM</p><h1>Abre el CRM desde una PC o tablet</h1><p>Este panel no está disponible en dispositivos móviles. Por favor, ingresa desde una computadora o tablet.</p></section></main>;
   if (session.isLoading) return <div className="loading-screen"><span className="spinner"/>Cargando sesión segura…</div>;
   const user = session.data as SessionUser | null;
   return <Routes><Route path="/login" element={user ? <Navigate to="/" replace/> : <SignIn/>}/><Route path="/setup" element={user ? <Navigate to="/" replace/> : <Setup/>}/><Route path="/*" element={user ? <Dashboard user={user}/> : <Navigate to="/login" replace/>}/><Route path="*" element={<Navigate to={user ? '/' : '/login'} replace/>}/></Routes>;
