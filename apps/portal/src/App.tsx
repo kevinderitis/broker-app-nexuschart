@@ -593,8 +593,9 @@ export default function App() {
     if (marketAsset && !filteredMarketAssets.find((a) => a.id === marketAsset)) {
       const first = filteredMarketAssets[0];
       if (first) setMarketAsset(first.id);
+      else setMarketAsset('');
     }
-  }, [marketCategory, marketSearch, filteredMarketAssets]);
+  }, [marketCategory, marketSearch]);
 
   const currency = account?.account.currency ?? 'USD';
 
