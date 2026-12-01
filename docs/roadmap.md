@@ -2,10 +2,10 @@
 
 ## Estado actual
 
-- **Fase actual:** 12 — Acceso administrativo a cuentas (impersonación auditada), en implementación.
-- **Siguiente fase:** 13 — QA y producción.
-- **Avance por fases:** fases 0–9 implementadas y validadas por el usuario; fases 10–11 implementadas pendientes de revisión local; fase 12 en implementación; fase 13 pendiente.
-- **Trabajo local incluido en el último cambio:** implementación de riesgo, ajustes de límites, corrección de errores reportados en movimientos y consulta de cuenta, y mejoras del portal/CRM. Este conjunto necesita revisión local y todavía no debe contarse como validado por el usuario.
+- **Fase actual:** 13 — QA y producción.
+- **Fase anterior cerrada:** 12 — Acceso administrativo a cuentas (impersonación auditada), completada y validada por el usuario.
+- **Siguiente fase:** ninguna; fase 13 pendiente de ejecución.
+- **Avance por fases:** fases 0–9 implementadas y validadas por el usuario; fases 10–11 implementadas pendientes de revisión local; fase 12 cerrada y validada; fase 13 pendiente.
 
 Una fase se considera cerrada cuando su implementación y documentación están listas y el usuario confirma la revisión funcional. No se inicia la siguiente fase hasta cerrar la actual.
 
@@ -23,7 +23,7 @@ Una fase se considera cerrada cuando su implementación y documentación están 
 | 9 | Operations Dashboard | Alta | Completada y validada |
 | 10 | Chat y comunicaciones | Media | Completada y validada |
 | 11 | Promociones y notificaciones | Media | Implementada; pendiente de revisión local |
-| 12 | Acceso administrativo a cuentas (impersonación auditada) | Alta | En implementación |
+| 12 | Acceso administrativo a cuentas (impersonación auditada) | Alta | Completada y validada por el usuario |
 | 13 | QA y producción | Fundamental | Pendiente |
 
 ## Entregables por fase

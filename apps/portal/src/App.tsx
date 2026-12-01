@@ -97,6 +97,9 @@ const formatPrice = (value: number | string | null | undefined) => value == null
   ? '—'
   : new Intl.NumberFormat('es', { maximumFractionDigits: 8 }).format(Number(value));
 
+const API_ORIGIN = (import.meta.env.VITE_API_URL ?? import.meta.env.VITE_SOCKET_URL ?? 'https://api-nexus-j6in.onrender.com')
+  .replace(/\/api\/v1\/?$/, '')
+  .replace(/\/+$/, '');
 const api = axios.create({ baseURL: '/api/v1', withCredentials: true });
 let accessToken: string | undefined;
 api.interceptors.request.use((request) => { if (accessToken) request.headers.Authorization = `Bearer ${accessToken}`; return request; });
@@ -453,7 +456,7 @@ export default function App() {
   // chat: socket
   useEffect(() => {
     if (!user) return;
-    const socket = io('/chat', { auth: { token: accessToken }, transports: ['websocket', 'polling'] });
+    const socket = io(`${API_ORIGIN}/chat`, { auth: { token: accessToken }, transports: ['websocket', 'polling'] });
     chatSocketRef.current = socket;
     socket.on('message', (msg: { id: string; conversationId: string; senderRole: string; body: string; createdAt: string; internal: boolean }) => {
       if (msg.conversationId === chatConvIdRef.current) {
@@ -488,7 +491,7 @@ export default function App() {
   // position: real-time updates from backend
   useEffect(() => {
     if (!user) return;
-    const socket = io('/chat', { auth: { token: accessToken }, transports: ['websocket', 'polling'] });
+    const socket = io(`${API_ORIGIN}/chat`, { auth: { token: accessToken }, transports: ['websocket', 'polling'] });
     socket.on('position', (position: PositionItem) => {
       setPositions((prev) => {
         const idx = prev.findIndex((p) => p.id === position.id);
