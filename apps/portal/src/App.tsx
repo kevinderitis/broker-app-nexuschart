@@ -590,8 +590,14 @@ export default function App() {
 
   // Resetear mercado seleccionado cuando cambie categoría o búsqueda
   useEffect(() => {
-    if (marketAsset && !filteredMarketAssets.find((a) => a.id === marketAsset)) {
-      const first = filteredMarketAssets[0];
+    if (!marketAsset) return;
+    const filtered = marketAssets.filter((item) => {
+      const matchSearch = marketSearch === '' || item.symbol.toLowerCase().includes(marketSearch.toLowerCase()) || item.name.toLowerCase().includes(marketSearch.toLowerCase());
+      const matchCategory = marketSearch !== '' || marketCategory === '' || item.category === marketCategory;
+      return matchSearch && matchCategory;
+    });
+    if (!filtered.find((a) => a.id === marketAsset)) {
+      const first = filtered[0];
       if (first) setMarketAsset(first.id);
       else setMarketAsset('');
     }
