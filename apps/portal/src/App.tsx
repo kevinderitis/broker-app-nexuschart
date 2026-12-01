@@ -588,6 +588,14 @@ export default function App() {
     return matchSearch && matchCategory;
   });
 
+  // Resetear mercado seleccionado cuando cambie categoría o búsqueda
+  useEffect(() => {
+    if (marketAsset && !filteredMarketAssets.find((a) => a.id === marketAsset)) {
+      const first = filteredMarketAssets[0];
+      if (first) setMarketAsset(first.id);
+    }
+  }, [marketCategory, marketSearch, filteredMarketAssets]);
+
   const currency = account?.account.currency ?? 'USD';
 
   const renderSection = () => {
@@ -662,7 +670,7 @@ export default function App() {
                       key={cat.key}
                       type="button"
                       className={`portal-market-cat-btn${marketCategory === cat.key ? ' active' : ''}`}
-                      onClick={() => { setMarketCategory(cat.key); setMarketSearch(''); }}
+                      onClick={() => setMarketCategory(cat.key)}
                     >
                       {cat.label}
                     </button>
