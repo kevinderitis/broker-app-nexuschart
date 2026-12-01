@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Activity, ArrowRight, Bell, BriefcaseBusiness, Building2, ChartNoAxesCombined, CircleHelp, Eye, LogOut, Megaphone, Plus, Search, ShieldCheck, Users } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { bootstrapManager, clearAccessToken, login, logout, refresh } from './auth';
@@ -263,12 +263,51 @@ function AccountLevelsPage() {
   return <div className="data-page levels-page"><div className="data-heading"><div><p className="eyebrow">CONFIGURACIÓN DE CUENTAS</p><h1>Niveles de cuenta</h1></div></div><div className="levels-layout"><div className="levels-toolbar"><button className="primary-button compact" onClick={() => { reset(); setShowForm(true); }}><Plus size={16}/>Nuevo nivel</button></div>{showForm && <Modal title={editing ? `Editar nivel: ${editing.name}` : "Nuevo nivel"} onClose={reset}><form className="management-panel level-form modal-form" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}><h2 className="panel-title">{editing ? 'Editar nivel' : 'Nuevo nivel'}</h2><label>Nombre<input required minLength={2} maxLength={60} value={name} onChange={(e) => setName(e.target.value)}/></label><label>Descripción<textarea maxLength={500} rows={2} value={description} onChange={(e) => setDescription(e.target.value)}/></label><div className="detail-grid"><label>Prioridad<input type="number" min="0" max="10000" value={priority} onChange={(e) => setPriority(e.target.value)}/></label><label>Color de insignia<input type="color" value={badgeColor} onChange={(e) => setBadgeColor(e.target.value)}/></label></div><label>Beneficios (uno por línea)<textarea rows={3} value={benefits} onChange={(e) => setBenefits(e.target.value)}/></label><h3>Límites predeterminados</h3><div className="detail-grid"><label>Posiciones máximas<input type="number" min="1" max="500" value={maxOpenPositions} onChange={(e) => setMaxOpenPositions(e.target.value)}/></label><label>Apalancamiento máximo<input type="number" min="1" max="1000" value={maxLeverage} onChange={(e) => setMaxLeverage(e.target.value)}/></label><label>Margin Warning (%)<input type="number" min="0" step="0.01" value={marginWarning} onChange={(e) => setMarginWarning(e.target.value)}/></label><label>Margin Call (%)<input type="number" min="0" step="0.01" value={marginCall} onChange={(e) => setMarginCall(e.target.value)}/></label><label>Critical Margin (%)<input type="number" min="0" step="0.01" value={criticalMargin} onChange={(e) => setCriticalMargin(e.target.value)}/></label></div><label>Pérdida diaria máxima (monto)<input inputMode="decimal" pattern="[0-9]+(\\.[0-9]{1,8})?" value={maxDailyLoss} onChange={(e) => setMaxDailyLoss(e.target.value)}/></label><label className="checkbox-label"><input type="checkbox" checked={stopLossAllowed} onChange={(e) => setStopLossAllowed(e.target.checked)}/> Permitir Stop Loss</label>{levelThresholdError && <p className="error-message">Configura los umbrales en orden: Warning mayor que Call y Call mayor que Critical. Actualmente: {effectiveLevelWarning} &gt; {effectiveLevelCall} &gt; {effectiveLevelCritical}.</p>}{save.isError && <p className="error-message">No se pudo guardar. Verifica el nombre único y los límites.</p>}<div className="form-actions"><button className="primary-button compact" disabled={save.isPending || levelThresholdError}>{save.isPending ? 'Guardando…' : editing ? 'Guardar cambios' : 'Crear nivel'}</button>{editing && <button type="button" className="secondary-button" onClick={reset}>Cancelar</button>}</div></form></Modal>}<section className="levels-list"><h2 className="panel-title">Niveles configurados</h2>{levels.isLoading ? <p className="subtle">Cargando niveles…</p> : levels.data?.length ? levels.data.map((level) => <article className="management-panel level-card" key={level.id}><div className="level-card-heading"><span className="level-dot" style={{ background: level.badgeColor }}/><div><strong>{level.name}</strong><small>Prioridad {level.priority} · {level.active ? 'Activo' : 'Inactivo'}</small></div><button className="text-button" onClick={() => choose(level)}>Editar</button><button className="text-button danger" onClick={() => remove.mutate(level.id)} disabled={remove.isPending}>Eliminar</button></div>{level.description && <p>{level.description}</p>}<div className="benefit-list">{level.benefits.map((benefit) => <span key={benefit}>{benefit}</span>)}</div>{level.limits && <small>Límites configurados: {Object.entries(level.limits).filter(([, value]) => value !== undefined && value !== null).length}</small>}</article>) : <div className="management-panel empty-state"><strong>No hay niveles configurados</strong><span>Crea un nivel antes de dar de alta a un cliente.</span></div>}{remove.isError && <p className="error-message">No se puede eliminar un nivel asociado a cuentas activas.</p>}</section></div></div>;
 }
 
+type CrmNotification = { id: string; type: string; title: string; body: string; action: string; actionUrl: string; status: string; createdAt: string };
+
 function Dashboard({ user }: { user: SessionUser }) {
   const queryClient = useQueryClient(); const navigate = useNavigate();
   const location = useLocation();
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  useEffect(() => {
+    const checkWidth = () => {
+      if (window.matchMedia('(min-width: 761px) and (max-width: 1024px)').matches) {
+        setSidebarCollapsed(true);
+      }
+    };
+    checkWidth();
+    window.addEventListener('resize', checkWidth);
+    return () => window.removeEventListener('resize', checkWidth);
+  }, []);
   const signout = useMutation({ mutationFn: logout, onSettled: () => { queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'session' }); queryClient.setQueryData(['session'], null); navigate('/login', { replace: true }); } });
   const manager = user.role === 'MANAGER';
-  const notifications = useQuery({ queryKey: ['notifications-received'], queryFn: async () => (await api.get<Array<{ id: string; status: string }>>('/notifications')).data, refetchInterval: 30_000 });
+  const notifications = useQuery({ queryKey: ['notifications-received'], queryFn: async () => (await api.get<CrmNotification[]>('/notifications')).data, refetchInterval: 30_000 });
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const notificationsPanelRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!notificationsOpen) return;
+    const handler = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (notificationsPanelRef.current?.contains(target)) return;
+      if (target?.closest?.('[data-notifications-toggle]')) return;
+      setNotificationsOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [notificationsOpen]);
+  const markNotificationRead = (id: string) => {
+    queryClient.setQueryData<CrmNotification[]>(['notifications-received'], (current) => (current ?? []).map((n) => n.id === id ? { ...n, status: 'READ' } : n));
+    void api.post(`/notifications/${id}/read`).catch(() => undefined);
+  };
+  const dismissNotification = (id: string) => {
+    queryClient.setQueryData<CrmNotification[]>(['notifications-received'], (current) => (current ?? []).filter((n) => n.id !== id));
+    void api.post(`/notifications/${id}/dismiss`).catch(() => undefined);
+  };
+  const openNotification = (notification: CrmNotification) => {
+    if (notification.status === 'UNREAD') markNotificationRead(notification.id);
+    if (notification.actionUrl) window.open(notification.actionUrl, '_blank', 'noopener,noreferrer');
+    setNotificationsOpen(false);
+  };
   const unreadNotifications = (notifications.data ?? []).filter((n) => n.status === 'UNREAD').length;
   const navigation = [
     { label: 'Dashboard', icon: ChartNoAxesCombined, path: '/', enabled: true },
@@ -279,7 +318,6 @@ function Dashboard({ user }: { user: SessionUser }) {
     { label: 'Mercado', icon: ChartNoAxesCombined, path: '/market', enabled: true },
     { label: 'Niveles de cuenta', icon: Building2, path: '/account-levels', enabled: manager },
     { label: 'Chat', icon: CircleHelp, path: '/communications', enabled: true },
-    { label: 'Notificaciones', icon: Bell, path: '/notifications', enabled: true },
     { label: 'Campañas', icon: Megaphone, path: '/notifications/send', enabled: true },
     { label: 'Accesos', icon: Eye, path: '/access', enabled: manager },
   ];
@@ -292,14 +330,37 @@ function Dashboard({ user }: { user: SessionUser }) {
   else if (location.pathname === '/risk' && (manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR')) pageContent = <RiskPage/>;
   else if (location.pathname === '/market') pageContent = <MarketPage/>;
   else if (location.pathname === '/communications') pageContent = <CommunicationsPage/>;
-  else if (location.pathname === '/notifications') pageContent = <NotificationsPage mode="inbox"/>;
+  else if (location.pathname === '/notifications') pageContent = <DashboardPage/>;
   else if (location.pathname === '/notifications/send') pageContent = <NotificationsPage mode="send"/>;
   else if (location.pathname === '/account-levels' && manager) pageContent = <AccountLevelsPage/>;
   else if (location.pathname === '/access' && manager) pageContent = <ImpersonationPage/>;
   else pageContent = <DashboardPage/>;
-  const visibleNavigation = navigation.filter(({ path, enabled }) => Boolean(path && enabled));
-  return <div className="app-shell"><aside className="sidebar"><a className="brand" href="/"><span className="brand-mark"><Activity size={18}/></span><span>NEXUS<span className="brand-accent">CHART</span></span></a><p className="nav-label">ESPACIO DE TRABAJO</p><nav>{visibleNavigation.map(({ label, icon: Icon, path }) => { const active = location.pathname === path || (path === '/customers' && Boolean(customerProfileId)); return <Link key={label} to={path!} className={`nav-item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}><Icon size={17}/>{label}{path === '/notifications' && unreadNotifications > 0 && <span className="nav-badge">{unreadNotifications}</span>}</Link>; })}</nav><div className="sidebar-footer"><div className="avatar">{user.email[0]?.toUpperCase()}</div><div className="user-label"><strong>{user.email}</strong><span>{user.role.replace('_', ' ')}</span></div><button className="icon-button" title="Cerrar sesión" onClick={() => signout.mutate()}><LogOut size={17}/></button></div></aside>
-    <main className={`main-area ${location.pathname === '/communications' ? 'chat-mode' : ''}`}><div className="page-content">{pageContent}</div></main></div>;
+  const visibleNavigation = navigation.filter(({ path, enabled }) => Boolean(path && enabled) && path !== '/notifications');
+  return <div className="app-shell"><aside className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}><div className="brand-row"><a className="brand" href="/"><span className="brand-mark"><Activity size={18}/></span><span>NEXUS<span className="brand-accent">CHART</span></span></a>{!sidebarCollapsed && <button type="button" className="crm-sidebar-toggle-inline" onClick={() => setSidebarCollapsed((v) => !v)} aria-label={sidebarCollapsed ? 'Expandir sidebar' : 'Colapsar sidebar'} aria-expanded={!sidebarCollapsed}>‹</button>}</div>{!sidebarCollapsed && <p className="nav-label">ESPACIO DE TRABAJO</p>}{sidebarCollapsed && <button type="button" className="crm-sidebar-toggle-solapa" onClick={() => setSidebarCollapsed((v) => !v)} aria-label={sidebarCollapsed ? 'Expandir sidebar' : 'Colapsar sidebar'} aria-expanded={!sidebarCollapsed}>›</button>}<nav>{visibleNavigation.map(({ label, icon: Icon, path }) => { const active = location.pathname === path || (path === '/customers' && Boolean(customerProfileId)); return <Link key={label} to={path!} className={`nav-item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} title={sidebarCollapsed ? label : undefined}><Icon size={17}/>{!sidebarCollapsed && label}</Link>; })}
+      <button type="button" data-notifications-toggle className={`nav-item notification-toggle ${notificationsOpen ? 'active' : ''}`} onClick={() => { setNotificationsOpen((v) => !v); if (!notificationsOpen) void notifications.refetch(); }} aria-label="Notificaciones" title={sidebarCollapsed ? 'Notificaciones' : undefined} aria-expanded={notificationsOpen}>
+        <Bell size={17} aria-hidden="true"/>{!sidebarCollapsed && 'Notificaciones'}{unreadNotifications > 0 && <span className="nav-badge">{unreadNotifications}</span>}
+      </button>
+    </nav><div className="sidebar-footer"><div className="avatar">{user.email[0]?.toUpperCase()}</div><div className="user-label"><strong>{user.email}</strong><span>{user.role.replace('_', ' ')}</span></div><button className="icon-button" title="Cerrar sesión" onClick={() => signout.mutate()}><LogOut size={17}/></button></div></aside>
+    <main className={`main-area ${location.pathname === '/communications' ? 'chat-mode' : ''}`}><div className="page-content">{pageContent}</div></main>
+    {notificationsOpen && (
+      <div className="crm-notif-panel" ref={notificationsPanelRef}>
+        <div className="crm-notif-header"><strong>Notificaciones</strong><button type="button" onClick={() => setNotificationsOpen(false)}>×</button></div>
+        <div className="crm-notif-list">
+          {(notifications.data ?? []).map((n) => (
+            <div key={n.id} className={`crm-notif-item ${n.status === 'UNREAD' ? 'unread' : ''}`} onClick={() => openNotification(n)} style={{ cursor: (n.actionUrl ? 'pointer' : 'default') }}>
+              <div className="crm-notif-top">
+                <strong>{n.title}</strong>
+                <button type="button" className="crm-notif-close" onClick={(e) => { e.stopPropagation(); dismissNotification(n.id); }} aria-label="Eliminar">×</button>
+              </div>
+              <p>{n.body}</p>
+              <small>{new Date(n.createdAt).toLocaleString('es')}</small>
+            </div>
+          ))}
+          {!(notifications.data ?? []).length && <p className="empty-note">Sin notificaciones.</p>}
+        </div>
+      </div>
+    )}
+  </div>;
 }
 
 export default function App() {

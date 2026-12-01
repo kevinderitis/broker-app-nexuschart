@@ -41,7 +41,7 @@
 .portal-shell{height:100dvh;min-height:100vh;overflow:hidden;background:#0b0e11}
 .portal-sidebar{position:relative;z-index:4;width:236px;min-width:236px;height:100dvh;padding:18px 10px 12px;background:#0e1726;border-right:1px solid #263344}
 .portal-sidebar-logo{padding:4px 8px 17px;margin-bottom:13px}
-.portal-logo-mark{width:36px;height:36px;background:linear-gradient(135deg,#173b50,#1b605a);color:#57d2b2}
+.portal-logo-mark{width:34px;height:34px;background:linear-gradient(135deg,#173b50,#1b605a);color:#57d2b2}
 .portal-logo-text{font-size:13px;letter-spacing:.04em}
 .portal-logo-sub{font-size:9px;letter-spacing:.03em}
 .portal-nav{align-content:start;gap:5px}
@@ -288,3 +288,77 @@ select::-ms-expand { display: none; }
 .portal-table-actions { display: flex; gap: 6px; }
 @media (max-width: 640px) { .portal-order-row { grid-template-columns: 1fr; } .portal-market-actions { flex-direction: column; } }
 
+
+/* Sidebar colapsado (icon rail) */
+.portal-sidebar.collapsed { width: 64px; min-width: 64px; }
+.portal-sidebar.collapsed .portal-logo-text,
+.portal-sidebar.collapsed .portal-logo-sub,
+.portal-sidebar.collapsed .portal-user-name,
+.portal-sidebar.collapsed .portal-user-id,
+.portal-sidebar.collapsed .portal-nav-item span { display: none; }
+/* FIX: .portal-logo-mark must NOT flex - fixed 34x34 always */
+.portal-logo-mark { flex: none !important; flex-grow: 0 !important; flex-shrink: 0 !important; flex-basis: 34px !important; width: 34px !important; height: 34px !important; min-width: 34px !important; max-width: 34px !important; min-height: 34px !important; max-height: 34px !important; }
+.portal-sidebar.collapsed .portal-logo-mark { width: 34px !important; height: 34px !important; min-width: 34px !important; max-width: 34px !important; min-height: 34px !important; max-height: 34px !important; margin: 0 auto !important; flex: none !important; flex-shrink: 0 !important; flex-grow: 0 !important; }
+/* Centrar icono en sidebar colapsada */
+.portal-sidebar.collapsed .portal-sidebar-logo { justify-content: center !important; gap: 0 !important; }
+.portal-sidebar.collapsed .portal-sidebar-logo > div:not(.portal-logo-mark) { display: none !important; }
+.portal-sidebar.collapsed .portal-sidebar-logo .portal-sidebar-toggle-inline { display: none !important; }
+.portal-sidebar.collapsed .portal-logo-mark { margin-left: auto !important; margin-right: auto !important; }
+.portal-sidebar-logo .portal-logo-mark { width: 34px !important; height: 34px !important; min-width: 34px !important; max-width: 34px !important; min-height: 34px !important; max-height: 34px !important; flex: none !important; flex-shrink: 0 !important; flex-grow: 0 !important; }
+.portal-logo-mark > svg { width: 34px !important; height: 34px !important; min-width: 34px !important; max-width: 34px !important; min-height: 34px !important; max-height: 34px !important; flex: none !important; }
+.portal-sidebar.collapsed .portal-nav-item { justify-content: center; padding: 0 8px; }
+.portal-sidebar.collapsed .portal-user-avatar { margin: 0 auto; }
+.portal-sidebar { position: relative; }
+.portal-sidebar.collapsed .portal-sidebar-toggle { display: none; }
+.portal-sidebar .portal-sidebar-toggle-inline { background: transparent; border: 0; color: #8291a6; cursor: pointer; padding: 4px 6px; border-radius: 4px; font-size: 14px; line-height: 1; }
+.portal-sidebar .portal-sidebar-toggle-inline:hover { background: #16283b; color: #d3dce9; }
+.portal-sidebar.collapsed .portal-sidebar-toggle-solapa { display: grid; position: absolute; top: 12px; right: -12px; background: #0e1726; border: 1px solid #2a2e39; border-radius: 50%; width: 24px; height: 24px; padding: 0; place-items: center; cursor: pointer; z-index: 5; color: #8291a6; font-size: 14px; line-height: 1; }
+.portal-sidebar.collapsed .portal-sidebar-toggle-solapa:hover { background: #16283b; color: #d3dce9; }
+.portal-sidebar-toggle-solapa { display: none; }
+.portal-sidebar-logo { display: flex; align-items: center; gap: 10px; padding: 12px 10px 16px; border-bottom: 1px solid #2a2e39; margin-bottom: 10px; }
+.portal-sidebar-logo > div:not(.portal-logo-mark) { flex: 1; min-width: 0; }
+.portal-sidebar-logo .portal-sidebar-toggle-inline { margin-left: auto; flex-shrink: 0; }
+
+/* iPad: sidebar collapsed por defecto */
+@media (min-width: 761px) and (max-width: 1024px) {
+  .portal-sidebar { width: 64px; min-width: 64px; }
+  .portal-sidebar:not(.open) .portal-logo-text,
+  .portal-sidebar:not(.open) .portal-logo-sub,
+  .portal-sidebar:not(.open) .portal-user-name,
+  .portal-sidebar:not(.open) .portal-user-id,
+  .portal-sidebar:not(.open) .portal-nav-item span { display: none; }
+  .portal-sidebar:not(.open) .portal-logo-mark { margin: 0 auto; }
+  .portal-sidebar:not(.open) .portal-nav-item { justify-content: center; padding: 0 8px; }
+  .portal-sidebar:not(.open) .portal-user-avatar { margin: 0 auto; }
+}
+
+/* iPad topbar sutil */
+@media (min-width: 761px) and (max-width: 1024px) {
+  .portal-main { padding-top: 0; }
+  .portal-topbar.tablet-topbar { display: flex; height: 44px; min-height: 44px; padding: 0 16px; background: #0e1726; border-bottom: 1px solid #263344; align-items: center; gap: 12px; }
+  .portal-topbar.tablet-topbar .portal-topbar-title { font: 600 14px 'DM Sans', sans-serif; color: #e7edf4; }
+  .portal-topbar.tablet-topbar .portal-topbar-time { font-size: 11px; color: #8190a4; margin-left: auto; }
+}
+.portal-topbar.tablet-topbar { display: none; }
+
+/* Portal dashboard sin scroll */
+.portal-dashboard-section { height: 100%; overflow: hidden; }
+
+/* Portal market section sin scroll */
+.portal-market-section { height: 100%; overflow: hidden; }
+
+/* Ocultar titulo Market en desktop */
+@media (min-width: 1025px) {
+  .portal-market-header { margin-bottom: 0; min-height: 0; display: none; }
+}
+
+/* Portal main area adjustment when sidebar collapsed */
+.portal-shell:has(aside.portal-sidebar.collapsed) .portal-main { padding-left: 0; }
+.portal-sidebar.collapsed { margin-right: 0; }
+
+/* Market: texto "Market" visible en mobile y tablet (no desktop) */
+@media (max-width: 1024px) {
+  .portal-market-header { display: block !important; margin-bottom: 16px; min-height: 0; }
+  .portal-market-header .eyebrow { display: block; }
+  .portal-market-header h1 { display: block !important; }
+}

@@ -158,6 +158,27 @@ export default function App() {
   const [section, setSection] = useState<Section>('dashboard');
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [portalRowsPerPage, setPortalRowsPerPage] = useState(5);
+  useEffect(() => {
+    const checkWidth = () => {
+      if (window.matchMedia('(min-width: 761px) and (max-width: 1024px)').matches) {
+        setSidebarCollapsed(true);
+      }
+    };
+    const computeRows = () => {
+      const available = window.innerHeight - 600;
+      return Math.min(8, Math.max(3, Math.floor(available / 46)));
+    };
+    setPortalRowsPerPage(computeRows());
+    checkWidth();
+    window.addEventListener('resize', checkWidth);
+    window.addEventListener('resize', () => setPortalRowsPerPage(computeRows()));
+    return () => {
+      window.removeEventListener('resize', checkWidth);
+      window.removeEventListener('resize', () => setPortalRowsPerPage(computeRows()));
+    };
+  }, []);
   useEffect(() => { if (!userMenuOpen) return; const handler = () => setUserMenuOpen(false); window.addEventListener('click', handler); return () => window.removeEventListener('click', handler); }, [userMenuOpen]);
   const [chatOpen, setChatOpen] = useState(() => { try { return sessionStorage.getItem('chatOpen') === '1'; } catch { return false; } });
   const [chatConvId, setChatConvId] = useState<string | null>(() => { try { return sessionStorage.getItem('chatConvId'); } catch { return null; } });
@@ -640,7 +661,7 @@ export default function App() {
     switch (section) {
       case 'dashboard':
         return (
-          <>
+          <div className="portal-dashboard-section">
             <div className="portal-page-header">
               <div><p className="eyebrow">PORTAL DE CLIENTES</p><h1>Hola, {account?.firstName || user.email.split('@')[0]}</h1><p className="muted">Resumen de la cuenta · Actualizado {clock}</p></div>
               {account?.account && <span className="portal-account-pill">Cuenta {account.account.accountNumber} · {account.account.status === 'ACTIVE' ? 'Activa' : account.account.status}</span>}
@@ -674,15 +695,18 @@ export default function App() {
               <section className="portal-panel portal-dashboard-positions">
                 <header className="portal-panel-header"><h2 className="portal-panel-title">Open Positions</h2><button className="portal-tab-btn" onClick={() => setSection('positions')}>Ver todas →</button></header>
                 {positionsError ? <p className="portal-panel-hint">No se pudo cargar el historial de posiciones.</p> : openPositions.length ? <div className="portal-table-scroll"><table className="portal-table"><thead><tr><th>Instrumento</th><th>Tipo</th><th>Volumen</th><th>Entrada</th><th>Precio actual</th><th>Stop Loss</th><th>Take Profit</th><th>P&amp;L</th></tr></thead><tbody>
-                  {openPositions.slice(0, 5).map((position) => <tr key={position.id}><td className="primary">{position.symbol}</td><td><span className={`portal-badge ${position.side === 'LONG' ? 'portal-badge-buy' : 'portal-badge-sell'}`}>{position.side}</span></td><td className="mono">{position.volume} · {position.leverage}×</td><td className="mono">{formatPrice(position.entryPrice)}</td><td className="mono">{formatPrice(position.currentPrice)}</td><td className="mono">{formatPrice(position.stopLoss)}</td><td className="mono">{formatPrice(position.takeProfit)}</td><td className={Number(position.pnl) >= 0 ? 'pos' : 'neg'}>{formatMoney(position.pnl, position.currency ?? currency)}</td></tr>)}
+                  {openPositions.slice(0, portalRowsPerPage).map((position) => <tr key={position.id}><td className="primary">{position.symbol}</td><td><span className={`portal-badge ${position.side === 'LONG' ? 'portal-badge-buy' : 'portal-badge-sell'}`}>{position.side}</span></td><td className="mono">{position.volume} · {position.leverage}×</td><td className="mono">{formatPrice(position.entryPrice)}</td><td className="mono">{formatPrice(position.currentPrice)}</td><td className="mono">{formatPrice(position.stopLoss)}</td><td className="mono">{formatPrice(position.takeProfit)}</td><td className={Number(position.pnl) >= 0 ? 'pos' : 'neg'}>{formatMoney(position.pnl, position.currency ?? currency)}</td></tr>)}
                 </tbody></table></div> : <p className="portal-panel-hint">No hay posiciones abiertas.</p>}
               </section>
             </>}
-          </>
+          </div>
         );
       case 'market':
         return (
-          <>
+          <div className="portal-market-section">
+            <div className="portal-page-header portal-market-header">
+              <div><p className="eyebrow">MERCADO</p><h1>Market</h1></div>
+            </div>
             <section className="portal-panel portal-market-terminal">
               <div className="portal-market-top">
                 <div className="portal-market-category-tabs">
@@ -785,7 +809,7 @@ export default function App() {
                 </button>
               </div>
             </section>
-          </>
+          </div>
         );
       case 'positions':
         return (
@@ -884,14 +908,24 @@ export default function App() {
           {unreadNotifications > 0 && <span className="portal-nav-badge">{unreadNotifications}</span>}
         </button>
       )}
-      <aside className={`portal-sidebar ${sidebarOpen ? 'open' : ''}`}>
+      <aside className={`portal-sidebar ${sidebarOpen ? 'open' : ''} ${sidebarCollapsed ? 'collapsed' : ''}`}>
         <div className="portal-sidebar-logo">
-          <div className="portal-logo-mark"><Activity size={18} aria-hidden="true" /></div>
+          <div className="portal-logo-mark"><Activity size={34} aria-hidden="true" /></div>
           <div>
             <div className="portal-logo-text">NEXUSCHART</div>
             <div className="portal-logo-sub">Workspace</div>
           </div>
+          {!sidebarCollapsed && (
+            <button type="button" className="portal-sidebar-toggle-inline" onClick={() => setSidebarCollapsed((v) => !v)} aria-label={sidebarCollapsed ? 'Expandir sidebar' : 'Colapsar sidebar'} aria-expanded={!sidebarCollapsed}>
+              ‹
+            </button>
+          )}
         </div>
+        {sidebarCollapsed && (
+          <button type="button" className="portal-sidebar-toggle-solapa" onClick={() => setSidebarCollapsed((v) => !v)} aria-label={sidebarCollapsed ? 'Expandir sidebar' : 'Colapsar sidebar'} aria-expanded={!sidebarCollapsed}>
+            ›
+          </button>
+        )}
         <nav className="portal-nav" aria-label="Navegación del portal">
           {(Object.keys(SECTION_NAMES) as Section[]).map((key) => {
             const Icon = SECTION_ICONS[key];
@@ -935,6 +969,12 @@ export default function App() {
               </span>
             </div>
             <button type="button" className="portal-impersonation-exit" onClick={() => void signout()}>Salir</button>
+          </div>
+        )}
+        {sidebarCollapsed && (
+          <div className="portal-topbar tablet-topbar">
+            <div className="portal-topbar-title">{SECTION_NAMES[section]}</div>
+            <div className="portal-topbar-time">{clock}</div>
           </div>
         )}
         <div className="portal-topbar mobile-only">
