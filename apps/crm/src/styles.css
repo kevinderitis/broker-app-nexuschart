@@ -244,3 +244,11 @@ select::-ms-expand { display: none; }
 .impersonation-page table { min-width: 1000px; }
 .impersonation-page td { vertical-align: top; }
 .impersonation-page td small { display: block; margin-top: 3px; color: #7c8ba0; font-size: 9px; }
+
+/* Dashboard: paginación lateral de alertas y movimientos */
+.dashboard-grid .detail-header { flex-wrap: wrap; gap: 10px; }
+.panel-pager { display: flex; align-items: center; gap: 8px; color: #8795aa; font-size: 10px; white-space: nowrap; }
+.panel-pager > span { font-variant-numeric: tabular-nums; }
+.pager-arrow { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid #2a2e39; border-radius: 6px; background: #1e222d; color: #b9c5d3; font-size: 12px; line-height: 1; }
+.pager-arrow:hover:not(:disabled) { background: #2962ff; border-color: #2962ff; color: #fff; }
+.pager-arrow:disabled { opacity: .4; cursor: not-allowed; }

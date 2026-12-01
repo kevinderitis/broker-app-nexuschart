@@ -21,7 +21,6 @@ interface ImpersonationExchangeResponse { accessToken: string; tokenType: string
 const IMPERSONATION_KEY = 'nexus_impersonation';
 interface LedgerItem { id: string; type: string; direction: string; amount: string; balanceAfter: string; currency: string; reason: string; createdAt: string; actorId?: string; actorRole?: string; }
 interface RiskSummary { status: string; equity: string; balance: string; usedMargin: string; freeMargin: string; marginLevelPercent: string | null; openPositions: number; thresholds: { marginWarningPercent: number; marginCallPercent: number; criticalMarginPercent: number }; calculatedAt: string; }
-interface RiskAlertItem { id: string; previousStatus: string; status: string; marginLevelPercent: string | null; occurredAt: string; }
 interface PositionItem { id: string; symbol: string; side: 'LONG' | 'SHORT'; openingAction: 'BUY' | 'SELL'; orderType: string; volume: string; leverage: string; entryPrice: string; currentPrice: string; currency: string | null; stopLoss: string | null; takeProfit: string | null; status: 'PENDING' | 'OPEN' | 'PARTIALLY_CLOSED' | 'CLOSED' | 'CANCELLED' | 'REJECTED'; pnl: string; pnlPercent: string; createdAt: string; closedAt: string | null; executionSource: string; executionSourceLabel: string; instrumentId: string; category: string; initialMargin: string; usedMargin: string; exposure: string; realizedPnl: string; closedVolume: string; }
 interface CustomerAccount { id: string; email: string; firstName: string; lastName: string; status: string; account: { id: string; accountNumber: string; balance: string; currency: string; status: string; level: null | { name: string; description: string; badgeColor: string; benefits: string[]; limits: Record<string, unknown> | null }; individualLimits: Record<string, unknown> | null; usedMargin?: string; availableMargin?: string; equity?: string; marginLevelPercent?: string; }; }
 interface MarketAsset { id: string; symbol: string; name: string; category: string; currentPrice: number | null; marketCapRank: number | null; image?: string | null; }
@@ -126,7 +125,6 @@ export default function App() {
   const [positions, setPositions] = useState<PositionItem[]>([]);
   const [positionsError, setPositionsError] = useState(false);
   const [riskSummary, setRiskSummary] = useState<RiskSummary | null>(null);
-  const [riskAlerts, setRiskAlerts] = useState<RiskAlertItem[]>([]);
   const [riskError, setRiskError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [impersonation, setImpersonation] = useState<ImpersonationContext | null>(null);
@@ -172,6 +170,7 @@ export default function App() {
   useEffect(() => { try { if (chatConvId) sessionStorage.setItem('chatConvId', chatConvId); else sessionStorage.removeItem('chatConvId'); } catch {} }, [chatConvId]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const notificationsPanelRef = useRef<HTMLDivElement | null>(null);
   const [notifications, setNotifications] = useState<PortalNotification[]>([]);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const readNotificationIds = useRef<Set<string>>(new Set());
@@ -237,7 +236,7 @@ export default function App() {
   useEffect(() => {
     if (!user) return;
     const refreshRisk = async () => {
-      try { const result = await api.get<RiskSummary>('/risk/me'); setRiskSummary(result.data); const alertResult = await api.get<{ items: RiskAlertItem[] }>('/risk/alerts/me', { params: { page: 1, pageSize: 10 } }); setRiskAlerts(alertResult.data.items); setRiskError(false); } catch { setRiskError(true); }
+      try { const result = await api.get<RiskSummary>('/risk/me'); setRiskSummary(result.data); setRiskError(false); } catch { setRiskError(true); }
     };
     void refreshRisk();
     const timer = window.setInterval(() => void refreshRisk(), 60_000);
@@ -411,6 +410,19 @@ export default function App() {
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, [marketSearchOpen]);
+
+  // Cerrar el panel de notificaciones al tocar cualquier otra parte de la pantalla.
+  useEffect(() => {
+    if (!notificationsOpen) return;
+    const handler = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (notificationsPanelRef.current?.contains(target)) return;
+      if (target?.closest?.('[data-notifications-toggle]')) return;
+      setNotificationsOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [notificationsOpen]);
 
   async function sendChat() {
     if (!chatBody.trim()) return;
@@ -655,7 +667,6 @@ export default function App() {
                     <div className="portal-info-row"><span className="portal-info-label">Margin Level</span><strong className="portal-info-value">{riskSummary?.marginLevelPercent ? `${Number(riskSummary.marginLevelPercent).toLocaleString('es', { maximumFractionDigits: 2 })}%` : '—'}</strong></div>
                     <div className="portal-info-row"><span className="portal-info-label">Estado</span><strong className="portal-info-value">{account.account.status === 'ACTIVE' ? 'Activa' : account.account.status}</strong></div>
                   </div>
-                  {riskAlerts.length > 0 && <div className="portal-risk-alerts"><h3>Alertas recientes</h3>{riskAlerts.slice(0, 3).map((alert) => <p key={alert.id}>{alert.status === 'HEALTHY' ? 'Recuperación' : alert.status.replaceAll('_', ' ')} · {alert.marginLevelPercent ? `${alert.marginLevelPercent}%` : '—'} · {new Date(alert.occurredAt).toLocaleString('es')}</p>)}</div>}
                   {riskError && <p className="portal-panel-hint">No se pudo consultar el estado actualizado del margen.</p>}
                 </section>
               </div>
@@ -878,7 +889,7 @@ export default function App() {
           <div className="portal-logo-mark"><Activity size={18} aria-hidden="true" /></div>
           <div>
             <div className="portal-logo-text">NEXUSCHART</div>
-            <div className="portal-logo-sub">Client workspace</div>
+            <div className="portal-logo-sub">Workspace</div>
           </div>
         </div>
         <nav className="portal-nav" aria-label="Navegación del portal">
@@ -889,7 +900,7 @@ export default function App() {
               <span>{SECTION_NAMES[key]}</span>
             </button>;
           })}
-          <button type="button" className={`portal-nav-item ${notificationsOpen ? 'active' : ''}`} onClick={() => { setNotificationsOpen((v) => !v); setSidebarOpen(false); if (!notificationsOpen) { api.get<PortalNotification[]>('/notifications').then(({ data }) => applyNotifications(data)).catch(() => undefined); } }} aria-label="Notificaciones">
+          <button type="button" data-notifications-toggle className={`portal-nav-item ${notificationsOpen ? 'active' : ''}`} onClick={() => { setNotificationsOpen((v) => !v); setSidebarOpen(false); if (!notificationsOpen) { api.get<PortalNotification[]>('/notifications').then(({ data }) => applyNotifications(data)).catch(() => undefined); } }} aria-label="Notificaciones">
             <Bell size={17} aria-hidden="true" />
             <span>Notificaciones</span>
             {unreadNotifications > 0 && <span className="portal-nav-badge">{unreadNotifications}</span>}
@@ -932,7 +943,7 @@ export default function App() {
         </div>
         <div className="portal-content">{renderSection()}</div>
         {notificationsOpen && (
-          <div className="portal-notif-panel left">
+          <div className="portal-notif-panel left" ref={notificationsPanelRef}>
             <div className="portal-notif-header"><strong>Notificaciones</strong><button onClick={() => setNotificationsOpen(false)}>×</button></div>
             <div className="portal-notif-list">
               {notifications.map((n) => (
