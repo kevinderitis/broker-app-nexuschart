@@ -26,8 +26,13 @@ export default function CommunicationsPage() {
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const chatMessagesRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => { selectedIdRef.current = selectedId; }, [selectedId]);
-  useEffect(() => { if (messagesEndRef.current) messagesEndRef.current.scrollIntoView({ behavior: 'smooth' }); }, [threadMessages]);
+  useEffect(() => {
+    const el = chatMessagesRef.current;
+    if (!el) return;
+    requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
+  }, [threadMessages]);
 
   useEffect(() => {
     if (!selectedId) { setThreadMessages([]); setHasMore(false); return; }
@@ -126,7 +131,7 @@ export default function CommunicationsPage() {
                   <button className="secondary-button" onClick={() => changeStatus(selected.status === 'CLOSED' ? 'OPEN' : 'CLOSED')}>{selected.status === 'CLOSED' ? 'Reabrir' : 'Cerrar'}</button>
                 </div>
               </div>
-              <div className="chat-messages">
+              <div className="chat-messages" ref={chatMessagesRef}>
                 <div ref={messagesEndRef} />
                 {hasMore && <button className="secondary-button" disabled={loadingMore} onClick={async () => { if (!selectedId || !threadMessages.length) return; setLoadingMore(true); try { const before = threadMessages[0].createdAt; const { data } = await api.get<Message[]>(`/conversations/${selectedId}/messages`, { params: { limit: 10, before } }); setThreadMessages((prev) => [...data, ...prev]); setHasMore(data.length === 10); } finally { setLoadingMore(false); } }}>{loadingMore ? 'Cargando…' : 'Cargar más'}</button>}
                 {[

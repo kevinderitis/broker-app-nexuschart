@@ -431,3 +431,26 @@ aside.sidebar.collapsed ~ .crm-notif-panel { left: 76px !important; }
 .sidebar.collapsed .nav-item:hover::before,
 .sidebar.collapsed .nav-item:focus-visible::before { opacity: 1; visibility: visible; }
 .sidebar.collapsed .nav-badge { display: inline-flex !important; position: absolute; top: 4px; right: 4px; margin: 0 !important; min-width: 18px; height: 18px; z-index: 3; }
+
+/* CRM chat: container strictly fills section; internal scroll only; no whole-section jump */
+body { overflow: hidden; }
+.app-shell { height: 100dvh !important; min-height: 100dvh !important; }
+.main-area.chat-mode { display: flex !important; flex-direction: column !important; height: 100dvh !important; max-height: 100dvh !important; min-height: 0 !important; overflow: hidden !important; }
+.main-area.chat-mode .page-content { flex: 1 !important; min-height: 0 !important; width: 100% !important; height: 100% !important; max-width: none !important; max-height: 100% !important; margin: 0 !important; padding: 16px !important; overflow: hidden !important; box-sizing: border-box !important; display: flex !important; flex-direction: column !important; }
+.data-page.chat-page { flex: 1 !important; min-height: 0 !important; width: 100% !important; height: 100% !important; max-height: 100% !important; overflow: hidden !important; box-sizing: border-box !important; }
+.main-area.chat-mode .chat-layout,
+.data-page.chat-page .chat-layout { flex: 1 !important; width: 100% !important; height: 100% !important; max-height: 100% !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; box-sizing: border-box !important; }
+.chat-layout .chat-sidebar,
+.chat-layout .chat-thread { min-height: 0 !important; height: 100% !important; max-height: 100% !important; overflow: hidden !important; box-sizing: border-box !important; }
+.chat-thread { display: grid !important; grid-template-rows: auto minmax(0, 1fr) auto !important; }
+.chat-messages { min-height: 0 !important; max-height: none !important; height: 100% !important; overflow-y: auto !important; overflow-x: hidden !important; scroll-behavior: auto !important; }
+.chat-layout .chat-sidebar .chat-list { min-height: 0 !important; overflow-y: auto !important; }
+.chat-composer { flex: none !important; }
+@media (max-width: 900px) {
+  .main-area.chat-mode .page-content { padding: 12px !important; }
+  .main-area.chat-mode .chat-layout { min-height: 0 !important; }
+}
+@media (max-width: 620px) {
+  .main-area.chat-mode .page-content { padding: 10px !important; }
+  .main-area.chat-mode .chat-layout { min-height: 0 !important; }
+}
