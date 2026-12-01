@@ -601,6 +601,21 @@ export default function App() {
     }, []);
   const selectedMarketAsset = marketAssets.find((item) => item.id === marketAsset);
   const currentMarketPrice = marketPrice?.price ?? selectedMarketAsset?.currentPrice ?? null;
+  const filteredMarketAssets = marketAssets.filter((item) => {
+    const matchSearch = marketSearch === '' || item.symbol.toLowerCase().includes(marketSearch.toLowerCase()) || item.name.toLowerCase().includes(marketSearch.toLowerCase());
+    // Si hay búsqueda activa, mostrar resultados de todas las categorías; si no, filtrar por categoría seleccionada
+    const matchCategory = marketSearch !== '' || marketCategory === '' || item.category === marketCategory;
+    return matchSearch && matchCategory;
+  });
+
+  // Resetear mercado seleccionado cuando cambie categoría o búsqueda para que no quede seleccionado un instrumento que no está en la lista filtrada
+  useEffect(() => {
+    if (marketAsset && !filteredMarketAssets.find((a) => a.id === marketAsset)) {
+      const first = filteredMarketAssets[0];
+      if (first) setMarketAsset(first.id);
+    }
+  }, [marketCategory, marketSearch, filteredMarketAssets]);
+
   const currency = account?.account.currency ?? 'USD';
 
   const renderSection = () => {
@@ -684,8 +699,8 @@ export default function App() {
               </div>
               <header className="portal-market-instrument">
                 <label>Instrumento
-                  <select value={marketAsset} onChange={(event) => setMarketAsset(event.target.value)} disabled={marketAssets.length === 0 || marketLoading}>
-                    {marketAssets.map((item) => (
+                  <select value={marketAsset} onChange={(event) => setMarketAsset(event.target.value)} disabled={filteredMarketAssets.length === 0 || marketLoading}>
+                    {filteredMarketAssets.map((item) => (
                       <option key={item.id} value={item.id}>{item.symbol} · {item.name}</option>
                     ))}
                   </select>
