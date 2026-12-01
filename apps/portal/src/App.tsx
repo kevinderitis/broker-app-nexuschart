@@ -272,17 +272,45 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
-    api.get<MarketAsset[]>('/market/assets', { params: { limit: 25 } }).then(({ data }) => { if (!cancelled) setMarketAssets(data); }).catch(() => undefined);
+    api.get<MarketAsset[]>('/market/assets', { params: { limit: 100 } }).then(({ data }) => { if (!cancelled) setMarketAssets(data); }).catch(() => undefined);
     return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
     let cancelled = false;
-    api.get<MarketAsset[]>(('/market/instruments?category=' + marketCategory + '&query=' + encodeURIComponent(marketSearch) + '&limit=100')).then(({ data }) => {
-      if (!cancelled) setMarketAssets(data);
-    }).catch(() => undefined);
+    api.get<MarketAsset[]>('/market/instruments?category=Crypto&limit=100').then(({ data }) => { if (!cancelled) setMarketAssets(prev => [...prev, ...data.filter(d => !prev.find(p => p.id === d.id))]); }).catch(() => undefined);
     return () => { cancelled = true; };
-  }, [marketCategory, marketSearch]);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.get<MarketAsset[]>('/market/instruments?category=Forex&limit=100').then(({ data }) => { if (!cancelled) setMarketAssets(prev => [...prev, ...data.filter(d => !prev.find(p => p.id === d.id))]); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.get<MarketAsset[]>('/market/instruments?category=Stocks&limit=100').then(({ data }) => { if (!cancelled) setMarketAssets(prev => [...prev, ...data.filter(d => !prev.find(p => p.id === d.id))]); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.get<MarketAsset[]>('/market/instruments?category=ETFs&limit=100').then(({ data }) => { if (!cancelled) setMarketAssets(prev => [...prev, ...data.filter(d => !prev.find(p => p.id === d.id))]); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.get<MarketAsset[]>('/market/instruments?category=Indices&limit=100').then(({ data }) => { if (!cancelled) setMarketAssets(prev => [...prev, ...data.filter(d => !prev.find(p => p.id === d.id))]); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.get<MarketAsset[]>('/market/instruments?category=Precious%20Metals&limit=100').then(({ data }) => { if (!cancelled) setMarketAssets(prev => [...prev, ...data.filter(d => !prev.find(p => p.id === d.id))]); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
 
   const computeOrderValues = () => {
     const price = orderPanel.price;
