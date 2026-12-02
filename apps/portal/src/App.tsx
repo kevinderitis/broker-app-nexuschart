@@ -240,7 +240,7 @@ export default function App() {
     setUnreadNotifications(visible.filter((n) => n.status === 'UNREAD').length);
   };
   useEffect(() => { if (chatMessagesRef.current) chatMessagesRef.current.scrollTop = chatMessagesRef.current.scrollHeight; }, [chatMessages, chatOpen]);
-  useEffect(() => { if (!chatOpen) return; requestAnimationFrame(() => chatTextareaRef.current?.focus({ preventScroll: true })); }, [chatOpen]);
+  useEffect(() => { if (!chatOpen) return; chatTextareaRef.current?.focus({ preventScroll: true }); }, [chatOpen]);
   useEffect(() => { chatConvIdRef.current = chatConvId; }, [chatConvId]);
   const [chatSending, setChatSending] = useState(false);
   const chatSocketRef = useRef<Socket | null>(null);
