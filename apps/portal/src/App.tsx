@@ -255,9 +255,15 @@ export default function App() {
     setChatConvId(null);
     setChatMessages([]);
     requestAnimationFrame(() => {
-      window.scrollTo(0, 0);
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      if (document.scrollingElement) { document.scrollingElement.scrollTop = 0; document.scrollingElement.scrollLeft = 0; }
       document.documentElement.scrollTop = 0;
+      document.documentElement.scrollLeft = 0;
       document.body.scrollTop = 0;
+      document.body.scrollLeft = 0;
+      document.querySelector('.portal-main')?.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      document.querySelector('.portal-content')?.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      document.querySelector('.portal-chat-panel')?.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     });
   }
 
