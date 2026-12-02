@@ -1117,7 +1117,7 @@ export default function App() {
         )}
       </main>
       <div className="portal-chat-widget">
-        <button className="portal-chat-toggle" onClick={() => { setChatOpen((v) => { const next = !v; if (next) { api.get<Array<{ id: string; subject: string; status: string; unreadForCustomer?: number }>>('/conversations').then(({ data }) => { const latest = data.find((c) => c.status !== 'CLOSED') ?? null; setChatConvId(latest?.id ?? null); setChatMessages([]); setHasMoreMessages(false); if (!latest) setUnreadCount(0); }).catch(() => undefined); } return next; }); }} aria-label="Chat de soporte">💬{unreadCount > 0 && <span className="portal-chat-badge">{unreadCount}</span>}</button>
+        <button className="portal-chat-toggle" onClick={() => { if (chatOpen) { closeChat(); return; } api.get<Array<{ id: string; subject: string; status: string; unreadForCustomer?: number }>>('/conversations').then(({ data }) => { const latest = data.find((c) => c.status !== 'CLOSED') ?? null; setChatConvId(latest?.id ?? null); setChatMessages([]); setHasMoreMessages(false); if (!latest) setUnreadCount(0); }).catch(() => undefined); setChatOpen(true); }} aria-label="Chat de soporte">💬{unreadCount > 0 && <span className="portal-chat-badge">{unreadCount}</span>}</button>
         {chatOpen && (
           <div className="portal-chat-panel">
             <div className="portal-chat-header">
