@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PWA input test</title>
+</head>
+<body>
+<label>Prueba<input id="test" type="text" autocomplete="off"></label>
+<script>
+document.getElementById('test').addEventListener('click', () => console.log('CLICKED'));
+document.getElementById('test').addEventListener('focus', () => console.log('FOCUSED'));
+document.getElementById('test').addEventListener('blur', () => console.log('BLURRED'));
+</script>
+</body>
+</html>
