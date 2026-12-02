@@ -249,6 +249,18 @@ export default function App() {
   useEffect(() => { if (user && (section === 'trades' || section === 'deposits')) void refreshMovements(); }, [section, user]);
   const [clock, setClock] = useState('');
 
+  function closeChat() {
+    chatTextareaRef.current?.blur();
+    setChatOpen(false);
+    setChatConvId(null);
+    setChatMessages([]);
+    requestAnimationFrame(() => {
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    });
+  }
+
   useEffect(() => {
     let cancelled = false;
     const finish = () => { if (!cancelled) setLoading(false); };
@@ -1104,7 +1116,7 @@ export default function App() {
           <div className="portal-chat-panel">
             <div className="portal-chat-header">
               <strong>Soporte</strong>
-              <button onClick={() => { setChatOpen(false); setChatConvId(null); setChatMessages([]); }}>×</button>
+              <button onClick={closeChat}>×</button>
             </div>
             <div className="portal-chat-messages" ref={chatMessagesRef} onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop === 0 && hasMoreMessages && !loadingMoreMessages && chatMessages.length > 0) { setLoadingMoreMessages(true); const before = chatMessages[0].createdAt; api.get<Array<{ id: string; senderRole: string; body: string; createdAt: string; internal: boolean }>>(`/conversations/${chatConvId}/messages`, { params: { limit: 10, before } }).then(({ data }) => { if (data.length) { const prevHeight = chatMessagesRef.current?.scrollHeight ?? 0; setChatMessages((cur) => [...data, ...cur]); setHasMoreMessages(data.length === 10); requestAnimationFrame(() => { if (chatMessagesRef.current) chatMessagesRef.current.scrollTop = chatMessagesRef.current.scrollHeight - prevHeight; }); } else { setHasMoreMessages(false); } }).finally(() => setLoadingMoreMessages(false)); } }}>
               {chatMessages.map((m) => (
