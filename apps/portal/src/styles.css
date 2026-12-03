@@ -717,26 +717,6 @@ input:not([disabled]):not([readonly]),
 textarea:not([disabled]):not([readonly]),
 [contenteditable="true"] { cursor: text !important; }
 
-/* Móvil: el portal solo se usa en horizontal (el manifest bloquea la orientación al instalar). */
-@media (max-width: 760px) and (orientation: portrait) {
-  body::after {
-    content: "Gira tu dispositivo para continuar\A El portal se usa en horizontal";
-    position: fixed;
-    inset: 0;
-    z-index: 9999;
-    display: grid;
-    place-content: center;
-    padding: 32px;
-    white-space: pre-line;
-    text-align: center;
-    font-size: 16px;
-    font-weight: 600;
-    line-height: 1.6;
-    color: #e6ebf4;
-    background: #0b0e11;
-  }
-}
-
 /* Ticket de orden inline: derecha en desktop, debajo del gráfico en tablet con espacio. */
 .portal-market-workspace,
 .portal-market-chart { min-width: 0; }
