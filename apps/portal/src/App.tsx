@@ -187,13 +187,23 @@ export default function App() {
   const [dashboardPositionsVisible, setDashboardPositionsVisible] = useState(false);
   const dashboardSectionRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    const checkWidth = () => {
-      if (isTabletWidth()) {
-        setSidebarCollapsed(true);
-        setSidebarOpen(false);
-      }
+    // En tablet el sidebar siempre arranca colapsado y se vuelve a colapsar al girar la pantalla.
+    const tabletQuery = window.matchMedia('(min-width: 761px) and (max-width: 1376px)');
+    const collapseForTablet = () => {
+      if (!tabletQuery.matches) return;
+      setSidebarCollapsed(true);
+      setSidebarOpen(false);
     };
-    checkWidth();
+    collapseForTablet();
+    tabletQuery.addEventListener('change', collapseForTablet);
+    window.addEventListener('orientationchange', collapseForTablet);
+    const orientation = window.screen?.orientation;
+    orientation?.addEventListener?.('change', collapseForTablet);
+    return () => {
+      tabletQuery.removeEventListener('change', collapseForTablet);
+      window.removeEventListener('orientationchange', collapseForTablet);
+      orientation?.removeEventListener?.('change', collapseForTablet);
+    };
   }, []);
   useLayoutEffect(() => {
     if (section !== 'dashboard') return;
