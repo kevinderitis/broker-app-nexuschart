@@ -758,7 +758,7 @@ textarea:not([disabled]):not([readonly]),
   .portal-order-ticket-actions .portal-btn-sell { flex: 1 1 0; min-width: 0; padding: 9px 10px; border-radius: 6px; font-size: 11px; letter-spacing: .05em; }
 }
 
-/* Tablet sin ticket inline (landscape o poca altura): sin recorte y controles compactos. */
+/* Tablet con poca altura: sin recorte y contenido desplazable. */
 @media (min-width: 761px) and (max-width: 1376px) and (max-height: 899px) {
   .portal-market-section { height: auto; min-height: 100%; overflow: visible; }
   .portal-market-header { display: none !important; }
@@ -766,6 +766,28 @@ textarea:not([disabled]):not([readonly]),
   .portal-market-actions-bottom { padding: 10px 16px 12px; gap: 10px; }
   .portal-market-actions-bottom .portal-btn-buy,
   .portal-market-actions-bottom .portal-btn-sell { min-width: 96px; padding: 7px 16px; font-size: 10px; border-radius: 6px; }
+}
+
+/* Tablet con poca altura (ej. iPad 4 1024x768 horizontal): formulario a la derecha del gráfico. */
+@media (min-width: 761px) and (max-width: 1376px) and (max-height: 799px) {
+  .portal-market-section { height: auto; min-height: 100%; overflow: visible; }
+  .portal-market-workspace { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
+  .portal-market-chart { display: flex; flex-direction: column; }
+  .portal-market-chart .price-chart-frame { height: clamp(300px, calc(100dvh - 330px), 430px); }
+
+  .portal-order-ticket {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border-left: 1px solid #202d3d;
+    background: #111a28;
+  }
+  .portal-order-ticket-body { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 14px; }
+  .portal-order-ticket .portal-order-row { gap: 8px; }
+  .portal-order-ticket .portal-order-summary { padding: 9px 10px; gap: 6px; }
+  .portal-order-ticket-actions { padding: 0 14px 14px; margin-top: auto; }
+  .portal-order-ticket-actions .portal-btn-buy,
+  .portal-order-ticket-actions .portal-btn-sell { flex: 1 1 0; min-width: 0; padding: 8px 8px; border-radius: 6px; font-size: 10px; }
 }
 
 @media (min-width: 761px) and (max-width: 1376px) and (min-height: 800px) {

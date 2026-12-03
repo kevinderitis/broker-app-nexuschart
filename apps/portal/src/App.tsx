@@ -160,10 +160,9 @@ export default function App() {
   const [marketSearch, setMarketSearch] = useState('');
   const [marketSearchOpen, setMarketSearchOpen] = useState(false);
   const marketSearchRef = useRef<HTMLDivElement | null>(null);
-  // Desktop: ticket a la derecha. Tablet vertical con espacio: ticket debajo del gráfico.
-  const isDesktop = useMediaQuery('(min-width: 1377px)');
-  const isTabletInline = useMediaQuery('(min-width: 761px) and (max-width: 1376px) and (min-height: 800px)');
-  const inlineOrderTicket = isDesktop || isTabletInline;
+  // El ticket de orden inline existe en desktop y tablet; en mobile se usa el modal con botones.
+  const isMobile = useMediaQuery('(max-width: 760px)');
+  const inlineOrderTicket = !isMobile;
 
   const [orderPanel, setOrderPanel] = useState<OrderPanelState>({
     open: false, instrumentId: '', symbol: '', name: '', price: null, category: '', direction: 'BUY',
@@ -502,7 +501,7 @@ export default function App() {
     });
   }, [inlineOrderTicket, marketAsset, marketAssets, marketPrice]);
 
-  // Sin ticket inline (tablet horizontal/móvil) no debe reaparecer como modal abierto al cambiar de tamaño.
+  // En mobile no debe reaparecer el modal abierto al cambiar de tamaño.
   useEffect(() => {
     if (inlineOrderTicket) return;
     setOrderPanel(prev => (prev.open ? { ...prev, open: false } : prev));
@@ -730,7 +729,7 @@ export default function App() {
       stopLoss: orderPanel.stopLoss || null, takeProfit: orderPanel.takeProfit || null,
       requiredMargin: orderPanel.requiredMargin, availableMargin: orderPanel.availableMargin,
       exposure: orderPanel.exposure, fees: orderPanel.fees }));
-    // Con ticket inline permanece visible; en tablet horizontal/móvil se cierra el modal.
+    // Con ticket inline permanece visible; en mobile se cierra el modal.
     setOrderPanel(prev => ({ ...prev, open: !inlineOrderTicket, direction }));
   }
 
