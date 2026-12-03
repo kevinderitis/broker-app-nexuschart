@@ -162,7 +162,7 @@ export default function App() {
   const marketSearchRef = useRef<HTMLDivElement | null>(null);
   // Desktop: ticket a la derecha. Tablet vertical con espacio: ticket debajo del gráfico.
   const isDesktop = useMediaQuery('(min-width: 1377px)');
-  const isTabletInline = useMediaQuery('(min-width: 761px) and (max-width: 1376px) and (min-height: 900px)');
+  const isTabletInline = useMediaQuery('(min-width: 761px) and (max-width: 1376px) and (min-height: 800px)');
   const inlineOrderTicket = isDesktop || isTabletInline;
 
   const [orderPanel, setOrderPanel] = useState<OrderPanelState>({
@@ -184,6 +184,7 @@ export default function App() {
   const isTabletWidth = () => window.innerWidth >= 761 && window.innerWidth <= 1376;
   const [sidebarCollapsed, setSidebarCollapsed] = useState(isTabletWidth);
   const [portalRowsPerPage, setPortalRowsPerPage] = useState(2);
+  const [dashboardPositionsVisible, setDashboardPositionsVisible] = useState(false);
   const dashboardSectionRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const checkWidth = () => {
@@ -195,26 +196,37 @@ export default function App() {
     checkWidth();
   }, []);
   useLayoutEffect(() => {
+    if (section !== 'dashboard') return;
     const el = dashboardSectionRef.current;
     if (!el) return;
     const ROW_HEIGHT = 46;
     const TABLE_HEADER = 37;
     const PANEL_HEADER = 48;
+    // Incluye el margen inferior de la grilla + margen superior del panel y el espacio inferior.
+    const POSITIONS_GAP = 15 + 12;
     const BOTTOM_GUTTER = 32;
     const computeRows = () => {
-      const positions = el.querySelector<HTMLElement>('.portal-dashboard-positions');
-      if (!positions) { setPortalRowsPerPage(2); return; }
+      // Medir contra la grilla superior: si no queda alto para el panel, no se muestra en el dashboard.
+      const grid = el.querySelector<HTMLElement>('.portal-dashboard-grid');
+      if (!grid) { setDashboardPositionsVisible(false); return; }
       const sectionRect = el.getBoundingClientRect();
-      const positionsRect = positions.getBoundingClientRect();
+      const gridRect = grid.getBoundingClientRect();
       const sectionBottom = Math.min(sectionRect.bottom, window.innerHeight - BOTTOM_GUTTER);
-      const available = sectionBottom - positionsRect.top;
-      const rows = Math.floor((available - PANEL_HEADER - TABLE_HEADER - BOTTOM_GUTTER) / ROW_HEIGHT);
-      setPortalRowsPerPage(Math.max(2, rows));
+      const available = sectionBottom - gridRect.bottom - POSITIONS_GAP - BOTTOM_GUTTER;
+      if (available < PANEL_HEADER + TABLE_HEADER + ROW_HEIGHT) {
+        setDashboardPositionsVisible(false);
+        return;
+      }
+      const rows = Math.floor((available - PANEL_HEADER - TABLE_HEADER) / ROW_HEIGHT);
+      setPortalRowsPerPage(Math.max(1, rows));
+      setDashboardPositionsVisible(true);
     };
     let raf = 0;
     const frame = () => { window.cancelAnimationFrame(raf); raf = window.requestAnimationFrame(computeRows); };
     const observer = new ResizeObserver(frame);
     observer.observe(el);
+    const gridEl = el.querySelector<HTMLElement>('.portal-dashboard-grid');
+    if (gridEl) observer.observe(gridEl);
     window.addEventListener('resize', frame);
     frame();
     return () => {
@@ -222,7 +234,7 @@ export default function App() {
       window.cancelAnimationFrame(raf);
       window.removeEventListener('resize', frame);
     };
-  }, []);
+  }, [section, accountLoading, positions.length]);
   useEffect(() => {
     if (!userMenuOpen) return;
     const handler = (event: MouseEvent) => {
@@ -855,12 +867,14 @@ export default function App() {
                 </section>
               </div>
 
-              <section className="portal-panel portal-dashboard-positions">
-                <header className="portal-panel-header"><h2 className="portal-panel-title">Open Positions</h2><button className="portal-tab-btn" onClick={() => setSection('positions')}>Ver todas →</button></header>
-                {positionsError ? <p className="portal-panel-hint">No se pudo cargar el historial de posiciones.</p> : openPositions.length ? <div className="portal-table-scroll"><table className="portal-table"><thead><tr><th>Instrumento</th><th>Tipo</th><th>Volumen</th><th>Entrada</th><th>Precio actual</th><th>Stop Loss</th><th>Take Profit</th><th>P&amp;L</th></tr></thead><tbody>
-                  {openPositions.slice(0, portalRowsPerPage).map((position) => <tr key={position.id}><td className="primary">{position.symbol}</td><td><span className={`portal-badge ${position.side === 'LONG' ? 'portal-badge-buy' : 'portal-badge-sell'}`}>{position.side}</span></td><td className="mono">{position.volume} · {position.leverage}×</td><td className="mono">{formatPrice(position.entryPrice)}</td><td className="mono">{formatPrice(position.currentPrice)}</td><td className="mono">{formatPrice(position.stopLoss)}</td><td className="mono">{formatPrice(position.takeProfit)}</td><td className={Number(position.pnl) >= 0 ? 'pos' : 'neg'}>{formatMoney(position.pnl, position.currency ?? currency)}</td></tr>)}
-                </tbody></table></div> : <p className="portal-panel-hint">No hay posiciones abiertas.</p>}
-              </section>
+              {dashboardPositionsVisible && (
+                <section className="portal-panel portal-dashboard-positions">
+                  <header className="portal-panel-header"><h2 className="portal-panel-title">Open Positions</h2><button className="portal-tab-btn" onClick={() => setSection('positions')}>Ver todas →</button></header>
+                  {positionsError ? <p className="portal-panel-hint">No se pudo cargar el historial de posiciones.</p> : openPositions.length ? <div className="portal-table-scroll"><table className="portal-table"><thead><tr><th>Instrumento</th><th>Tipo</th><th>Volumen</th><th>Entrada</th><th>Precio actual</th><th>Stop Loss</th><th>Take Profit</th><th>P&amp;L</th></tr></thead><tbody>
+                    {openPositions.slice(0, portalRowsPerPage).map((position) => <tr key={position.id}><td className="primary">{position.symbol}</td><td><span className={`portal-badge ${position.side === 'LONG' ? 'portal-badge-buy' : 'portal-badge-sell'}`}>{position.side}</span></td><td className="mono">{position.volume} · {position.leverage}×</td><td className="mono">{formatPrice(position.entryPrice)}</td><td className="mono">{formatPrice(position.currentPrice)}</td><td className="mono">{formatPrice(position.stopLoss)}</td><td className="mono">{formatPrice(position.takeProfit)}</td><td className={Number(position.pnl) >= 0 ? 'pos' : 'neg'}>{formatMoney(position.pnl, position.currency ?? currency)}</td></tr>)}
+                  </tbody></table></div> : <p className="portal-panel-hint">No hay posiciones abiertas.</p>}
+                </section>
+              )}
             </>}
           </div>
         );

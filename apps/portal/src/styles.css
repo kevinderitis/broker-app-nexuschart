@@ -778,9 +778,20 @@ textarea:not([disabled]):not([readonly]),
   .portal-order-ticket-actions .portal-btn-sell { flex: 1 1 0; min-width: 0; padding: 9px 10px; border-radius: 6px; font-size: 11px; letter-spacing: .05em; }
 }
 
-@media (min-width: 761px) and (max-width: 1376px) and (min-height: 900px) {
+/* Tablet sin ticket inline (landscape o poca altura): sin recorte y controles compactos. */
+@media (min-width: 761px) and (max-width: 1376px) and (max-height: 899px) {
+  .portal-market-section { height: auto; min-height: 100%; overflow: visible; }
+  .portal-market-header { display: none !important; }
+  .portal-market-chart .price-chart-frame { height: clamp(220px, calc(100dvh - 440px), 380px); }
+  .portal-market-actions-bottom { padding: 10px 16px 12px; gap: 10px; }
+  .portal-market-actions-bottom .portal-btn-buy,
+  .portal-market-actions-bottom .portal-btn-sell { min-width: 96px; padding: 7px 16px; font-size: 10px; border-radius: 6px; }
+}
+
+@media (min-width: 761px) and (max-width: 1376px) and (min-height: 800px) {
   .portal-market-section { height: auto; min-height: 100%; overflow: visible; }
   .portal-market-workspace { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .portal-market-chart .price-chart-frame { height: clamp(240px, calc(100dvh - 478px), 520px); }
 
   .portal-order-ticket {
     display: grid;
