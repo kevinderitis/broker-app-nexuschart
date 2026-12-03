@@ -3,7 +3,7 @@ import { ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsMongoId, IsOp
 
 export class CreateStaffDto {
   @IsEmail() @MaxLength(254) email!: string;
-  @IsString() @Length(12, 128) temporaryPassword!: string;
+  @IsString() @Length(8, 128) temporaryPassword!: string;
   @IsString() @Length(1, 80) firstName!: string;
   @IsString() @Length(1, 80) lastName!: string;
   @IsIn(['TEAM_LEADER', 'OPERATOR']) role!: 'TEAM_LEADER' | 'OPERATOR';

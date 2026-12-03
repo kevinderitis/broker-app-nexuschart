@@ -173,6 +173,10 @@ export class LedgerService {
     if (after < 0n && type !== 'REALIZED_PNL') throw new UnprocessableEntityException('Saldo insuficiente');
     account.balance = Types.Decimal128.fromString(this.formatAmount(after));
     account.balanceUpdatedAt = new Date();
+    // Mantener la proyección de margen libre alineada con el saldo del ledger.
+    const usedMargin = this.parseAmount(account.usedMargin?.toString() ?? '0');
+    const freeMargin = after - usedMargin;
+    account.availableMargin = Types.Decimal128.fromString(this.formatAmount(freeMargin > 0n ? freeMargin : 0n));
     await account.save({ session });
     const [entry] = await this.entries.create([{
       accountId: account._id, accountNumber: account.accountNumber, type, direction,

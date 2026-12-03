@@ -27,7 +27,7 @@ export class CreateAccountLevelDto {
 
 export class CreateCustomerDto {
   @IsEmail() @MaxLength(254) email!: string;
-  @IsString() @Length(12, 128) temporaryPassword!: string;
+  @IsString() @Length(8, 128) temporaryPassword!: string;
   @IsString() @Length(1, 80) firstName!: string;
   @IsString() @Length(1, 80) lastName!: string;
   @IsOptional() @IsString() @MaxLength(40) phone?: string;
@@ -52,8 +52,8 @@ export class UpdateCustomerProfileDto {
 }
 
 export class ChangeCustomerPasswordDto {
-  @IsString() @Length(12, 128) password!: string;
-  @IsString() @Length(12, 128) confirmPassword!: string;
+  @IsString() @Length(8, 128) password!: string;
+  @IsString() @Length(8, 128) confirmPassword!: string;
 }
 
 export class UpdateCustomerStatusDto {
