@@ -712,3 +712,39 @@ textarea,
 input:not([disabled]):not([readonly]),
 textarea:not([disabled]):not([readonly]),
 [contenteditable="true"] { cursor: text !important; }
+
+/* App shell: siempre exactamente al tamaño visible (iPad/tablet incluido).
+   El scroll vive solo dentro de .portal-content; nunca en html/body ni en el sidebar. */
+html,
+body,
+#root { height: 100%; min-height: 0; }
+
+html,
+body { overflow: hidden; }
+
+body { overscroll-behavior: none; }
+
+.portal-shell {
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  min-height: 0 !important;
+  overflow: hidden;
+}
+
+.portal-sidebar {
+  height: 100%;
+  max-height: 100dvh;
+  min-height: 0;
+}
+
+.portal-main {
+  height: 100%;
+  max-height: 100dvh;
+  min-height: 0;
+}
+
+.portal-content {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
