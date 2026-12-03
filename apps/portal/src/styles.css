@@ -275,6 +275,10 @@ select::-ms-expand { display: none; }
 .portal-order-field label { font-size: 10px; color: #7f8da1; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
 .portal-order-field span { font-size: 13px; color: #dce5ef; }
 .portal-order-field input, .portal-order-field select { width: 100%; min-height: 36px; border: 1px solid #2a2e39; border-radius: 6px; background: #1e222d; color: #e8edf6; padding: 0 10px; font: inherit; }
+/* Sin flechas de incremento/decremento en volumen, apalancamiento, SL y TP. */
+.portal-order-field input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
+.portal-order-field input[type="number"]::-webkit-outer-spin-button,
+.portal-order-field input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .portal-order-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .portal-order-summary { border: 1px solid #2a2e39; border-radius: 8px; background: #1e222d; padding: 12px; display: grid; gap: 8px; }
 .portal-summary-row { display: flex; justify-content: space-between; font-size: 12px; }
@@ -712,6 +716,102 @@ textarea,
 input:not([disabled]):not([readonly]),
 textarea:not([disabled]):not([readonly]),
 [contenteditable="true"] { cursor: text !important; }
+
+/* Móvil: el portal solo se usa en horizontal (el manifest bloquea la orientación al instalar). */
+@media (max-width: 760px) and (orientation: portrait) {
+  body::after {
+    content: "Gira tu dispositivo para continuar\A El portal se usa en horizontal";
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: grid;
+    place-content: center;
+    padding: 32px;
+    white-space: pre-line;
+    text-align: center;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.6;
+    color: #e6ebf4;
+    background: #0b0e11;
+  }
+}
+
+/* Ticket de orden inline: derecha en desktop, debajo del gráfico en tablet con espacio. */
+.portal-market-workspace,
+.portal-market-chart { min-width: 0; }
+.portal-order-ticket { display: none; }
+.portal-order-ticket-body { display: grid; gap: 12px; padding: 14px 16px 16px; }
+.portal-order-ticket .portal-order-field { gap: 5px; }
+.portal-order-ticket .portal-order-field label { font-size: 9px; }
+.portal-order-optional { margin-left: 4px; font-size: 8px; font-weight: 500; letter-spacing: 0; text-transform: none; color: #6f8095; }
+.portal-order-ticket .portal-order-field input,
+.portal-order-ticket .portal-order-field select { min-height: 34px; font-size: 11px; }
+.portal-order-static { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #dce5ef; }
+.portal-order-price { font-size: 14px; font-weight: 700; color: #eaf1f9; font-variant-numeric: tabular-nums; }
+.portal-order-ticket .portal-order-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.portal-order-ticket .portal-order-summary { padding: 10px 12px; gap: 7px; }
+.portal-order-ticket .portal-summary-row { font-size: 11px; }
+.portal-order-ticket .portal-error { margin: 0; }
+.portal-order-ticket-actions { display: flex; gap: 10px; }
+
+@media (min-width: 1377px) {
+  .portal-market-section { height: auto; min-height: 100%; overflow: visible; }
+  .portal-market-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: start;
+  }
+  .portal-market-chart { display: flex; flex-direction: column; }
+  /* Alto fijo: escribir volumen no debe redimensionar el gráfico. */
+  .portal-market-chart .price-chart-frame { flex: none; height: clamp(420px, 52vh, 560px); min-height: 0; }
+
+  .portal-order-ticket {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border-left: 1px solid #202d3d;
+    background: #111a28;
+  }
+  .portal-order-ticket-actions { padding: 0 16px 16px; margin-top: auto; }
+  .portal-order-ticket-actions .portal-btn-buy,
+  .portal-order-ticket-actions .portal-btn-sell { flex: 1 1 0; min-width: 0; padding: 9px 10px; border-radius: 6px; font-size: 11px; letter-spacing: .05em; }
+}
+
+@media (min-width: 761px) and (max-width: 1376px) and (min-height: 900px) {
+  .portal-market-section { height: auto; min-height: 100%; overflow: visible; }
+  .portal-market-workspace { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+
+  .portal-order-ticket {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 82px;
+    grid-template-areas: "body actions";
+    min-width: 0;
+    border-top: 1px solid #202d3d;
+    background: #111a28;
+  }
+  .portal-order-ticket-body {
+    grid-area: body;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 12px;
+    padding: 14px 16px;
+    align-content: start;
+  }
+  .portal-order-ticket .portal-order-row { display: contents; }
+  .portal-order-ticket .portal-order-summary { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 8px 10px; }
+  .portal-order-ticket .portal-summary-row { flex: 1 1 auto; gap: 10px; }
+  .portal-order-ticket .portal-error { grid-column: 1 / -1; }
+  .portal-order-ticket-actions {
+    grid-area: actions;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    padding: 14px 12px;
+    border-left: 1px solid #202d3d;
+  }
+  .portal-order-ticket-actions .portal-btn-buy,
+  .portal-order-ticket-actions .portal-btn-sell { flex: 0 0 auto; width: 100%; min-width: 0; padding: 8px 6px; border-radius: 6px; font-size: 10px; letter-spacing: .04em; }
+}
 
 /* App shell: siempre exactamente al tamaño visible (iPad/tablet incluido).
    El scroll vive solo dentro de .portal-content; nunca en html/body ni en el sidebar. */

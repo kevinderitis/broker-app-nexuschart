@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nexuschart-portal-v2';
+const CACHE_NAME = 'nexuschart-portal-v3';
 const APP_SHELL = [
   '/',
   '/index.html',

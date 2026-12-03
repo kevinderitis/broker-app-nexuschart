@@ -7,7 +7,7 @@
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
-  "orientation": "any",
+  "orientation": "landscape",
   "lang": "es",
   "background_color": "#0b0e11",
   "theme_color": "#0b0e11",

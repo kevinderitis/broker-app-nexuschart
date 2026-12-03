@@ -109,6 +109,18 @@ function readStoredImpersonation(): { token: string; context: ImpersonationConte
 }
 function clearStoredImpersonation() { try { sessionStorage.removeItem(IMPERSONATION_KEY); } catch { /* ignore */ } }
 
+function useMediaQuery(query: string) {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const update = () => setMatches(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, [query]);
+  return matches;
+}
+
 const PENDING_ACCOUNT_MESSAGE = 'La creación de tu cuenta está en proceso y todavía no hay una cuenta creada. Contacta a tu representante para obtener ayuda o habla por el chat de soporte.';
 
 function requestErrorMessage(error: unknown) {
@@ -148,6 +160,10 @@ export default function App() {
   const [marketSearch, setMarketSearch] = useState('');
   const [marketSearchOpen, setMarketSearchOpen] = useState(false);
   const marketSearchRef = useRef<HTMLDivElement | null>(null);
+  // Desktop: ticket a la derecha. Tablet vertical con espacio: ticket debajo del gráfico.
+  const isDesktop = useMediaQuery('(min-width: 1377px)');
+  const isTabletInline = useMediaQuery('(min-width: 761px) and (max-width: 1376px) and (min-height: 900px)');
+  const inlineOrderTicket = isDesktop || isTabletInline;
 
   const [orderPanel, setOrderPanel] = useState<OrderPanelState>({
     open: false, instrumentId: '', symbol: '', name: '', price: null, category: '', direction: 'BUY',
@@ -437,6 +453,39 @@ export default function App() {
     void computeOrderValues();
   }, [orderPanel.price, orderPanel.volume, orderPanel.leverage, account]);
 
+  // Desktop/tablet con espacio: el ticket de orden sigue siempre al instrumento activo.
+  useEffect(() => {
+    if (!inlineOrderTicket) return;
+    const asset = marketAssets.find((item) => item.id === marketAsset);
+    if (!asset) return;
+    // Ignorar una cotización que todavía pertenece al instrumento anterior.
+    const reference = marketPrice?.id === asset.id ? marketPrice.price : asset.currentPrice ?? null;
+    setOrderPanel(prev => {
+      const sameInstrument = prev.instrumentId === asset.id;
+      const nextPrice = sameInstrument ? reference ?? prev.price : reference;
+      if (sameInstrument && prev.symbol === asset.symbol && prev.name === asset.name && prev.category === asset.category && prev.price === nextPrice) return prev;
+      return {
+        ...prev,
+        open: true,
+        instrumentId: asset.id,
+        symbol: asset.symbol,
+        name: asset.name,
+        category: asset.category,
+        price: nextPrice,
+        ...(sameInstrument ? {} : {
+          orderType: 'MARKET', volume: '', leverage: '1', stopLoss: '', takeProfit: '', triggerPrice: '',
+          requiredMargin: null, availableMargin: null, exposure: null, fees: null, computing: false, error: null,
+        }),
+      };
+    });
+  }, [inlineOrderTicket, marketAsset, marketAssets, marketPrice]);
+
+  // Sin ticket inline (tablet horizontal/móvil) no debe reaparecer como modal abierto al cambiar de tamaño.
+  useEffect(() => {
+    if (inlineOrderTicket) return;
+    setOrderPanel(prev => (prev.open ? { ...prev, open: false } : prev));
+  }, [inlineOrderTicket]);
+
   useEffect(() => {
     let cancelled = false;
     if (!marketAsset) { setMarketOhlc(null); setMarketLoading(false); setMarketError(false); return; }
@@ -625,13 +674,15 @@ export default function App() {
     setOrderConfirm({ open: false, instrumentId: '', symbol: '', name: '', direction: 'BUY', openingAction: 'BUY', orderType: 'MARKET', volume: '', leverage: '', entryPrice: null, triggerPrice: null, stopLoss: null, takeProfit: null, requiredMargin: null, availableMargin: null, exposure: null, fees: null, computing: false, submitting: false, error: null });
   }
 
-  async function submitOrder() {
+  async function submitOrder(directionOverride?: 'BUY' | 'SELL') {
+    const direction = directionOverride ?? orderPanel.direction;
     console.log('[submitOrder] Iniciando', {
       instrumentId: orderPanel.instrumentId,
       symbol: orderPanel.symbol,
       volume: orderPanel.volume,
       leverage: orderPanel.leverage,
       orderType: orderPanel.orderType,
+      direction,
       accountId: account?.account?.id,
     });
 
@@ -640,22 +691,25 @@ export default function App() {
       return;
     }
     // Refrescar precio de mercado justo antes de crear la orden
+    let referencePrice = orderPanel.price;
     try {
       const { data } = await api.get<MarketPrice[]>('/market/price', { params: { ids: orderPanel.instrumentId } });
       if (data?.[0]?.price != null) {
-        setOrderPanel(prev => ({ ...prev, price: data[0].price }));
+        referencePrice = data[0].price;
+        setOrderPanel(prev => ({ ...prev, price: referencePrice }));
       }
     } catch { /* ignorar, se usa el precio en caché */ }
     setOrderConfirm(prev => ({ ...prev, submitting: false, error: null, open: true,
       instrumentId: orderPanel.instrumentId, symbol: orderPanel.symbol, name: orderPanel.name,
-      direction: orderPanel.direction, openingAction: orderPanel.direction,
+      direction, openingAction: direction,
       orderType: orderPanel.orderType, volume: orderPanel.volume, leverage: orderPanel.leverage,
-      entryPrice: orderPanel.orderType === 'MARKET' ? String(orderPanel.price) : null,
+      entryPrice: orderPanel.orderType === 'MARKET' ? String(referencePrice) : null,
       triggerPrice: orderPanel.orderType !== 'MARKET' ? orderPanel.triggerPrice || null : null,
       stopLoss: orderPanel.stopLoss || null, takeProfit: orderPanel.takeProfit || null,
       requiredMargin: orderPanel.requiredMargin, availableMargin: orderPanel.availableMargin,
       exposure: orderPanel.exposure, fees: orderPanel.fees }));
-    setOrderPanel(prev => ({ ...prev, open: false }));
+    // Con ticket inline permanece visible; en tablet horizontal/móvil se cierra el modal.
+    setOrderPanel(prev => ({ ...prev, open: !inlineOrderTicket, direction }));
   }
 
     async function confirmOrder() {
@@ -906,25 +960,71 @@ export default function App() {
                   </div>
                 )}
               </header>
-              <div className="portal-market-toolbar">
-                <div className="portal-periods" role="group" aria-label="Período del gráfico">
-                  {[{ label: '24H', days: '1' }, { label: '7D', days: '7' }, { label: '14D', days: '14' }, { label: '30D', days: '30' }, { label: '90D', days: '90' }, { label: '1Y', days: '365' }].map((period) => (
-                    <button key={period.days} type="button" className={marketDays === period.days ? 'active' : ''} aria-pressed={marketDays === period.days} onClick={() => setMarketDays(period.days)}>{period.label}</button>
-                  ))}
+              <div className="portal-market-workspace">
+                <div className="portal-market-chart">
+                  <div className="portal-market-toolbar">
+                    <div className="portal-periods" role="group" aria-label="Período del gráfico">
+                      {[{ label: '24H', days: '1' }, { label: '7D', days: '7' }, { label: '14D', days: '14' }, { label: '30D', days: '30' }, { label: '90D', days: '90' }, { label: '1Y', days: '365' }].map((period) => (
+                        <button key={period.days} type="button" className={marketDays === period.days ? 'active' : ''} aria-pressed={marketDays === period.days} onClick={() => setMarketDays(period.days)}>{period.label}</button>
+                      ))}
+                    </div>
+                    <span>{marketOhlc ? `${marketOhlc.candles.length} velas · ${marketOhlc.granularity}` : 'Granularidad según proveedor'}</span>
+                  </div>
+                  <Suspense fallback={<div className="price-chart-frame"><div className="price-chart-state">Preparando gráfico…</div></div>}>
+                    <PriceChart candles={marketOhlc?.candles ?? []} loading={marketLoading} error={marketError} currency={marketOhlc?.vsCurrency ?? 'USD'} granularity={marketOhlc?.granularity ?? ''} />
+                  </Suspense>
                 </div>
-                <span>{marketOhlc ? `${marketOhlc.candles.length} velas · ${marketOhlc.granularity}` : 'Granularidad según proveedor'}</span>
+                {inlineOrderTicket && (
+                  <aside className="portal-order-ticket" aria-label="Ticket de orden">
+                    <div className="portal-order-ticket-body">
+                      <div className="portal-order-row">
+                        <div className="portal-order-field"><label>Instrumento</label><span className="portal-order-static" title={orderPanel.name}>{orderPanel.symbol || '—'}{orderPanel.name ? ` · ${orderPanel.name}` : ''}</span></div>
+                        <div className="portal-order-field"><label>Categoría</label><span className="portal-order-static">{orderPanel.category || '—'}</span></div>
+                      </div>
+                      <div className="portal-order-field"><label>Precio de referencia</label><span className="portal-order-static portal-order-price">{orderPanel.price == null ? '—' : formatMoney(orderPanel.price, 'USD')}</span></div>
+                      <div className="portal-order-field">
+                        <label>Tipo de orden</label>
+                        <select value={orderPanel.orderType} onChange={(e) => setOrderPanel(prev => ({ ...prev, orderType: e.target.value as 'MARKET' | 'LIMIT' | 'STOP' }))}>
+                          <option value="MARKET">Market</option>
+                          <option value="LIMIT">Limit</option>
+                          <option value="STOP">Stop</option>
+                        </select>
+                      </div>
+                      <div className="portal-order-row">
+                        <div className="portal-order-field"><label>Volumen</label><input type="number" step="0.00000001" value={orderPanel.volume} onChange={(e) => setOrderPanel(prev => ({ ...prev, volume: e.target.value }))} /></div>
+                        <div className="portal-order-field"><label>Apalancamiento</label><input type="number" min="1" max="1000" value={orderPanel.leverage} onChange={(e) => setOrderPanel(prev => ({ ...prev, leverage: e.target.value }))} /></div>
+                      </div>
+                      <div className="portal-order-row">
+                        <div className="portal-order-field"><label>Stop Loss <span className="portal-order-optional">opcional</span></label><input type="number" step="0.00000001" placeholder="Sin Stop Loss" value={orderPanel.stopLoss} onChange={(e) => setOrderPanel(prev => ({ ...prev, stopLoss: e.target.value }))} /></div>
+                        <div className="portal-order-field"><label>Take Profit <span className="portal-order-optional">opcional</span></label><input type="number" step="0.00000001" placeholder="Sin Take Profit" value={orderPanel.takeProfit} onChange={(e) => setOrderPanel(prev => ({ ...prev, takeProfit: e.target.value }))} /></div>
+                      </div>
+                      {orderPanel.orderType !== 'MARKET' && (
+                        <div className="portal-order-field"><label>Precio de activación</label><input type="number" step="0.00000001" value={orderPanel.triggerPrice} onChange={(e) => setOrderPanel(prev => ({ ...prev, triggerPrice: e.target.value }))} /></div>
+                      )}
+                      <div className="portal-order-summary">
+                        <div className="portal-summary-row"><span>Exposición</span><strong>{orderPanel.exposure == null ? '—' : formatMoney(orderPanel.exposure, 'USD')}</strong></div>
+                        <div className="portal-summary-row"><span>Margen requerido</span><strong>{orderPanel.requiredMargin == null ? '—' : formatMoney(orderPanel.requiredMargin, 'USD')}</strong></div>
+                        <div className="portal-summary-row"><span>Margen disponible</span><strong>{orderPanel.availableMargin == null ? '—' : formatMoney(orderPanel.availableMargin, 'USD')}</strong></div>
+                      </div>
+                      {orderPanel.error && <p className="portal-error">{orderPanel.error}</p>}
+                    </div>
+                    <div className="portal-order-ticket-actions">
+                      <button className="portal-btn-buy" onClick={() => void submitOrder('BUY')} disabled={!orderPanel.price || !orderPanel.volume || !orderPanel.leverage || orderPanel.computing || !!orderPanel.error || !account?.account?.id}>BUY</button>
+                      <button className="portal-btn-sell" onClick={() => void submitOrder('SELL')} disabled={!orderPanel.price || !orderPanel.volume || !orderPanel.leverage || orderPanel.computing || !!orderPanel.error || !account?.account?.id}>SELL</button>
+                    </div>
+                  </aside>
+                )}
               </div>
-              <Suspense fallback={<div className="price-chart-frame"><div className="price-chart-state">Preparando gráfico…</div></div>}>
-                <PriceChart candles={marketOhlc?.candles ?? []} loading={marketLoading} error={marketError} currency={marketOhlc?.vsCurrency ?? 'USD'} granularity={marketOhlc?.granularity ?? ''} />
-              </Suspense>
-              <div className="portal-market-actions-bottom">
-                <button className="portal-btn-buy" onClick={() => { const item = marketAssets.find((a) => a.id === marketAsset); if (item) openOrderPanel(item, 'BUY'); }} disabled={!marketAsset || marketLoading || orderPanel.open}>
-                  <span>BUY</span>
-                </button>
-                <button className="portal-btn-sell" onClick={() => { const item = marketAssets.find((a) => a.id === marketAsset); if (item) openOrderPanel(item, 'SELL'); }} disabled={!marketAsset || marketLoading || orderPanel.open}>
-                  <span>SELL</span>
-                </button>
-              </div>
+              {!inlineOrderTicket && (
+                <div className="portal-market-actions-bottom">
+                  <button className="portal-btn-buy" onClick={() => { const item = marketAssets.find((a) => a.id === marketAsset); if (item) openOrderPanel(item, 'BUY'); }} disabled={!marketAsset || marketLoading || orderPanel.open}>
+                    <span>BUY</span>
+                  </button>
+                  <button className="portal-btn-sell" onClick={() => { const item = marketAssets.find((a) => a.id === marketAsset); if (item) openOrderPanel(item, 'SELL'); }} disabled={!marketAsset || marketLoading || orderPanel.open}>
+                    <span>SELL</span>
+                  </button>
+                </div>
+              )}
             </section>
           </div>
         );
@@ -933,7 +1033,6 @@ export default function App() {
           <>
             <div className="portal-page-header">
               <div><p className="eyebrow">TRADING</p><h1>Open Positions</h1><p className="muted">Posiciones internas abiertas en tu cuenta.</p></div>
-              <button className="portal-btn-primary" onClick={() => { const item = marketAssets.find((a) => a.symbol === 'BTC/USD'); if (item) openOrderPanel(item, 'BUY'); }} disabled={marketAssets.length === 0 || marketLoading}>Nueva orden</button>
             </div>
             <div className="portal-summary-grid portal-summary-grid-three">
               <article className="portal-summary-card green"><span className="portal-card-label">Floating P&amp;L</span><strong className={`portal-card-value ${totalFloatingPnl >= 0 ? 'pos' : 'neg'}`}>{formatMoney(totalFloatingPnl, currency)}</strong><small className="portal-card-sub">{openPositions.filter((position) => Number(position.pnl) > 0).length} rentables</small></article>
@@ -1156,7 +1255,7 @@ export default function App() {
             </div>
           </div>
         )}
-        {orderPanel.open && (
+        {orderPanel.open && !inlineOrderTicket && (
           <div className="portal-modal-overlay" onClick={() => setOrderPanel(prev => ({ ...prev, open: false }))}>
             <div className="portal-modal portal-order-panel" onClick={(e) => e.stopPropagation()}>
               <div className="portal-modal-header">
@@ -1190,7 +1289,7 @@ export default function App() {
                 {orderPanel.error && <p className="portal-error">{orderPanel.error}</p>}
                 <div className="portal-modal-actions">
                   <button className="portal-btn-secondary" onClick={() => setOrderPanel(prev => ({ ...prev, open: false }))}>Cancelar</button>
-                  <button className="portal-btn-primary" onClick={submitOrder} disabled={orderPanel.computing || !!orderPanel.error || !orderPanel.volume || !orderPanel.leverage || !account?.account?.id}>{orderPanel.computing ? 'Calculando…' : 'Continuar'}</button>
+                  <button className="portal-btn-primary" onClick={() => void submitOrder()} disabled={orderPanel.computing || !!orderPanel.error || !orderPanel.volume || !orderPanel.leverage || !account?.account?.id}>{orderPanel.computing ? 'Calculando…' : 'Continuar'}</button>
                 </div>
               </div>
             </div>
