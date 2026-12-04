@@ -14,6 +14,7 @@ import { MarketDataModule } from './market-data/market-data.module';
 import { OperationsModule } from './operations/operations.module';
 import { CommunicationsModule } from './communications/communications.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { MarketingModule } from './marketing/marketing.module';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     OperationsModule,
     CommunicationsModule,
     NotificationsModule,
+    MarketingModule,
     HealthModule,
   ],
 })

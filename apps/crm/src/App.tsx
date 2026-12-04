@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Activity, ArrowRight, Bell, BriefcaseBusiness, Building2, ChartNoAxesCombined, CircleHelp, Eye, LogOut, Megaphone, Plus, Search, ShieldCheck, Users } from 'lucide-react';
+import { Activity, ArrowRight, Bell, BriefcaseBusiness, Building2, ChartNoAxesCombined, CircleHelp, Eye, LogOut, Megaphone, Plus, Search, ShieldCheck, Sparkles, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
@@ -18,6 +18,7 @@ import DashboardPage from './DashboardPage';
 import CommunicationsPage from './CommunicationsPage';
 import NotificationsPage from './NotificationsPage';
 import MarketPage from './MarketPage';
+import MarketingPage from './MarketingPage';
 
 function SignIn() {
   const [email, setEmail] = useState('');
@@ -353,6 +354,7 @@ function Dashboard({ user }: { user: SessionUser }) {
     { label: 'Risk Management', icon: ShieldCheck, path: '/risk', enabled: manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR' },
     { label: 'Mercado', icon: ChartNoAxesCombined, path: '/market', enabled: true },
     { label: 'Niveles de cuenta', icon: Building2, path: '/account-levels', enabled: manager },
+    { label: 'Marketing', icon: Sparkles, path: '/marketing', enabled: manager },
     { label: 'Chat', icon: CircleHelp, path: '/communications', enabled: true },
     { label: 'Campañas', icon: Megaphone, path: '/notifications/send', enabled: true },
     { label: 'Accesos', icon: Eye, path: '/access', enabled: manager },
@@ -369,6 +371,7 @@ function Dashboard({ user }: { user: SessionUser }) {
   else if (location.pathname === '/notifications') pageContent = <DashboardPage/>;
   else if (location.pathname === '/notifications/send') pageContent = <NotificationsPage mode="send"/>;
   else if (location.pathname === '/account-levels' && manager) pageContent = <AccountLevelsPage/>;
+  else if (location.pathname === '/marketing' && manager) pageContent = <MarketingPage/>;
   else if (location.pathname === '/access' && manager) pageContent = <ImpersonationPage/>;
   else pageContent = <DashboardPage/>;
   const visibleNavigation = navigation.filter(({ path, enabled }) => Boolean(path && enabled) && path !== '/notifications');

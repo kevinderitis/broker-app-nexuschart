@@ -1,10 +1,13 @@
 import axios from 'axios';
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Activity, Bell, ChartCandlestick, LayoutDashboard, ScrollText, WalletCards } from 'lucide-react';
 import { io, Socket } from 'socket.io-client';
 import type { BalancePoint } from './BalanceChart';
 import type { PriceCandle } from './PriceChart';
+import PromoBanner from './PromoBanner';
+import type { PromoBannerData } from './PromoBanner';
+import SpaceAwareSection from './SpaceAwareSection';
 
 const BalanceChart = lazy(() => import('./BalanceChart'));
 const PriceChart = lazy(() => import('./PriceChart'));
@@ -22,7 +25,8 @@ const IMPERSONATION_KEY = 'nexus_impersonation';
 interface LedgerItem { id: string; type: string; direction: string; amount: string; balanceAfter: string; currency: string; reason: string; createdAt: string; actorId?: string; actorRole?: string; }
 interface RiskSummary { status: string; equity: string; balance: string; usedMargin: string; freeMargin: string; marginLevelPercent: string | null; openPositions: number; thresholds: { marginWarningPercent: number; marginCallPercent: number; criticalMarginPercent: number }; calculatedAt: string; }
 interface PositionItem { id: string; symbol: string; side: 'LONG' | 'SHORT'; openingAction: 'BUY' | 'SELL'; orderType: string; volume: string; leverage: string; entryPrice: string; currentPrice: string; currency: string | null; stopLoss: string | null; takeProfit: string | null; status: 'PENDING' | 'OPEN' | 'PARTIALLY_CLOSED' | 'CLOSED' | 'CANCELLED' | 'REJECTED'; pnl: string; pnlPercent: string; createdAt: string; closedAt: string | null; executionSource: string; executionSourceLabel: string; instrumentId: string; category: string; initialMargin: string; usedMargin: string; exposure: string; realizedPnl: string; closedVolume: string; }
-interface CustomerAccount { id: string; email: string; firstName: string; lastName: string; status: string; account: { id: string; accountNumber: string; balance: string; currency: string; status: string; level: null | { name: string; description: string; badgeColor: string; benefits: string[]; limits: Record<string, unknown> | null }; individualLimits: Record<string, unknown> | null; usedMargin?: string; availableMargin?: string; equity?: string; marginLevelPercent?: string; }; }
+interface AccountLevelInfo { id?: string; name: string; description: string; priority: number; badgeColor: string; benefits: string[]; limits: Record<string, unknown> | null; }
+interface CustomerAccount { id: string; email: string; firstName: string; lastName: string; status: string; account: { id: string; accountNumber: string; balance: string; currency: string; status: string; level: AccountLevelInfo | null; individualLimits: Record<string, unknown> | null; usedMargin?: string; availableMargin?: string; equity?: string; marginLevelPercent?: string; }; nextLevel?: AccountLevelInfo | null; }
 interface MarketAsset { id: string; symbol: string; name: string; category: string; currentPrice: number | null; marketCapRank: number | null; image?: string | null; }
 interface MarketOhlc { asset: string; provider: string; vsCurrency: string; days: number; granularity: string; candles: PriceCandle[]; }
 interface PortalNotification { id: string; type: string; title: string; body: string; action: string; actionUrl: string; status: string; createdAt: string; }
@@ -97,6 +101,30 @@ const formatPrice = (value: number | string | null | undefined) => value == null
   ? '—'
   : new Intl.NumberFormat('es', { maximumFractionDigits: 8 }).format(Number(value));
 
+function OpenPositionsPanel({ positions, currency, onViewAll, error = false, limit = 2 }: { positions: PositionItem[]; currency: string; onViewAll: () => void; error?: boolean; limit?: number }) {
+  if (!positions.length && !error) return null;
+  return <section className="portal-panel portal-dashboard-positions">
+    <header className="portal-panel-header"><h2 className="portal-panel-title">Open Positions</h2><button type="button" className="portal-tab-btn" onClick={onViewAll}>Ver todas →</button></header>
+    {error ? <p className="portal-panel-hint">No se pudo cargar el historial de posiciones.</p> : <div className="portal-table-scroll">
+      <table className="portal-table">
+        <thead><tr><th>Instrumento</th><th>Tipo</th><th>Volumen</th><th>Entrada</th><th>Precio actual</th><th>Stop Loss</th><th>Take Profit</th><th>P&amp;L</th></tr></thead>
+        <tbody>
+          {positions.slice(0, limit).map((position) => <tr key={position.id}>
+            <td className="primary">{position.symbol}</td>
+            <td><span className={`portal-badge ${position.side === 'LONG' ? 'portal-badge-buy' : 'portal-badge-sell'}`}>{position.side}</span></td>
+            <td className="mono">{position.volume} · {position.leverage}×</td>
+            <td className="mono">{formatPrice(position.entryPrice)}</td>
+            <td className="mono">{formatPrice(position.currentPrice)}</td>
+            <td className="mono">{formatPrice(position.stopLoss)}</td>
+            <td className="mono">{formatPrice(position.takeProfit)}</td>
+            <td className={Number(position.pnl) >= 0 ? 'pos' : 'neg'}>{formatMoney(position.pnl, position.currency ?? currency)}</td>
+          </tr>)}
+        </tbody>
+      </table>
+    </div>}
+  </section>;
+}
+
 const API_ORIGIN = (import.meta.env.VITE_API_URL ?? import.meta.env.VITE_SOCKET_URL ?? 'https://api-nexus-j6in.onrender.com')
   .replace(/\/api\/v1\/?$/, '')
   .replace(/\/+$/, '');
@@ -144,6 +172,7 @@ export default function App() {
   const [positionsError, setPositionsError] = useState(false);
   const [riskSummary, setRiskSummary] = useState<RiskSummary | null>(null);
   const [riskError, setRiskError] = useState(false);
+  const [promoBanner, setPromoBanner] = useState<PromoBannerData | null>(null);
   const [loading, setLoading] = useState(true);
   const [impersonation, setImpersonation] = useState<ImpersonationContext | null>(null);
   const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [confirmPassword, setConfirmPassword] = useState(''); const [firstName, setFirstName] = useState(''); const [lastName, setLastName] = useState(''); const [registering, setRegistering] = useState(false); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
@@ -181,10 +210,8 @@ export default function App() {
   const userMenuRef = useRef<HTMLDivElement | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const isTabletWidth = () => window.innerWidth >= 761 && window.innerWidth <= 1376;
+  const tabletLargeLandscape = useMediaQuery('(min-width: 1100px) and (max-width: 1376px) and (orientation: landscape)');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(isTabletWidth);
-  const [portalRowsPerPage, setPortalRowsPerPage] = useState(2);
-  const [dashboardPositionsVisible, setDashboardPositionsVisible] = useState(false);
-  const dashboardSectionRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     // En tablet el sidebar siempre arranca colapsado y se vuelve a colapsar al girar la pantalla.
     const tabletQuery = window.matchMedia('(min-width: 761px) and (max-width: 1376px)');
@@ -204,46 +231,6 @@ export default function App() {
       orientation?.removeEventListener?.('change', collapseForTablet);
     };
   }, []);
-  useLayoutEffect(() => {
-    if (section !== 'dashboard') return;
-    const el = dashboardSectionRef.current;
-    if (!el) return;
-    const ROW_HEIGHT = 46;
-    const TABLE_HEADER = 37;
-    const PANEL_HEADER = 48;
-    // Incluye el margen inferior de la grilla + margen superior del panel y el espacio inferior.
-    const POSITIONS_GAP = 15 + 12;
-    const BOTTOM_GUTTER = 32;
-    const computeRows = () => {
-      // Medir contra la grilla superior: si no queda alto para el panel, no se muestra en el dashboard.
-      const grid = el.querySelector<HTMLElement>('.portal-dashboard-grid');
-      if (!grid) { setDashboardPositionsVisible(false); return; }
-      const sectionRect = el.getBoundingClientRect();
-      const gridRect = grid.getBoundingClientRect();
-      const sectionBottom = Math.min(sectionRect.bottom, window.innerHeight - BOTTOM_GUTTER);
-      const available = sectionBottom - gridRect.bottom - POSITIONS_GAP - BOTTOM_GUTTER;
-      if (available < PANEL_HEADER + TABLE_HEADER + ROW_HEIGHT) {
-        setDashboardPositionsVisible(false);
-        return;
-      }
-      const rows = Math.floor((available - PANEL_HEADER - TABLE_HEADER) / ROW_HEIGHT);
-      setPortalRowsPerPage(Math.max(1, rows));
-      setDashboardPositionsVisible(true);
-    };
-    let raf = 0;
-    const frame = () => { window.cancelAnimationFrame(raf); raf = window.requestAnimationFrame(computeRows); };
-    const observer = new ResizeObserver(frame);
-    observer.observe(el);
-    const gridEl = el.querySelector<HTMLElement>('.portal-dashboard-grid');
-    if (gridEl) observer.observe(gridEl);
-    window.addEventListener('resize', frame);
-    frame();
-    return () => {
-      observer.disconnect();
-      window.cancelAnimationFrame(raf);
-      window.removeEventListener('resize', frame);
-    };
-  }, [section, accountLoading, positions.length]);
   useEffect(() => {
     if (!userMenuOpen) return;
     const handler = (event: MouseEvent) => {
@@ -346,6 +333,14 @@ export default function App() {
     if (!user) return;
     setAccountLoading(true);
     api.get<CustomerAccount>('/accounts/me').then(async ({ data }) => { setAccount(data); setAccountError(null); try { const result = await api.get<{ items: LedgerItem[] }>('/transactions/me', { params: { page: 1, pageSize: 50 } }); setMovements(result.data.items); } catch { setMovementsError(true); } try { const result = await api.get<{ items: PositionItem[] }>('/positions/me', { params: { page: 1, pageSize: 50 } }); setPositions(result.data.items); } catch { setPositionsError(true); } }).catch((caught: unknown) => { setAccountError(requestErrorMessage(caught)); }).finally(() => setAccountLoading(false));
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    // La promo activa la gestiona el CRM; si falla, el banner usa una promo genérica.
+    api.get<PromoBannerData[]>('/marketing/promos/active')
+      .then(({ data }) => setPromoBanner(data[0] ?? null))
+      .catch(() => setPromoBanner(null));
   }, [user]);
 
   useEffect(() => {
@@ -840,12 +835,18 @@ export default function App() {
   };
 
   const currency = account?.account.currency ?? 'USD';
+  const promoBannerFooter = account && !accountError ? <PromoBanner
+    promo={promoBanner}
+    currentLevel={account.account.level}
+    nextLevel={account.nextLevel ?? null}
+    onExploreMarket={() => setSection('market')}
+  /> : null;
 
   const renderSection = () => {
     switch (section) {
       case 'dashboard':
         return (
-          <div className="portal-dashboard-section" ref={dashboardSectionRef}>
+          <SpaceAwareSection className="portal-dashboard-section" contentClassName="portal-dashboard-space-content" footer={promoBannerFooter}>
             <div className="portal-page-header">
               <div><p className="eyebrow">PORTAL DE CLIENTES</p><h1>Hola, {account?.firstName || user.email.split('@')[0]}</h1><p className="muted">Resumen de la cuenta · Actualizado {clock}</p></div>
               {account?.account && <span className="portal-account-pill">Cuenta {account.account.accountNumber} · {account.account.status === 'ACTIVE' ? 'Activa' : account.account.status}</span>}
@@ -876,20 +877,12 @@ export default function App() {
                 </section>
               </div>
 
-              {dashboardPositionsVisible && (
-                <section className="portal-panel portal-dashboard-positions">
-                  <header className="portal-panel-header"><h2 className="portal-panel-title">Open Positions</h2><button className="portal-tab-btn" onClick={() => setSection('positions')}>Ver todas →</button></header>
-                  {positionsError ? <p className="portal-panel-hint">No se pudo cargar el historial de posiciones.</p> : openPositions.length ? <div className="portal-table-scroll"><table className="portal-table"><thead><tr><th>Instrumento</th><th>Tipo</th><th>Volumen</th><th>Entrada</th><th>Precio actual</th><th>Stop Loss</th><th>Take Profit</th><th>P&amp;L</th></tr></thead><tbody>
-                    {openPositions.slice(0, portalRowsPerPage).map((position) => <tr key={position.id}><td className="primary">{position.symbol}</td><td><span className={`portal-badge ${position.side === 'LONG' ? 'portal-badge-buy' : 'portal-badge-sell'}`}>{position.side}</span></td><td className="mono">{position.volume} · {position.leverage}×</td><td className="mono">{formatPrice(position.entryPrice)}</td><td className="mono">{formatPrice(position.currentPrice)}</td><td className="mono">{formatPrice(position.stopLoss)}</td><td className="mono">{formatPrice(position.takeProfit)}</td><td className={Number(position.pnl) >= 0 ? 'pos' : 'neg'}>{formatMoney(position.pnl, position.currency ?? currency)}</td></tr>)}
-                  </tbody></table></div> : <p className="portal-panel-hint">No hay posiciones abiertas.</p>}
-                </section>
-              )}
             </>}
-          </div>
+          </SpaceAwareSection>
         );
       case 'market':
         return (
-          <div className="portal-market-section">
+          <SpaceAwareSection className="portal-market-section" contentClassName="portal-market-space-content" alwaysShowFooter={!isMobile} footer={!isMobile && (openPositions.length || positionsError) ? <OpenPositionsPanel positions={openPositions} currency={currency} error={positionsError} onViewAll={() => setSection('positions')} limit={tabletLargeLandscape ? 4 : 2} /> : null}>
             <div className="portal-page-header portal-market-header">
               <div><p className="eyebrow">MERCADO</p><h1>Market</h1></div>
             </div>
@@ -1049,11 +1042,11 @@ export default function App() {
                 </div>
               )}
             </section>
-          </div>
+          </SpaceAwareSection>
         );
       case 'positions':
         return (
-          <>
+          <SpaceAwareSection className="portal-page-section" footer={promoBannerFooter}>
             <div className="portal-page-header">
               <div><p className="eyebrow">TRADING</p><h1>Open Positions</h1><p className="muted">Posiciones internas abiertas en tu cuenta.</p></div>
             </div>
@@ -1108,19 +1101,19 @@ export default function App() {
                 </div>
               ) : <p className="portal-panel-hint">No hay posiciones abiertas.</p>}
             </section>
-          </>
+          </SpaceAwareSection>
         );
       case 'trades':
         return (
-          <>
+          <SpaceAwareSection className="portal-page-section" footer={promoBannerFooter}>
             <div className="portal-page-header"><div><p className="eyebrow">TRADING</p><h1>Trade History</h1><p className="muted">Posiciones internas cerradas.</p></div></div>
             <div className="portal-summary-grid"><article className="portal-summary-card green"><span className="portal-card-label">Total Profit</span><strong className="portal-card-value pos">{formatMoney(realizedProfit, currency)}</strong><small className="portal-card-sub">{closedPositions.filter((position) => Number(position.pnl) > 0).length} operaciones positivas</small></article><article className="portal-summary-card red"><span className="portal-card-label">Total Loss</span><strong className="portal-card-value neg">{formatMoney(realizedLoss, currency)}</strong><small className="portal-card-sub">{closedPositions.filter((position) => Number(position.pnl) < 0).length} operaciones negativas</small></article><article className="portal-summary-card gold"><span className="portal-card-label">Net P&amp;L</span><strong className={`portal-card-value ${realizedProfit + realizedLoss >= 0 ? 'pos' : 'neg'}`}>{formatMoney(realizedProfit + realizedLoss, currency)}</strong><small className="portal-card-sub">{closedPositions.length} operaciones cerradas</small></article><article className="portal-summary-card blue"><span className="portal-card-label">Win Rate</span><strong className="portal-card-value">{closedPositions.length ? `${Math.round(closedPositions.filter((position) => Number(position.pnl) > 0).length / closedPositions.length * 100)}%` : '—'}</strong><small className="portal-card-sub">Sobre operaciones cerradas cargadas</small></article></div>
             <section className="portal-panel"><header className="portal-panel-header"><h2 className="portal-panel-title">Closed Trades</h2><span className="portal-panel-meta">{closedPositions.length} operaciones</span></header>{positionsError ? <p className="portal-panel-hint">No se pudo cargar el historial de operaciones.</p> : closedPositions.length ? <div className="portal-table-scroll"><table className="portal-table"><thead><tr><th>Instrumento</th><th>Tipo</th><th>Apertura</th><th>Cierre</th><th>Volumen</th><th>Precio entrada</th><th>Precio salida</th><th>Duración</th><th>P&amp;L</th></tr></thead><tbody>{closedPositions.map((position) => { const closedAt = position.closedAt ? new Date(position.closedAt) : null; const duration = closedAt ? Math.max(0, closedAt.getTime() - new Date(position.createdAt).getTime()) : 0; return <tr key={position.id}><td className="primary">{position.symbol}</td><td><span className={`portal-badge ${position.side === 'LONG' ? 'portal-badge-buy' : 'portal-badge-sell'}`}>{position.side}</span></td><td className="mono">{new Date(position.createdAt).toLocaleString('es')}</td><td className="mono">{closedAt?.toLocaleString('es') ?? '—'}</td><td className="mono">{position.volume}</td><td className="mono">{formatPrice(position.entryPrice)}</td><td className="mono">{formatPrice(position.currentPrice)}</td><td className="mono">{closedAt ? `${Math.floor(duration / 3_600_000)}h ${Math.floor((duration % 3_600_000) / 60_000)}m` : '—'}</td><td className={Number(position.pnl) >= 0 ? 'pos' : 'neg'}>{formatMoney(position.pnl, position.currency ?? currency)}</td></tr>; })}</tbody></table></div> : <p className="portal-panel-hint">Todavía no hay operaciones cerradas.</p>}</section>
-          </>
+          </SpaceAwareSection>
         );
       case 'deposits':
         return (
-          <>
+          <SpaceAwareSection className="portal-page-section" footer={promoBannerFooter}>
             <div className="portal-page-header"><div><p className="eyebrow">FINANZAS</p><h1>Deposits &amp; Withdrawals</h1><p className="muted">Movimientos contabilizados en el ledger de tu cuenta.</p></div></div>
             {(() => {
               const deposits = movements.filter((item) => item.type === 'DEPOSIT');
@@ -1132,7 +1125,7 @@ export default function App() {
                 <section className="portal-panel"><header className="portal-panel-header"><h2 className="portal-panel-title">Transactions</h2><span className="portal-panel-meta">Últimos {movements.length} movimientos</span></header>{movementsError ? <p className="portal-panel-hint">No se pudo cargar el historial financiero.</p> : movements.length ? <div className="portal-table-scroll"><table className="portal-table"><thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th>Cargado por</th><th>Estado</th><th>Valor</th><th>Saldo posterior</th></tr></thead><tbody>{movements.map((item) => { const isDeposit = item.direction === 'CREDIT'; const label = item.type === 'CORRECTION' ? 'Corrección' : item.type === 'DEPOSIT' ? 'Depósito' : 'Retiro'; return <tr key={item.id}><td className="mono">{new Date(item.createdAt).toLocaleString('es')}</td><td><span className={`portal-badge ${isDeposit ? 'portal-badge-buy' : 'portal-badge-sell'}`}>{label}</span></td><td>{item.reason}</td><td>{item.actorRole ?? '—'}</td><td><span className="portal-badge portal-badge-completed">Contabilizado</span></td><td className={isDeposit ? 'pos' : 'neg'}>{isDeposit ? '+' : '−'}{formatMoney(item.amount, item.currency)}</td><td className="mono">{formatMoney(item.balanceAfter, item.currency)}</td></tr>; })}</tbody></table></div> : <p className="portal-panel-hint">Todavía no hay movimientos registrados.</p>}</section>
               </>;
             })()}
-          </>
+          </SpaceAwareSection>
         );
       default:
         return null;

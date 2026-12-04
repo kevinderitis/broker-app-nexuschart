@@ -335,7 +335,16 @@ export class AccountManagementService {
     // their profile, balance, limits, and account history.
     const account = await this.accounts.findOne({ userId: customer._id }).populate('levelId').lean();
     if (!account) throw new NotFoundException(PENDING_ACCOUNT_MESSAGE);
-    return this.customerView(customer, account);
+    const view = this.customerView(customer, account);
+    // El portal muestra el nivel actual y los beneficios del siguiente nivel.
+    const currentPriority = view.account?.level?.priority;
+    const nextLevel = await this.levels.findOne(
+      currentPriority == null ? { active: true } : { active: true, priority: { $gt: currentPriority } },
+    ).sort({ priority: 1, name: 1 }).lean();
+    return {
+      ...view,
+      nextLevel: nextLevel ? this.levelView(nextLevel as AccountLevel & { _id: Types.ObjectId }) : null,
+    };
   }
 
   private toLimits(input?: AccountLimitsDto): AccountLimits | undefined {

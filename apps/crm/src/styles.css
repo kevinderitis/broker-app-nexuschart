@@ -493,3 +493,10 @@ body { overflow: hidden; }
 .crm-mobile-not-supported h1 { margin: 8px 0; font: 700 22px Manrope, sans-serif; }
 .crm-mobile-not-supported p { color: #8795aa; line-height: 1.55; }
 .crm-mobile-not-supported .eyebrow { margin: 0; color: #6ea995; }
+
+/* Marketing: banners promocionales del portal */
+.promo-banner-card .level-card-heading .text-button { display: inline-flex; align-items: center; gap: 4px; }
+.promo-preview-eyebrow { display: inline-block; margin: 4px 0 0; padding: 3px 7px; border-radius: 10px; background: #173144; color: #6dd1b5; font-size: 8px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.promo-preview-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.promo-preview-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; border-radius: 10px; background: #19283b; color: #a9b8c9; font-size: 9px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.promo-preview-image { display: block; width: min(100%, 420px); max-height: 130px; object-fit: cover; margin-top: 10px; border: 1px solid #2a2e39; border-radius: 7px; }
