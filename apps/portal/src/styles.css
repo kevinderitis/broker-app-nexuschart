@@ -1207,3 +1207,41 @@ body { overscroll-behavior: none; }
   .portal-market-section .portal-order-ticket-actions .portal-btn-buy,
   .portal-market-section .portal-order-ticket-actions .portal-btn-sell { width: 100% !important; max-width: none !important; min-width: 0 !important; margin-left: 0 !important; margin-right: 0 !important; justify-self: stretch !important; }
 }
+
+/* Revert solo mobile Market al comportamiento anterior; tablet/desktop intactos. */
+@media (max-width: 760px) {
+  .portal-market-section { width: 100% !important; max-width: 100% !important; min-width: 0 !important; height: auto !important; min-height: 100% !important; max-height: none !important; overflow: visible !important; overflow-x: hidden !important; }
+  .portal-market-section .portal-panel.portal-market-terminal { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; overflow-x: hidden; }
+  .portal-market-section .portal-market-header { display: block !important; margin-bottom: 16px; min-height: 0; }
+  .portal-market-section .portal-market-header .eyebrow { display: block; }
+  .portal-market-section .portal-market-header h1 { display: block !important; }
+  .portal-market-section .portal-market-terminal { height: auto; min-height: 0; }
+  .portal-market-section .portal-market-workspace { flex: none; min-height: 0; }
+  .portal-market-section .portal-market-chart .price-chart-frame { height: clamp(260px, 45vh, 420px) !important; min-height: 0 !important; }
+  .portal-market-section .portal-space-footer { display: none !important; }
+  .portal-main:has(.portal-market-section) > .portal-content { overflow-y: auto !important; overflow: auto !important; }
+}
+
+/* Mobile Market solamente: sin títulos, contenedor centrado fullscreen, buscar a la derecha de categoría. */
+@media (max-width: 760px) {
+  .portal-market-section .portal-market-header { display: none !important; }
+  .portal-market-section { height: 100% !important; min-height: 0 !important; max-height: 100dvh !important; overflow: hidden !important; align-self: center !important; margin: 0 auto !important; }
+  .portal-market-section .portal-market-terminal { height: 100%; min-height: 0; }
+  .portal-market-section .portal-space-content { flex: 1 1 auto; min-height: 0; }
+  .portal-market-section .portal-market-workspace { flex: 1 1 auto; min-height: 0; }
+  .portal-market-section .portal-market-chart { min-height: 0; }
+  .portal-main:has(.portal-market-section) > .portal-content { overflow: hidden !important; }
+  .portal-market-section .portal-market-instrument { flex-wrap: wrap !important; }
+  .portal-market-section .portal-market-filter-row { display: flex !important; flex-wrap: nowrap !important; flex: 1 1 100% !important; gap: 8px !important; width: 100% !important; min-width: 0 !important; }
+  .portal-market-section .portal-market-category-select { order: 0 !important; flex: 0 1 115px !important; min-width: 105px !important; }
+  .portal-market-section .portal-market-search { order: 1 !important; flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; }
+  .portal-market-section .portal-market-instrument label.portal-market-select { order: 2 !important; flex: 1 1 100% !important; min-width: 0 !important; }
+  .portal-market-section .portal-market-quote { order: 3 !important; }
+  .portal-market-section .portal-space-footer { display: none !important; }
+}
+
+/* Mobile Market: instrumento debajo de categoría + buscar, con el mismo ancho total. */
+@media (max-width: 760px) {
+  .portal-market-section .portal-market-filter-row { flex-wrap: wrap !important; }
+  .portal-market-section .portal-market-instrument label.portal-market-select { order: 2 !important; flex: 1 1 100% !important; width: 100% !important; min-width: 0 !important; }
+}
