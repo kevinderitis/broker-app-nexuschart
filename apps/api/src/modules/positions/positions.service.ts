@@ -204,7 +204,9 @@ export class PositionsService implements OnModuleInit, OnModuleDestroy {
   private async closeInternal(id: string, dto: ClosePositionDto & { closePrice?: number }, actor: AuditActor, mode: 'CLOSED' | 'PARTIALLY_CLOSED', closeVolume?: number) {
     this.ensureId(id); const current = await this.positions.findById(id).lean(); if (!current) throw new NotFoundException('Posición no encontrada'); if (current.status !== 'OPEN' && current.status !== 'PARTIALLY_CLOSED') throw new UnprocessableEntityException('La posición no está abierta'); await this.assertCustomerScope(String(current.customerId), actor);
     const accountCurrency = (await this.accounts.findById(current.accountId).select('currency').lean())?.currency ?? 'USD';
-    let closePrice = dto.closePrice ?? dto.closingPrice ?? null; let providerTimestamp: Date | null = null; let receivedAt: Date | null = null;
+    // El cliente no puede fijar el precio de cierre: siempre se toma el precio de mercado vigente.
+    const isCustomer = actor.role === Role.CUSTOMER;
+    let closePrice = isCustomer ? null : (dto.closePrice ?? dto.closingPrice ?? null); let providerTimestamp: Date | null = null; let receivedAt: Date | null = null;
     if (closePrice == null) { const market = await this.market.getPrice(String(current.instrumentId ?? current.symbol)); if (!market || market.price == null) throw new UnprocessableEntityException('Precio de cierre no disponible'); closePrice = market.price; providerTimestamp = market.providerTimestamp ? new Date(market.providerTimestamp) : null; receivedAt = market.receivedAt ? new Date(market.receivedAt) : null; if (!market.fresh) throw new UnprocessableEntityException('Precio desactualizado'); }
     const closePriceNum = Number(closePrice); if (!Number.isFinite(closePriceNum) || closePriceNum <= 0) throw new UnprocessableEntityException('Precio de cierre inválido');
 

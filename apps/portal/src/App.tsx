@@ -1087,9 +1087,7 @@ export default function App() {
                                 if (nextTP !== null) api.patch(`/positions/${position.id}`, { takeProfit: nextTP === '' ? null : Number(nextTP) }).then(() => void refreshPositions()).catch(() => setPositionsError(true));
                               }} disabled={tpDisabled}>TP</button>
                               <button className="portal-text-btn portal-text-btn-danger" onClick={() => {
-                                const price = window.prompt('Precio de cierre', position.currentPrice);
-                                const reason = window.prompt('Motivo del cierre', 'Cierre manual');
-                                if (price !== null && reason !== null) api.post(`/positions/${position.id}/close`, { closePrice: Number(price), reason }).then(() => void refreshPositions()).catch(() => setPositionsError(true));
+                                api.post(`/positions/${position.id}/close`, { reason: 'Cierre manual' }).then(() => void refreshPositions()).catch(() => setPositionsError(true));
                               }}>Cerrar</button>
                             </div>
                           </td>
