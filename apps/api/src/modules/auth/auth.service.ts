@@ -116,8 +116,12 @@ export class AuthService {
     return { ...(await this.accessPayload(user)), refreshToken: raw };
   }
 
+  async accessTokenForUser(user: { id: string; role: Role; tokenVersion?: number }) {
+    return this.jwt.signAsync({ sub: user.id, role: user.role, ver: user.tokenVersion ?? 0 });
+  }
+
   private async accessPayload(user: UserDocument) {
-    const accessToken = await this.jwt.signAsync({ sub: user.id, role: user.role, ver: user.tokenVersion });
+    const accessToken = await this.accessTokenForUser({ id: user.id, role: user.role, tokenVersion: user.tokenVersion });
     return { accessToken, user: { id: user.id, email: user.email, role: user.role, permissions: RolePermissions[user.role] } };
   }
 

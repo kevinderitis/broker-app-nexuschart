@@ -26,7 +26,15 @@ interface LedgerItem { id: string; type: string; direction: string; amount: stri
 interface RiskSummary { status: string; equity: string; balance: string; usedMargin: string; freeMargin: string; marginLevelPercent: string | null; openPositions: number; thresholds: { marginWarningPercent: number; marginCallPercent: number; criticalMarginPercent: number }; calculatedAt: string; }
 interface PositionItem { id: string; symbol: string; side: 'LONG' | 'SHORT'; openingAction: 'BUY' | 'SELL'; orderType: string; volume: string; leverage: string; entryPrice: string; currentPrice: string; currency: string | null; stopLoss: string | null; takeProfit: string | null; status: 'PENDING' | 'OPEN' | 'PARTIALLY_CLOSED' | 'CLOSED' | 'CANCELLED' | 'REJECTED'; pnl: string; pnlPercent: string; createdAt: string; closedAt: string | null; executionSource: string; executionSourceLabel: string; instrumentId: string; category: string; initialMargin: string; usedMargin: string; exposure: string; realizedPnl: string; closedVolume: string; }
 interface AccountLevelInfo { id?: string; name: string; description: string; priority: number; badgeColor: string; benefits: string[]; limits: Record<string, unknown> | null; }
-interface CustomerAccount { id: string; email: string; firstName: string; lastName: string; status: string; account: { id: string; accountNumber: string; balance: string; currency: string; status: string; level: AccountLevelInfo | null; individualLimits: Record<string, unknown> | null; usedMargin?: string; availableMargin?: string; equity?: string; marginLevelPercent?: string; }; nextLevel?: AccountLevelInfo | null; }
+interface CustomerAccount { id: string; email: string; firstName: string; lastName: string; status: string; account: { id: string; accountNumber: string; balance: string; currency: string; status: string; level: AccountLevelInfo | null; individualLimits: Record<string, unknown> | null; usedMargin?: string; availableMargin?: string; equity?: string; marginLevelPercent?: string; unrealizedPnl?: string; }; nextLevel?: AccountLevelInfo | null; }
+interface CustomerProfile {
+  id: string; email: string; firstName: string | null; lastName: string | null; phone: string | null; status: string;
+  crmStatus: string | null; leadSource: string | null;
+  team: { id: string; name: string | null } | null;
+  owner: { id: string; email: string; firstName?: string | null; lastName?: string | null } | null;
+  createdAt: string | null; lastLoginAt: string | null;
+  account: CustomerAccount['account'] | null;
+}
 interface MarketAsset { id: string; symbol: string; name: string; category: string; currentPrice: number | null; marketCapRank: number | null; image?: string | null; }
 interface MarketOhlc { asset: string; provider: string; vsCurrency: string; days: number; granularity: string; candles: PriceCandle[]; }
 interface PortalNotification { id: string; type: string; title: string; body: string; action: string; actionUrl: string; status: string; createdAt: string; }
@@ -75,7 +83,7 @@ interface OrderConfirmState {
   error: string | null;
 }
 
-type Section = 'dashboard' | 'market' | 'positions' | 'trades' | 'deposits';
+type Section = 'dashboard' | 'market' | 'positions' | 'trades' | 'deposits' | 'profile';
 
 const SECTION_NAMES: Record<Section, string> = {
   dashboard: 'Dashboard',
@@ -83,7 +91,10 @@ const SECTION_NAMES: Record<Section, string> = {
   positions: 'Open Positions',
   trades: 'Trade History',
   deposits: 'Deposits & Withdrawals',
+  profile: 'Profile',
 };
+
+const NAV_SECTIONS: Section[] = ['dashboard', 'market', 'positions', 'trades', 'deposits'];
 
 const SECTION_ICONS = {
   dashboard: LayoutDashboard,
@@ -91,7 +102,7 @@ const SECTION_ICONS = {
   positions: Activity,
   trades: ScrollText,
   deposits: WalletCards,
-} satisfies Record<Section, typeof LayoutDashboard>;
+} satisfies Record<Exclude<Section, 'profile'>, typeof LayoutDashboard>;
 
 const formatMoney = (value: number | string, currency = 'USD') => new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 2,
@@ -100,6 +111,18 @@ const formatMoney = (value: number | string, currency = 'USD') => new Intl.Numbe
 const formatPrice = (value: number | string | null | undefined) => value == null
   ? '—'
   : new Intl.NumberFormat('en-US', { maximumFractionDigits: 8 }).format(Number(value));
+
+const formatDateTime = (value: string | null | undefined) => value ? new Date(value).toLocaleString('en-US') : '—';
+
+const formatStatusLabel = (value: string | null | undefined) => value
+  ? value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase())
+  : '—';
+
+const formatLimitLabel = (key: string) => key.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase());
+
+const formatLimitValue = (value: unknown) => typeof value === 'boolean'
+  ? (value ? 'Yes' : 'No')
+  : value == null || value === '' ? '—' : String(value);
 
 function OpenPositionsPanel({ positions, currency, onViewAll, error = false, limit = 2 }: { positions: PositionItem[]; currency: string; onViewAll: () => void; error?: boolean; limit?: number }) {
   if (!positions.length && !error) return null;
@@ -161,6 +184,15 @@ function requestErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : 'Could not load the account.';
 }
 
+function apiErrorMessage(error: unknown, fallback: string) {
+  if (axios.isAxiosError(error)) {
+    const response = error.response?.data as { message?: string | string[] } | undefined;
+    const message = Array.isArray(response?.message) ? response.message.join(', ') : response?.message;
+    return message ?? fallback;
+  }
+  return error instanceof Error ? error.message : fallback;
+}
+
 export default function App() {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [account, setAccount] = useState<CustomerAccount | null>(null);
@@ -173,6 +205,22 @@ export default function App() {
   const [riskSummary, setRiskSummary] = useState<RiskSummary | null>(null);
   const [riskError, setRiskError] = useState(false);
   const [promoBanner, setPromoBanner] = useState<PromoBannerData | null>(null);
+  const [profile, setProfile] = useState<CustomerProfile | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileReloadKey, setProfileReloadKey] = useState(0);
+  const [profileForm, setProfileForm] = useState({ firstName: '', lastName: '', phone: '' });
+  const [profileEditOpen, setProfileEditOpen] = useState(false);
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileSaveError, setProfileSaveError] = useState<string | null>(null);
+  const [profileSaved, setProfileSaved] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordSaved, setPasswordSaved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [impersonation, setImpersonation] = useState<ImpersonationContext | null>(null);
   const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [confirmPassword, setConfirmPassword] = useState(''); const [firstName, setFirstName] = useState(''); const [lastName, setLastName] = useState(''); const [registering, setRegistering] = useState(false); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
@@ -271,6 +319,43 @@ export default function App() {
   const chatMessagesRef = useRef<HTMLDivElement | null>(null);
   const chatTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   useEffect(() => { if (user && (section === 'trades' || section === 'deposits')) void refreshMovements(); }, [section, user]);
+  useEffect(() => {
+    if (!user || section !== 'profile') return;
+    let cancelled = false;
+    setProfileLoading(true);
+    setProfileError(null);
+    api.get<CustomerProfile>('/accounts/me/profile').then(({ data }) => {
+      if (cancelled) return;
+      setProfile(data);
+      setProfileForm({ firstName: data.firstName ?? '', lastName: data.lastName ?? '', phone: data.phone ?? '' });
+      setProfileSaveError(null);
+      setProfileSaved(false);
+      setAccount((prev) => prev ? { ...prev, firstName: data.firstName ?? '', lastName: data.lastName ?? '', email: data.email, status: data.status } : prev);
+    }).catch((caught: unknown) => {
+      if (!cancelled) setProfileError(apiErrorMessage(caught, 'Could not load your profile.'));
+    }).finally(() => {
+      if (!cancelled) setProfileLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [user, section, profileReloadKey]);
+  useEffect(() => {
+    if (section === 'profile') return;
+    setProfileEditOpen(false);
+    setPasswordModalOpen(false);
+    setProfileSaved(false);
+    setPasswordSaved(false);
+  }, [section]);
+  useEffect(() => {
+    if (!profileEditOpen && !passwordModalOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setProfileEditOpen(false);
+        setPasswordModalOpen(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [profileEditOpen, passwordModalOpen]);
   const [clock, setClock] = useState('');
 
   function closeChat() {
@@ -671,6 +756,85 @@ export default function App() {
   }
   async function refreshMovements() {
     try { const result = await api.get<{ items: LedgerItem[] }>('/transactions/me', { params: { page: 1, pageSize: 50 } }); setMovements(result.data.items); setMovementsError(false); } catch { setMovementsError(true); }
+  }
+
+  function openProfileEditor() {
+    if (!profile) return;
+    setProfileForm({ firstName: profile.firstName ?? '', lastName: profile.lastName ?? '', phone: profile.phone ?? '' });
+    setProfileSaveError(null);
+    setProfileSaved(false);
+    setProfileEditOpen(true);
+  }
+
+  function openPasswordModal() {
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmNewPassword('');
+    setPasswordError(null);
+    setPasswordSaved(false);
+    setPasswordModalOpen(true);
+  }
+
+  async function saveProfile(event: FormEvent) {
+    event.preventDefault();
+    setProfileSaveError(null);
+    setProfileSaved(false);
+    const firstName = profileForm.firstName.trim();
+    const lastName = profileForm.lastName.trim();
+    const phone = profileForm.phone.trim();
+    if (!firstName || !lastName) {
+      setProfileSaveError('First name and last name are required.');
+      return;
+    }
+    setProfileSaving(true);
+    try {
+      const { data } = await api.patch<CustomerProfile>('/accounts/me/profile', { firstName, lastName, phone });
+      setProfile(data);
+      setProfileForm({ firstName: data.firstName ?? '', lastName: data.lastName ?? '', phone: data.phone ?? '' });
+      setAccount((prev) => prev ? { ...prev, firstName: data.firstName ?? '', lastName: data.lastName ?? '', email: data.email, status: data.status } : prev);
+      setProfileEditOpen(false);
+      setProfileSaved(true);
+    } catch (caught) {
+      setProfileSaveError(apiErrorMessage(caught, 'Could not save your profile.'));
+    } finally {
+      setProfileSaving(false);
+    }
+  }
+
+  async function changePassword(event: FormEvent) {
+    event.preventDefault();
+    setPasswordError(null);
+    setPasswordSaved(false);
+    if (!currentPassword) {
+      setPasswordError('Enter your current password.');
+      return;
+    }
+    if (newPassword.length < 8) {
+      setPasswordError('New password must be at least 8 characters.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setPasswordError('New passwords do not match.');
+      return;
+    }
+    setPasswordSaving(true);
+    try {
+      const { data } = await api.patch<{ status: string; accessToken?: string }>('/accounts/me/password', {
+        currentPassword,
+        newPassword,
+        confirmPassword: confirmNewPassword,
+      });
+      if (data.accessToken) accessToken = data.accessToken;
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setPasswordModalOpen(false);
+      setPasswordSaved(true);
+    } catch (caught) {
+      setPasswordError(apiErrorMessage(caught, 'Could not update your password.'));
+    } finally {
+      setPasswordSaving(false);
+    }
   }
 
   async function openOrderPanel(instrument: MarketAsset, direction: 'BUY' | 'SELL') {
@@ -1125,6 +1289,142 @@ export default function App() {
             })()}
           </SpaceAwareSection>
         );
+      case 'profile':
+        return (
+          <div className="portal-profile-page">
+            <div className="portal-page-header portal-profile-header">
+              <div><p className="eyebrow">ACCOUNT</p><h1>Profile</h1><p className="muted">View your account information and manage your personal details.</p></div>
+              {profile && (
+                <div className="portal-profile-header-actions">
+                  <span className="portal-account-pill">Customer since {profile.createdAt ? new Date(profile.createdAt).toLocaleDateString('en-US') : '—'}</span>
+                  <button type="button" className="portal-profile-edit-btn" onClick={openProfileEditor}>Edit profile</button>
+                  <button type="button" className="portal-profile-secondary-btn" onClick={openPasswordModal} disabled={!!impersonation} title={impersonation ? 'Password changes are unavailable while an administrator is viewing the account.' : undefined}>Change password</button>
+                </div>
+              )}
+            </div>
+            {profileSaved && <p className="portal-profile-banner success" role="status">Profile updated successfully.</p>}
+            {passwordSaved && <p className="portal-profile-banner success" role="status">Password updated successfully.</p>}
+            {profileLoading && !profile ? <p className="empty">Loading profile…</p> : profileError && !profile ? (
+              <section className="portal-empty">
+                <h2>Could not load profile</h2>
+                <p>{profileError}</p>
+                <button type="button" className="portal-profile-save" onClick={() => setProfileReloadKey((key) => key + 1)}>Try again</button>
+              </section>
+            ) : profile ? (
+              <div className="portal-profile-layout">
+                <div className="portal-profile-column">
+                  <section className="portal-panel">
+                    <header className="portal-panel-header"><h2 className="portal-panel-title">Personal information</h2><span className="portal-panel-meta">Read-only</span></header>
+                    <dl className="portal-profile-details portal-profile-details-flat">
+                      <div className="portal-profile-detail"><dt>First name</dt><dd>{profile.firstName || '—'}</dd></div>
+                      <div className="portal-profile-detail"><dt>Last name</dt><dd>{profile.lastName || '—'}</dd></div>
+                      <div className="portal-profile-detail"><dt>Email address</dt><dd>{profile.email}</dd></div>
+                      <div className="portal-profile-detail"><dt>Phone</dt><dd>{profile.phone || 'Not provided'}</dd></div>
+                    </dl>
+                    <p className="portal-profile-note">Email address cannot be changed from the portal. Contact your representative if you need to update it.</p>
+                  </section>
+
+                  <section className="portal-panel">
+                    <header className="portal-panel-header"><h2 className="portal-panel-title">Profile details</h2><span className="portal-panel-meta">Read-only</span></header>
+                    <dl className="portal-profile-details">
+                      <div className="portal-profile-detail"><dt>Customer ID</dt><dd>{profile.id}</dd></div>
+                      <div className="portal-profile-detail"><dt>Status</dt><dd>{formatStatusLabel(profile.status)}</dd></div>
+                      <div className="portal-profile-detail"><dt>CRM stage</dt><dd>{formatStatusLabel(profile.crmStatus)}</dd></div>
+                      <div className="portal-profile-detail"><dt>Lead source</dt><dd>{profile.leadSource || '—'}</dd></div>
+                      <div className="portal-profile-detail"><dt>Team</dt><dd>{profile.team?.name || '—'}</dd></div>
+                      <div className="portal-profile-detail"><dt>Representative</dt><dd>{profile.owner ? `${([profile.owner.firstName, profile.owner.lastName].filter(Boolean).join(' ') || '—')}${profile.owner.email ? ` · ${profile.owner.email}` : ''}` : '—'}</dd></div>
+                      <div className="portal-profile-detail"><dt>Created at</dt><dd>{formatDateTime(profile.createdAt)}</dd></div>
+                      <div className="portal-profile-detail"><dt>Last sign-in</dt><dd>{formatDateTime(profile.lastLoginAt)}</dd></div>
+                    </dl>
+                  </section>
+                </div>
+
+                <div className="portal-profile-column">
+                  <section className="portal-panel">
+                    <header className="portal-panel-header"><h2 className="portal-panel-title">Trading account</h2><span className="portal-panel-meta">Read-only</span></header>
+                    {profile.account ? <>
+                      <dl className="portal-profile-details">
+                        <div className="portal-profile-detail"><dt>Account number</dt><dd>{profile.account.accountNumber}</dd></div>
+                        <div className="portal-profile-detail"><dt>Account status</dt><dd>{formatStatusLabel(profile.account.status)}</dd></div>
+                        <div className="portal-profile-detail"><dt>Account level</dt><dd>{profile.account.level?.name ?? '—'}</dd></div>
+                        <div className="portal-profile-detail"><dt>Currency</dt><dd>{profile.account.currency}</dd></div>
+                        <div className="portal-profile-detail"><dt>Balance</dt><dd>{formatMoney(profile.account.balance, profile.account.currency)}</dd></div>
+                        <div className="portal-profile-detail"><dt>Equity</dt><dd>{formatMoney(riskSummary?.equity ?? profile.account.equity ?? '0', profile.account.currency)}</dd></div>
+                        <div className="portal-profile-detail"><dt>Used margin</dt><dd>{formatMoney(riskSummary?.usedMargin ?? profile.account.usedMargin ?? '0', profile.account.currency)}</dd></div>
+                        <div className="portal-profile-detail"><dt>Free margin</dt><dd>{formatMoney(riskSummary?.freeMargin ?? profile.account.availableMargin ?? '0', profile.account.currency)}</dd></div>
+                        <div className="portal-profile-detail"><dt>Unrealized P&amp;L</dt><dd>{formatMoney(profile.account.unrealizedPnl ?? '0', profile.account.currency)}</dd></div>
+                        <div className="portal-profile-detail"><dt>Margin level</dt><dd>{(riskSummary?.marginLevelPercent ?? profile.account.marginLevelPercent) ? `${Number(riskSummary?.marginLevelPercent ?? profile.account.marginLevelPercent).toLocaleString('en-US', { maximumFractionDigits: 2 })}%` : '—'}</dd></div>
+                      </dl>
+                      {profile.account.level?.description && <p className="portal-profile-note">{profile.account.level.description}</p>}
+                      {profile.account.individualLimits && Object.keys(profile.account.individualLimits).length > 0 && (
+                        <div className="portal-profile-subsection">
+                          <h3>Individual limits</h3>
+                          <dl className="portal-profile-details portal-profile-details-flat">
+                            {Object.entries(profile.account.individualLimits).map(([key, value]) => (
+                              <div className="portal-profile-detail" key={key}><dt>{formatLimitLabel(key)}</dt><dd>{formatLimitValue(value)}</dd></div>
+                            ))}
+                          </dl>
+                        </div>
+                      )}
+                    </> : <p className="portal-panel-hint">Your profile does not have a trading account yet. Contact your representative for assistance.</p>}
+                  </section>
+                </div>
+              </div>
+            ) : null}
+
+            {profileEditOpen && profile && (
+              <div className="portal-modal-overlay" onClick={() => setProfileEditOpen(false)}>
+                <div className="portal-modal portal-profile-modal" role="dialog" aria-modal="true" aria-labelledby="profile-edit-title" onClick={(event) => event.stopPropagation()}>
+                  <div className="portal-modal-header">
+                    <h3 id="profile-edit-title">Edit profile</h3>
+                    <button type="button" className="portal-modal-close" onClick={() => setProfileEditOpen(false)} aria-label="Close">×</button>
+                  </div>
+                  <form className="portal-profile-modal-form" onSubmit={(event) => { void saveProfile(event); }}>
+                    <div className="portal-modal-body">
+                      <div className="portal-profile-grid">
+                        <label className="portal-profile-field">First name<input autoComplete="given-name" required maxLength={80} value={profileForm.firstName} onChange={(event) => setProfileForm((prev) => ({ ...prev, firstName: event.target.value }))}/></label>
+                        <label className="portal-profile-field">Last name<input autoComplete="family-name" required maxLength={80} value={profileForm.lastName} onChange={(event) => setProfileForm((prev) => ({ ...prev, lastName: event.target.value }))}/></label>
+                        <label className="portal-profile-field">Email address <span className="portal-profile-field-note">Read-only</span><input type="email" autoComplete="email" value={profile.email} readOnly aria-readonly="true"/></label>
+                        <label className="portal-profile-field">Phone <span className="portal-order-optional">optional</span><input autoComplete="tel" maxLength={40} value={profileForm.phone} onChange={(event) => setProfileForm((prev) => ({ ...prev, phone: event.target.value }))}/></label>
+                      </div>
+                      {profileSaveError && <p className="portal-profile-message error" role="alert">{profileSaveError}</p>}
+                    </div>
+                    <div className="portal-modal-actions">
+                      <button type="button" className="portal-btn-secondary" onClick={() => setProfileEditOpen(false)}>Cancel</button>
+                      <button type="submit" className="portal-profile-save" disabled={profileSaving}>{profileSaving ? 'Saving…' : 'Save changes'}</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
+
+            {passwordModalOpen && profile && (
+              <div className="portal-modal-overlay" onClick={() => setPasswordModalOpen(false)}>
+                <div className="portal-modal portal-profile-modal" role="dialog" aria-modal="true" aria-labelledby="password-modal-title" onClick={(event) => event.stopPropagation()}>
+                  <div className="portal-modal-header">
+                    <h3 id="password-modal-title">Change password</h3>
+                    <button type="button" className="portal-modal-close" onClick={() => setPasswordModalOpen(false)} aria-label="Close">×</button>
+                  </div>
+                  <form className="portal-profile-modal-form" onSubmit={(event) => { void changePassword(event); }}>
+                    <div className="portal-modal-body">
+                      <div className="portal-profile-grid">
+                        <label className="portal-profile-field portal-profile-field-wide">Current password<input type="password" autoComplete="current-password" required maxLength={128} value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)}/></label>
+                        <label className="portal-profile-field">New password<input type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={newPassword} onChange={(event) => setNewPassword(event.target.value)}/></label>
+                        <label className="portal-profile-field">Confirm new password<input type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={confirmNewPassword} onChange={(event) => setConfirmNewPassword(event.target.value)}/></label>
+                      </div>
+                      <p className="portal-profile-hint">Enter your current password, then the new password twice. Use at least 8 characters.</p>
+                      {passwordError && <p className="portal-profile-message error" role="alert">{passwordError}</p>}
+                    </div>
+                    <div className="portal-modal-actions">
+                      <button type="button" className="portal-btn-secondary" onClick={() => setPasswordModalOpen(false)}>Cancel</button>
+                      <button type="submit" className="portal-profile-save" disabled={passwordSaving}>{passwordSaving ? 'Updating…' : 'Update password'}</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
+          </div>
+        );
       default:
         return null;
     }
@@ -1157,8 +1457,8 @@ export default function App() {
           </button>
         )}
         <nav className="portal-nav" aria-label="Portal navigation">
-          {(Object.keys(SECTION_NAMES) as Section[]).map((key) => {
-            const Icon = SECTION_ICONS[key];
+          {NAV_SECTIONS.map((key) => {
+            const Icon = SECTION_ICONS[key as Exclude<Section, 'profile'>];
             return <button key={key} type="button" className={`portal-nav-item ${section === key ? 'active' : ''}`} aria-current={section === key ? 'page' : undefined} aria-label={SECTION_NAMES[key]} data-tooltip={sidebarCollapsed ? SECTION_NAMES[key] : undefined} title={sidebarCollapsed ? SECTION_NAMES[key] : undefined} onClick={() => { setSection(key); setSidebarOpen(false); }}>
               <Icon size={17} aria-hidden="true" />
               <span>{SECTION_NAMES[key]}</span>
@@ -1173,12 +1473,12 @@ export default function App() {
         <div className="portal-sidebar-user" ref={userMenuRef} onClick={(e) => { e.stopPropagation(); setUserMenuOpen((v) => !v); }} style={{ cursor: 'pointer', position: 'relative', overflow: 'visible' }}>
           <div className="portal-user-avatar">{user.email[0]?.toUpperCase()}</div>
           <div>
-            <div className="portal-user-name">{account?.firstName ? `${account.firstName} ${account.lastName}` : user.email}</div>
+            <div className="portal-user-name">{(account?.firstName || profile?.firstName) ? `${account?.firstName || profile?.firstName} ${account?.lastName || profile?.lastName || ''}`.trim() : user.email}</div>
             <div className="portal-user-id">{account?.account?.accountNumber ?? user.id.slice(0, 8)}</div>
           </div>
           {userMenuOpen && (
             <div className="portal-user-menu">
-              <button type="button" onClick={(e) => { e.stopPropagation(); setUserMenuOpen(false); }}>Profile</button>
+              <button type="button" onClick={(e) => { e.stopPropagation(); setUserMenuOpen(false); setSection('profile'); setSidebarOpen(false); }}>Profile</button>
               <button type="button" onClick={(e) => { e.stopPropagation(); setUserMenuOpen(false); void signout(); }}>Sign out</button>
             </div>
           )}

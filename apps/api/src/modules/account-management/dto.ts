@@ -56,6 +56,18 @@ export class ChangeCustomerPasswordDto {
   @IsString() @Length(8, 128) confirmPassword!: string;
 }
 
+export class UpdateOwnProfileDto {
+  @IsOptional() @IsString() @Length(1, 80) firstName?: string;
+  @IsOptional() @IsString() @Length(1, 80) lastName?: string;
+  @IsOptional() @IsString() @MaxLength(40) phone?: string;
+}
+
+export class ChangeOwnPasswordDto {
+  @IsString() @MinLength(1) @MaxLength(128) currentPassword!: string;
+  @IsString() @Length(8, 128) newPassword!: string;
+  @IsString() @Length(8, 128) confirmPassword!: string;
+}
+
 export class UpdateCustomerStatusDto {
   @IsString() @Matches(/^(ACTIVE|SUSPENDED|CLOSED)$/) status!: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
 }

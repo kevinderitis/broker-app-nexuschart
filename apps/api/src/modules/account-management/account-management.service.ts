@@ -7,9 +7,10 @@ import { User, UserDocument } from '../auth/user.schema';
 import { Role } from '../auth/roles';
 import { Account, AccountLimits } from './account.schema';
 import { AccountLevel, AccountLevelDocument } from './account-level.schema';
-import { AccountLimitsDto, ChangeCustomerPasswordDto, CreateAccountLevelDto, CreateCustomerAccountDto, CreateCustomerDto, CustomerListQueryDto, UpdateCustomerProfileDto } from './dto';
+import { AccountLimitsDto, ChangeCustomerPasswordDto, ChangeOwnPasswordDto, CreateAccountLevelDto, CreateCustomerAccountDto, CreateCustomerDto, CustomerListQueryDto, UpdateCustomerProfileDto, UpdateOwnProfileDto } from './dto';
 import { AuditActor, AuditService } from '../audit/audit.service';
 import { Team } from '../leads/team.schema';
+import { AuthService } from '../auth/auth.service';
 
 export const PENDING_ACCOUNT_MESSAGE = 'Your account creation is in progress and no account has been created yet. Contact your representative for help or use the support chat.';
 
@@ -21,6 +22,7 @@ export class AccountManagementService {
     @InjectModel(AccountLevel.name) private readonly levels: Model<AccountLevel>,
     @InjectModel(Team.name) private readonly teams: Model<Team>,
     private readonly audit: AuditService,
+    private readonly auth: AuthService,
   ) {}
 
   async listLevels(includeInactive = true) {
@@ -219,15 +221,20 @@ export class AccountManagementService {
     return this.customerView(customer, account);
   }
 
+  private profileUpdate(dto: UpdateOwnProfileDto | UpdateCustomerProfileDto, allowEmail: boolean) {
+    const update: Record<string, unknown> = {};
+    if (dto.firstName !== undefined) update.firstName = dto.firstName.trim();
+    if (dto.lastName !== undefined) update.lastName = dto.lastName.trim();
+    if (allowEmail && 'email' in dto && dto.email !== undefined) update.email = dto.email.trim().toLowerCase();
+    if (dto.phone !== undefined) update.phone = dto.phone.trim() || null;
+    if (!Object.keys(update).length) throw new BadRequestException('There are no changes to save');
+    return update;
+  }
+
   async updateCustomerProfile(id: string, dto: UpdateCustomerProfileDto, actor: AuditActor) {
     this.ensureObjectId(id, 'Customer');
     return this.audited(actor, 'customer.profile.update', 'customer', id, {}, async () => {
-      const update: Record<string, unknown> = {};
-      if (dto.firstName !== undefined) update.firstName = dto.firstName.trim();
-      if (dto.lastName !== undefined) update.lastName = dto.lastName.trim();
-      if (dto.email !== undefined) update.email = dto.email.trim().toLowerCase();
-      if (dto.phone !== undefined) update.phone = dto.phone.trim() || null;
-      if (!Object.keys(update).length) throw new BadRequestException('There are no changes to save');
+      const update = this.profileUpdate(dto, true);
       let customer: Record<string, any> | null = null;
       try {
         customer = await this.users.findOneAndUpdate(
@@ -242,6 +249,55 @@ export class AccountManagementService {
       if (!customer) throw new NotFoundException('Customer not found');
       const account = await this.accounts.findOne({ userId: customer._id }).populate('levelId').lean();
       return this.customerView(customer, account);
+    });
+  }
+
+  async getOwnProfile(userId: string) {
+    this.ensureObjectId(userId, 'Customer');
+    const customer = await this.users.findOne({ _id: new Types.ObjectId(userId), role: Role.CUSTOMER, status: { $in: ['ACTIVE', 'PROVISIONING'] } })
+      .populate('teamId', 'name')
+      .populate('ownerId', 'email firstName lastName')
+      .lean();
+    if (!customer) throw new NotFoundException('Customer profile not found');
+    const account = await this.accounts.findOne({ userId: customer._id }).populate('levelId').lean();
+    return this.customerView(customer, account);
+  }
+
+  async updateOwnProfile(userId: string, dto: UpdateOwnProfileDto, actor: AuditActor) {
+    this.ensureObjectId(userId, 'Customer');
+    return this.audited(actor, 'customer.profile.update', 'customer', userId, { selfService: true }, async () => {
+      const update = this.profileUpdate(dto, false);
+      const customer = await this.users.findOneAndUpdate(
+        { _id: new Types.ObjectId(userId), role: Role.CUSTOMER, status: { $in: ['ACTIVE', 'PROVISIONING'] } },
+        { $set: update },
+        { new: true, runValidators: true },
+      )
+        .populate('teamId', 'name')
+        .populate('ownerId', 'email firstName lastName')
+        .lean();
+      if (!customer) throw new NotFoundException('Customer profile not found');
+      const account = await this.accounts.findOne({ userId: customer._id }).populate('levelId').lean();
+      return this.customerView(customer, account);
+    });
+  }
+
+  async changeOwnPassword(userId: string, dto: ChangeOwnPasswordDto, actor: AuditActor) {
+    this.ensureObjectId(userId, 'Customer');
+    if (actor.imp) throw new ForbiddenException('Password changes are unavailable while an administrator is viewing the account');
+    return this.audited(actor, 'customer.password.update', 'customer', userId, { selfService: true }, async () => {
+      if (dto.newPassword !== dto.confirmPassword) throw new BadRequestException('New passwords do not match');
+      const user = await this.users.findOne({
+        _id: new Types.ObjectId(userId),
+        role: Role.CUSTOMER,
+        status: { $in: ['ACTIVE', 'PROVISIONING'] },
+      }).select('+passwordHash');
+      if (!user) throw new NotFoundException('Customer profile not found');
+      if (!(await bcrypt.compare(dto.currentPassword, user.passwordHash))) throw new BadRequestException('Current password is incorrect');
+      user.passwordHash = await bcrypt.hash(dto.newPassword, 12);
+      user.tokenVersion = (user.tokenVersion ?? 0) + 1;
+      await user.save();
+      const accessToken = await this.auth.accessTokenForUser({ id: user.id, role: user.role, tokenVersion: user.tokenVersion });
+      return { status: 'ok', accessToken };
     });
   }
 

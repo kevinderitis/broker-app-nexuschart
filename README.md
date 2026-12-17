@@ -40,6 +40,9 @@ Initial setup only works when no user exists. After creating the administrator, 
 - `PATCH /api/v1/customers/:id/level` — assign level, manager only
 - `PATCH /api/v1/customers/:id/limits` — set individual limits, manager only
 - `GET /api/v1/accounts/me` — view own account only, customer role
+- `GET /api/v1/accounts/me/profile` — view own customer profile, customer role
+- `PATCH /api/v1/accounts/me/profile` — update own name and phone (email is read-only), customer role
+- `PATCH /api/v1/accounts/me/password` — change own password with current password confirmation, customer role
 - `POST /api/v1/accounts/:accountId/deposits` and `/withdrawals` — internal movement, manager only; require `Idempotency-Key`
 - `POST /api/v1/accounts/:accountId/transactions/:entryId/correction` — record immutable compensation, manager only; requires `Idempotency-Key`
 - `GET /api/v1/accounts/:accountId/transactions` and `GET /api/v1/transactions` — account and global history, manager only

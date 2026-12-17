@@ -3,7 +3,7 @@ import { CurrentUser, JwtAuthGuard, TokenClaims } from '../auth/jwt-auth.guard';
 import { RequireRoles, RolesGuard } from '../auth/roles.guard';
 import { Role } from '../auth/roles';
 import { AccountManagementService } from './account-management.service';
-import { AccountLimitsDto, AssignLevelDto, ChangeCustomerPasswordDto, CreateAccountLevelDto, CreateCustomerAccountDto, CreateCustomerDto, CustomerListQueryDto, UpdateCustomerProfileDto, UpdateCustomerStatusDto, UpdateIndividualLimitsDto } from './dto';
+import { AccountLimitsDto, AssignLevelDto, ChangeCustomerPasswordDto, ChangeOwnPasswordDto, CreateAccountLevelDto, CreateCustomerAccountDto, CreateCustomerDto, CustomerListQueryDto, UpdateCustomerProfileDto, UpdateCustomerStatusDto, UpdateIndividualLimitsDto, UpdateOwnProfileDto } from './dto';
 
 @Controller()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -65,4 +65,16 @@ export class AccountManagementController {
   @Get('accounts/me')
   @RequireRoles(Role.CUSTOMER)
   ownAccount(@CurrentUser() user: TokenClaims) { return this.service.getOwnAccount(user.sub); }
+
+  @Get('accounts/me/profile')
+  @RequireRoles(Role.CUSTOMER)
+  ownProfile(@CurrentUser() user: TokenClaims) { return this.service.getOwnProfile(user.sub); }
+
+  @Patch('accounts/me/profile')
+  @RequireRoles(Role.CUSTOMER)
+  updateOwnProfile(@Body() dto: UpdateOwnProfileDto, @CurrentUser() actor: TokenClaims) { return this.service.updateOwnProfile(actor.sub, dto, actor); }
+
+  @Patch('accounts/me/password')
+  @RequireRoles(Role.CUSTOMER)
+  changeOwnPassword(@Body() dto: ChangeOwnPasswordDto, @CurrentUser() actor: TokenClaims) { return this.service.changeOwnPassword(actor.sub, dto, actor); }
 }
