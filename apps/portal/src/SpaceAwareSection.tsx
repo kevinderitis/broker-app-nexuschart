@@ -6,14 +6,14 @@ interface SpaceAwareSectionProps {
   contentClassName?: string;
   children: ReactNode;
   footer: ReactNode | null;
-  /** Para paneles que deben mostrarse abajo cuando existe contenido, sin exigir que entre sin scroll. */
+  /** For panels that should show at the bottom when content exists, without requiring it to fit without scrolling. */
   alwaysShowFooter?: boolean;
 }
 
 /**
- * Renderiza un bloque al final de la sección solo si el contenido completo
- * entra en el área visible de `.portal-content`. Si no entra, el bloque se
- * mantiene medible pero fuera del flujo y oculto.
+ * Renders a block at the end of the section only if the full content fits in
+ * the visible area of `.portal-content`. If it does not fit, the block remains
+ * measurable but out of flow and hidden.
  */
 export default function SpaceAwareSection({ className, contentClassName, children, footer, alwaysShowFooter = false }: SpaceAwareSectionProps) {
   const contentRef = useRef<HTMLDivElement | null>(null);
@@ -47,9 +47,9 @@ export default function SpaceAwareSection({ className, contentClassName, childre
           ? Math.max(0, section.getBoundingClientRect().top - scrollerRect.top - paddingTop + scroller.scrollTop)
           : 0;
         const available = scroller.clientHeight - paddingTop - paddingBottom - sectionTop - sectionPaddingTop - sectionPaddingBottom;
-        // Separación fija entre contenido y bloque final (coincide con .portal-space-footer).
+        // Fixed spacing between content and footer block (matches .portal-space-footer).
         const gap = 12;
-        // Margen mínimo para bordes redondeados.
+        // Minimum margin for rounded corners.
         const required = contentEl.offsetHeight + gap + slotEl.offsetHeight + 4;
         const next = alwaysShowFooter || required <= available + 1;
         setFooterVisible((current) => (current === next ? current : next));

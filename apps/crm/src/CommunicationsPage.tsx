@@ -101,13 +101,13 @@ export default function CommunicationsPage() {
       <div className="chat-layout">
         <section className="management-panel chat-sidebar">
           <div className="chat-search-row">
-            <input type="text" placeholder="Buscar por nombre..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
-            <button className="chat-filter-btn" onClick={() => setShowFilters((v) => !v)} aria-label="Filtros">⚙</button>
+            <input type="text" placeholder="Search by name..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+            <button className="chat-filter-btn" onClick={() => setShowFilters((v) => !v)} aria-label="Filters">⚙</button>
           </div>
           {showFilters && (
             <div className="chat-filter-popover">
-              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}><option value="">Todos los estados</option><option value="OPEN">Abiertas</option><option value="PENDING">Pendientes</option><option value="CLOSED">Cerradas</option></select>
-              <select value={assignedFilter} onChange={(e) => setAssignedFilter(e.target.value)}><option value="">Todos</option><option value="me">Asignadas a mí</option><option value="unassigned">Sin asignar</option></select>
+              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}><option value="">All statuses</option><option value="OPEN">Open</option><option value="PENDING">Pending</option><option value="CLOSED">Closed</option></select>
+              <select value={assignedFilter} onChange={(e) => setAssignedFilter(e.target.value)}><option value="">All</option><option value="me">Assigned to me</option><option value="unassigned">Unassigned</option></select>
             </div>
           )}
           <div className="chat-list">
@@ -118,46 +118,46 @@ export default function CommunicationsPage() {
               return name.includes(q) || (conv.subject || '').toLowerCase().includes(q);
             }).map((conv) => (
               <button key={conv.id} className={`chat-list-item ${selectedId === conv.id ? 'active' : ''}`} onClick={() => setSelectedId(conv.id)}>
-                <strong>{conv.customer ? `${conv.customer.firstName} ${conv.customer.lastName}` : 'Cliente'}</strong>
-                <small>{conv.subject || 'Sin asunto'} · {conv.status}{conv.unreadCount ? ` · ${conv.unreadCount} sin leer` : ''}</small>
-                <small>{new Date(conv.lastMessageAt).toLocaleString('es')}</small>
+                <strong>{conv.customer ? `${conv.customer.firstName} ${conv.customer.lastName}` : 'Customer'}</strong>
+                <small>{conv.subject || 'No subject'} · {conv.status}{conv.unreadCount ? ` · ${conv.unreadCount} unread` : ''}</small>
+                <small>{new Date(conv.lastMessageAt).toLocaleString('en-US')}</small>
               </button>
             ))}
-            {!conversations.data?.length && <p className="empty-note">No hay conversaciones.</p>}
+            {!conversations.data?.length && <p className="empty-note">No conversations.</p>}
           </div>
         </section>
         <section className="management-panel chat-thread">
-          {!selected ? <p className="empty-note">Selecciona una conversación.</p> : (
+          {!selected ? <p className="empty-note">Select a conversation.</p> : (
             <>
-              <div className="detail-header"><div><p className="eyebrow">CONVERSACIÓN</p><h2>{selected.customer ? `${selected.customer.firstName} ${selected.customer.lastName}` : 'Cliente'}</h2><p className="subtle">{selected.subject || 'Sin asunto'} · {selected.status} · Asignado: {selected.assignedTo ? `${selected.assignedTo.firstName} ${selected.assignedTo.lastName}` : 'Sin asignar'}</p></div>
+              <div className="detail-header"><div><p className="eyebrow">CONVERSATION</p><h2>{selected.customer ? `${selected.customer.firstName} ${selected.customer.lastName}` : 'Customer'}</h2><p className="subtle">{selected.subject || 'No subject'} · {selected.status} · Assigned: {selected.assignedTo ? `${selected.assignedTo.firstName} ${selected.assignedTo.lastName}` : 'Unassigned'}</p></div>
                 <div className="form-actions">
-                  {selected.customer && <button className="secondary-button" onClick={() => navigate(`/customers/${selected.customer!.id}`)}>Ver perfil</button>}
-                  <button className="secondary-button" onClick={() => changeStatus(selected.status === 'CLOSED' ? 'OPEN' : 'CLOSED')}>{selected.status === 'CLOSED' ? 'Reabrir' : 'Cerrar'}</button>
+                  {selected.customer && <button className="secondary-button" onClick={() => navigate(`/customers/${selected.customer!.id}`)}>View profile</button>}
+                  <button className="secondary-button" onClick={() => changeStatus(selected.status === 'CLOSED' ? 'OPEN' : 'CLOSED')}>{selected.status === 'CLOSED' ? 'Reopen' : 'Close'}</button>
                 </div>
               </div>
               <div className="chat-messages" ref={chatMessagesRef}>
                 <div ref={messagesEndRef} />
-                {hasMore && <button className="secondary-button" disabled={loadingMore} onClick={async () => { if (!selectedId || !threadMessages.length) return; setLoadingMore(true); try { const before = threadMessages[0].createdAt; const { data } = await api.get<Message[]>(`/conversations/${selectedId}/messages`, { params: { limit: 10, before } }); setThreadMessages((prev) => [...data, ...prev]); setHasMore(data.length === 10); } finally { setLoadingMore(false); } }}>{loadingMore ? 'Cargando…' : 'Cargar más'}</button>}
+                {hasMore && <button className="secondary-button" disabled={loadingMore} onClick={async () => { if (!selectedId || !threadMessages.length) return; setLoadingMore(true); try { const before = threadMessages[0].createdAt; const { data } = await api.get<Message[]>(`/conversations/${selectedId}/messages`, { params: { limit: 10, before } }); setThreadMessages((prev) => [...data, ...prev]); setHasMore(data.length === 10); } finally { setLoadingMore(false); } }}>{loadingMore ? 'Loading…' : 'Load more'}</button>}
                 {[
                   ...(selected.events ?? []).map((event) => ({ kind: 'event' as const, at: new Date(event.at).getTime(), event })),
                   ...threadMessages.map((message) => ({ kind: 'message' as const, at: new Date(message.createdAt).getTime(), message })),
                 ].sort((a, b) => a.at - b.at).map((item) => item.kind === 'event' ? (
                   <div key={`${item.event.type}-${item.event.at}`} className={`chat-event ${item.event.type === 'CLOSED' ? 'closed' : 'reopened'}`}>
-                    {item.event.type === 'CLOSED' ? 'Chat cerrado' : 'Chat reabierto'} · {new Date(item.event.at).toLocaleString('es')}
+                    {item.event.type === 'CLOSED' ? 'Chat closed' : 'Chat reopened'} · {new Date(item.event.at).toLocaleString('en-US')}
                   </div>
                 ) : (
                   <div key={item.message.id} className={`chat-message ${item.message.senderRole === 'CUSTOMER' ? 'from-customer' : 'from-staff'} ${item.message.internal ? 'internal' : ''}`}>
-                    <div className="chat-meta">{item.message.senderRole}{item.message.internal ? ' · NOTA INTERNA' : ''} · {new Date(item.message.createdAt).toLocaleString('es')}</div>
+                    <div className="chat-meta">{item.message.senderRole}{item.message.internal ? ' · INTERNAL NOTE' : ''} · {new Date(item.message.createdAt).toLocaleString('en-US')}</div>
                     <div className="chat-body">{item.message.body}</div>
                   </div>
                 ))}
-                {!threadMessages.length && <p className="empty-note">Sin mensajes todavía.</p>}
+                {!threadMessages.length && <p className="empty-note">No messages yet.</p>}
                 <div ref={messagesEndRef} />
               </div>
               <div className="chat-composer">
                 <div className="chat-input-row">
-                  <textarea value={body} onChange={(e) => setBody(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder="Escribe un mensaje…" rows={1} />
-                  <button className="chat-send-btn" disabled={sending || !body.trim()} onClick={() => void send()} aria-label="Enviar">
+                  <textarea value={body} onChange={(e) => setBody(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder="Type a message…" rows={1} />
+                  <button className="chat-send-btn" disabled={sending || !body.trim()} onClick={() => void send()} aria-label="Send">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
                   </button>
                 </div>

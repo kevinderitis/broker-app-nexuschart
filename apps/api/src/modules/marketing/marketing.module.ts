@@ -11,7 +11,7 @@ import { PromoBanner, PromoBannerSchema } from './promo-banner.schema';
     AuthModule,
     MongooseModule.forFeature([
       { name: PromoBanner.name, schema: PromoBannerSchema },
-      // JwtAuthGuard usa el modelo User dentro del contexto de este módulo.
+      // JwtAuthGuard uses the User model within this module's context.
       { name: User.name, schema: UserSchema },
     ]),
   ],

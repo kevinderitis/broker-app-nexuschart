@@ -19,7 +19,7 @@ export class MarketRateLimitGuard implements CanActivate {
     }
     bucket.timestamps = bucket.timestamps.filter((ts) => now - ts < MarketRateLimitGuard.WINDOW_MS);
     if (bucket.timestamps.length >= MarketRateLimitGuard.MAX) {
-      throw new HttpException('Demasiadas solicitudes. Intenta más tarde.', HttpStatus.TOO_MANY_REQUESTS);
+      throw new HttpException('Too many requests. Try again later.', HttpStatus.TOO_MANY_REQUESTS);
     }
     bucket.timestamps.push(now);
     return true;

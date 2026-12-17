@@ -77,10 +77,10 @@ export class TwelvedataProvider implements MarketDataProvider {
     const url = `${this.base}/time_series?symbol=${encodeURIComponent(symbol)}&interval=1day&outputsize=${days}&apikey=${this.apiKey}`;
     try {
       const data = await this.fetchJson(url);
-      if (!data || typeof data !== 'object') throw new HttpException('Respuesta inválida del proveedor de mercado', HttpStatus.BAD_GATEWAY);
+      if (!data || typeof data !== 'object') throw new HttpException('Invalid response from the market data provider', HttpStatus.BAD_GATEWAY);
       const row = data as Record<string, unknown>;
       const values = row.values as Array<Record<string, unknown>> | undefined;
-      if (!Array.isArray(values)) throw new HttpException('Respuesta inválida del proveedor de mercado', HttpStatus.BAD_GATEWAY);
+      if (!Array.isArray(values)) throw new HttpException('Invalid response from the market data provider', HttpStatus.BAD_GATEWAY);
       const candles = values
         .map((v) => ({
           time: new Date(String(v.datetime)).getTime() / 1000,
@@ -91,7 +91,7 @@ export class TwelvedataProvider implements MarketDataProvider {
           volume: Number(v.volume) || undefined,
         }))
         .filter((c) => Number.isFinite(c.time) && Number.isFinite(c.open) && Number.isFinite(c.high) && Number.isFinite(c.low) && Number.isFinite(c.close))
-        .sort((a, b) => a.time - b.time); // Ordenar ascendentemente por tiempo para el gráfico
+        .sort((a, b) => a.time - b.time); // Sort ascending by time for the chart
       return {
         instrumentId: symbol,
         provider: this.name,
@@ -102,7 +102,7 @@ export class TwelvedataProvider implements MarketDataProvider {
       };
     } catch (error) {
       if (error instanceof HttpException) throw error;
-      throw new HttpException('No se pudo consultar el proveedor de mercado', HttpStatus.BAD_GATEWAY);
+      throw new HttpException('Could not query the market data provider', HttpStatus.BAD_GATEWAY);
     }
   }
 
@@ -111,12 +111,12 @@ export class TwelvedataProvider implements MarketDataProvider {
     const timeout = setTimeout(() => controller.abort(), 12_000);
     try {
       const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: controller.signal });
-      if (response.status === 429) throw new HttpException('Límite de solicitudes del proveedor de mercado alcanzado. Intenta más tarde.', HttpStatus.TOO_MANY_REQUESTS);
-      if (!response.ok) throw new HttpException(`Error del proveedor de mercado (${response.status})`, HttpStatus.BAD_GATEWAY);
+      if (response.status === 429) throw new HttpException('Market data provider request limit reached. Try again later.', HttpStatus.TOO_MANY_REQUESTS);
+      if (!response.ok) throw new HttpException(`Market data provider error (${response.status})`, HttpStatus.BAD_GATEWAY);
       return await response.json();
     } catch (error) {
       if (error instanceof HttpException) throw error;
-      throw new HttpException('No se pudo consultar el proveedor de mercado', HttpStatus.BAD_GATEWAY);
+      throw new HttpException('Could not query the market data provider', HttpStatus.BAD_GATEWAY);
     } finally {
       clearTimeout(timeout);
     }

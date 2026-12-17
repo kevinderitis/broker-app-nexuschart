@@ -8,9 +8,9 @@ export type OrderType = 'MARKET' | 'LIMIT' | 'STOP';
 export type PositionSide = 'LONG' | 'SHORT';
 export type OpeningAction = 'BUY' | 'SELL';
 export type PositionCategory = 'Crypto' | 'Forex' | 'Stocks' | 'ETFs' | 'Indices' | 'Precious Metals';
-// Etiqueta customer-facing.
+// Customer-facing label.
 export type CustomerExecutionSource = 'CUSTOMER_INITIATED' | 'PLATFORM_PROCESSED' | 'AUTOMATICALLY_TRIGGERED';
-// Atribución administrativa en CRM.
+// Administrative attribution in CRM.
 export type ExecutionAttribution = 'CUSTOMER' | 'OPERATOR' | 'TEAM_LEADER' | 'MANAGER' | 'INTERNAL_AUTOMATED_PROCESS';
 
 @Schema({ timestamps: true, collection: 'positions' })
@@ -18,14 +18,14 @@ export class Position {
   @Prop({ type: Types.ObjectId, required: true, index: true, ref: 'Account' }) accountId!: Types.ObjectId;
   @Prop({ type: Types.ObjectId, required: true, index: true, ref: 'User' }) customerId!: Types.ObjectId;
 
-  // Instrumento normalizado.
+  // Normalized instrument.
   @Prop({ required: true, trim: true, maxlength: 64, index: true }) instrumentId!: string;
   @Prop({ required: true, trim: true, uppercase: true, maxlength: 24, index: true }) symbol!: string;
   @Prop({ required: true, enum: ['Crypto', 'Forex', 'Stocks', 'ETFs', 'Indices', 'Precious Metals'], default: 'Crypto', index: true }) category!: PositionCategory;
   @Prop({ trim: true, maxlength: 80, default: '' }) instrumentName!: string;
   @Prop({ trim: true, maxlength: 80, default: 'CoinGecko' }) marketDataProvider!: string;
 
-  // Dirección + acción de apertura.
+  // Direction + opening action.
   @Prop({ required: true, enum: ['LONG', 'SHORT'] }) side!: PositionSide;
   @Prop({ required: true, enum: ['BUY', 'SELL'], default: 'BUY' }) openingAction!: OpeningAction;
   @Prop({ required: true, enum: ['MARKET', 'LIMIT', 'STOP'], default: 'MARKET', index: true }) orderType!: OrderType;
@@ -34,7 +34,7 @@ export class Position {
   @Prop({ type: Types.Decimal128, required: true, default: '1' }) originalVolume!: Types.Decimal128;
   @Prop({ type: Types.Decimal128, required: true }) leverage!: Types.Decimal128;
 
-  // Precio de entrada y referencia actual.
+  // Entry price and current reference price.
   @Prop({ type: Types.Decimal128, required: true }) entryPrice!: Types.Decimal128;
   @Prop({ type: Types.Decimal128, required: true }) currentPrice!: Types.Decimal128;
   @Prop({ type: Date, required: true }) entryAt!: Date;
@@ -45,12 +45,12 @@ export class Position {
   @Prop({ type: Types.Decimal128, default: '1' }) multiplier!: Types.Decimal128;
   @Prop({ type: Types.Decimal128, default: '1' }) conversionRate!: Types.Decimal128;
 
-  // Precio de activación para órdenes LIMIT/STOP.
+  // Trigger price for LIMIT/STOP orders.
   @Prop({ type: Types.Decimal128, default: null }) triggerPrice?: Types.Decimal128 | null;
   @Prop({ type: Types.Decimal128, default: null }) stopLoss?: Types.Decimal128 | null;
   @Prop({ type: Types.Decimal128, default: null }) takeProfit?: Types.Decimal128 | null;
 
-  // Margen / exposición.
+  // Margin / exposure.
   @Prop({ type: Types.Decimal128, default: '0' }) initialMargin!: Types.Decimal128;
   @Prop({ type: Types.Decimal128, default: '0' }) usedMargin!: Types.Decimal128;
   @Prop({ type: Types.Decimal128, default: '0' }) exposure!: Types.Decimal128;
@@ -60,7 +60,7 @@ export class Position {
 
   @Prop({ required: true, enum: ['PENDING', 'OPEN', 'PARTIALLY_CLOSED', 'CLOSED', 'CANCELLED', 'REJECTED'], default: 'OPEN', index: true }) status!: PositionStatus;
 
-  // Cierre.
+  // Close.
   @Prop({ type: Types.Decimal128, default: null }) closePrice?: Types.Decimal128 | null;
   @Prop({ type: Types.Decimal128, default: null }) closingPrice?: Types.Decimal128 | null;
   @Prop({ type: Date, default: null }) closeAt?: Date | null;
@@ -72,7 +72,7 @@ export class Position {
   @Prop({ trim: true, maxlength: 40 }) closedByRole?: string;
   @Prop({ type: Types.Decimal128, default: '0' }) closedVolume!: Types.Decimal128;
 
-  // Atribución.
+  // Attribution.
   @Prop({ type: Types.ObjectId, required: true, ref: 'User' }) openedBy!: Types.ObjectId;
   @Prop({ trim: true, maxlength: 40 }) openedByRole?: string;
   @Prop({ type: Types.ObjectId, default: null, ref: 'User' }) initiatedBy?: Types.ObjectId | null;

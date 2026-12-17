@@ -77,7 +77,7 @@ export class RiskService implements OnModuleInit, OnModuleDestroy {
 
   async getOwn(customerId: string) {
     const account = await this.accounts.findOne({ userId: new Types.ObjectId(customerId) }).lean();
-    if (!account) throw new NotFoundException('No se encontró una cuenta asociada a este cliente');
+    if (!account) throw new NotFoundException('No account associated with this customer was found');
     return this.calculate(account as Record<string, any>);
   }
 

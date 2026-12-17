@@ -52,12 +52,12 @@ export default function MarketPage() {
   return (
     <div className="data-page market-page">
       <div className="data-heading market-page-heading">
-        <div><p className="eyebrow">MERCADO</p><h1>Charts</h1></div>
+        <div><p className="eyebrow">MARKET</p><h1>Charts</h1></div>
       </div>
 
       <section className="management-panel market-terminal">
         <header className="market-instrument-header">
-          <label className="market-asset-select">Instrumento
+          <label className="market-asset-select">Instrument
             <select value={asset} onChange={(event) => setAsset(event.target.value)} disabled={assets.isLoading}>
               {(assets.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.symbol} · {item.name}</option>)}
             </select>
@@ -65,7 +65,7 @@ export default function MarketPage() {
           <div className="market-instrument-quote">
             <strong>{formatPrice(price)}</strong>
             <span className={change == null ? '' : change >= 0 ? 'quote-positive' : 'quote-negative'}>
-              {change == null ? 'Cambio 24 h no disponible' : `${change >= 0 ? '+' : ''}${change.toFixed(2)}% · 24 h`}
+              {change == null ? '24h change unavailable' : `${change >= 0 ? '+' : ''}${change.toFixed(2)}% · 24 h`}
             </span>
           </div>
           {lastCandle && <div className="market-ohlc-strip">
@@ -77,17 +77,17 @@ export default function MarketPage() {
         </header>
 
         <div className="market-chart-toolbar">
-          <div className="market-periods" role="group" aria-label="Período del gráfico">
+          <div className="market-periods" role="group" aria-label="Chart period">
             {PERIODS.map((period) => <button key={period.days} type="button" className={days === period.days ? 'active' : ''} aria-pressed={days === period.days} onClick={() => setDays(period.days)}>{period.label}</button>)}
           </div>
-          <span>{ohlc.data ? `${ohlc.data.candles.length} velas · ${ohlc.data.granularity}` : 'Granularidad según disponibilidad del proveedor'}</span>
+          <span>{ohlc.data ? `${ohlc.data.candles.length} candles · ${ohlc.data.granularity}` : 'Provider-dependent granularity'}</span>
         </div>
 
-        {assets.isError && <p className="error-message market-inline-error">No se pudo cargar la lista de activos.</p>}
-        <Suspense fallback={<div className="price-chart-frame"><div className="price-chart-state">Preparando gráfico…</div></div>}>
+        {assets.isError && <p className="error-message market-inline-error">Could not load the asset list.</p>}
+        <Suspense fallback={<div className="price-chart-frame"><div className="price-chart-state">Preparing chart…</div></div>}>
           <PriceChart candles={candles} loading={ohlc.isLoading} error={ohlc.isError} currency={ohlc.data?.vsCurrency ?? 'USD'} granularity={ohlc.data?.granularity ?? ''} />
         </Suspense>
-        <footer className="market-chart-footer"><span>Fuente: {ohlc.data?.provider ?? 'CoinGecko'}</span><span>Las velas y períodos reflejan los datos disponibles del proveedor.</span></footer>
+        <footer className="market-chart-footer"><span>Source: {ohlc.data?.provider ?? 'CoinGecko'}</span><span>Candles and periods reflect the data available from the provider.</span></footer>
       </section>
     </div>
   );

@@ -30,7 +30,7 @@ export default function BalanceChart({ points, currency }: { points: BalancePoin
       timeScale: { borderColor: '#263344', timeVisible: false, rightOffset: 3 },
       handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
       handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
-      localization: { priceFormatter: (price: number) => `${currency} ${price.toLocaleString('es', { maximumFractionDigits: 2 })}` },
+      localization: { priceFormatter: (price: number) => `${currency} ${price.toLocaleString('en-US', { maximumFractionDigits: 2 })}` },
     });
     const series = chart.addSeries(AreaSeries, {
       lineColor: '#26a69a', topColor: 'rgba(38, 166, 154, 0.32)', bottomColor: 'rgba(38, 166, 154, 0.015)',
@@ -53,5 +53,5 @@ export default function BalanceChart({ points, currency }: { points: BalancePoin
     if (points.length) chart.timeScale().fitContent();
   }, [points]);
 
-  return <div className="balance-chart" ref={hostRef} role="img" aria-label={`Evolución del saldo en ${currency}`} />;
+  return <div className="balance-chart" ref={hostRef} role="img" aria-label={`Balance evolution in ${currency}`} />;
 }

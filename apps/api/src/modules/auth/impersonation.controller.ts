@@ -12,7 +12,7 @@ import { ImpersonationService } from './impersonation.service';
 export class ImpersonationController {
   constructor(private readonly impersonation: ImpersonationService) {}
 
-  // Crear sesión de impersonación auditada. Solo MANAGER. No requiere la contraseña del cliente.
+  // Create an audited impersonation session. MANAGER only. Does not require the customer's password.
   @Post('sessions')
   async start(@Body() body: StartImpersonationSessionDto, @CurrentUser() actor: TokenClaims, @Req() req: Request) {
     const { customerId, ...dto } = body;
@@ -36,7 +36,7 @@ export class ImpersonationController {
 export class ImpersonationAuthController {
   constructor(private readonly impersonation: ImpersonationService) {}
 
-  // Intercambio público de código de un solo uso por token de impersonación. No expone credenciales del cliente.
+  // Public exchange of a single-use code for an impersonation token. Does not expose customer credentials.
   @Post('exchange')
   @HttpCode(200)
   exchange(@Body() dto: ExchangeImpersonationDto) { return this.impersonation.exchange(dto); }
@@ -50,7 +50,7 @@ export class ImpersonationAuthController {
   @UseGuards(JwtAuthGuard)
   end(@CurrentUser() user: TokenClaims) {
     const sessionId = user.imp?.sessionId;
-    if (!sessionId) throw new ForbiddenException('No hay sesión de impersonación');
+    if (!sessionId) throw new ForbiddenException('No impersonation session');
     return this.impersonation.end(sessionId, user);
   }
 }

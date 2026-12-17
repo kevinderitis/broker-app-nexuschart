@@ -10,10 +10,10 @@ export class ImpersonationSession {
   @Prop({ type: Types.ObjectId, required: true, ref: 'User', index: true }) adminId!: Types.ObjectId;
   @Prop({ type: Types.ObjectId, required: true, ref: 'User', index: true }) customerId!: Types.ObjectId;
 
-  // Motivo obligatorio y trazable.
+  // Required, traceable reason.
   @Prop({ required: true, trim: true, minlength: 3, maxlength: 500 }) reason!: string;
 
-  // No se expone ni reutiliza la contraseña del cliente. La sesión permite todo lo que el cliente puede hacer.
+  // The customer's password is never exposed or reused. The session allows everything the customer can do.
   @Prop({ required: true, default: false, immutable: true }) readOnly!: boolean;
 
   @Prop({ required: true, index: true }) startedAt!: Date;
@@ -22,14 +22,14 @@ export class ImpersonationSession {
   @Prop({ type: Types.ObjectId, ref: 'User' }) endedBy?: Types.ObjectId;
   @Prop({ enum: ['MANUAL', 'REVOKED', 'EXPIRED', 'SESSION_INVALID'] }) endReason?: ImpersonationEndReason;
 
-  // Código de handoff de un solo uso para pasar la sesión al portal sin exponer el token en la URL.
+  // Single-use handoff code to pass the session to the portal without exposing the token in the URL.
   @Prop({ select: false }) handoffHash?: string;
   @Prop({ select: false }) handoffExpiresAt?: Date;
   @Prop({ select: false }) handoffUsedAt?: Date;
 
-  // Token version del administrador al iniciar; se revalida en cada request.
+  // Administrator token version at start; revalidated on every request.
   @Prop({ required: true, default: 0 }) adminTokenVersion!: number;
-  // Token version del cliente al iniciar; se revalida en cada request.
+  // Customer token version at start; revalidated on every request.
   @Prop({ required: true, default: 0 }) customerTokenVersion!: number;
 
   @Prop() lastActionAt?: Date;

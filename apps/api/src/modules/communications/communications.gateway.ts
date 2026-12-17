@@ -17,7 +17,7 @@ export class CommunicationsGateway implements OnGatewayConnection, OnGatewayDisc
     if (!token) { client.disconnect(); return; }
     const payload = await this.comms.verifyToken(token);
     if (!payload) { client.disconnect(); return; }
-    // En impersonación se permite lo mismo que el cliente; la auditoría sigue atribuyendo al administrador.
+    // Impersonation allows the same as the customer; audit still attributes actions to the administrator.
     (client.data as { user: { sub: string; role: Role; imp?: unknown } }).user = payload;
     client.join(`user:${payload.sub}`);
   }

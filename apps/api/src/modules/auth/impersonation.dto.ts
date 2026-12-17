@@ -1,9 +1,9 @@
 import { IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
 
 export class StartImpersonationDto {
-  // Motivo obligatorio y trazable.
+  // Required, traceable reason.
   @IsString() @Length(3, 500) reason!: string;
-  // Duración máxima de la sesión en minutos. Se acota por configuración en el servidor.
+  // Maximum session duration in minutes. Bounded by server configuration.
   @IsOptional() @IsInt() @Min(5) @Max(120) ttlMinutes?: number;
 }
 

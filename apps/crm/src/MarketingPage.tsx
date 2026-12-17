@@ -26,7 +26,7 @@ const emptyForm = {
   subtitle: '',
   eyebrow: '',
   assetSymbol: 'BTC',
-  ctaLabel: 'Ver mercado',
+  ctaLabel: 'View market',
   ctaUrl: '',
   imageUrl: '',
   priority: '0',
@@ -96,59 +96,59 @@ export default function MarketingPage() {
 
   return <div className="data-page levels-page">
     <div className="data-heading">
-      <div><p className="eyebrow">MARKETING DEL PORTAL</p><h1>Banners promocionales</h1><p className="subtle">La promo se muestra en el portal junto al nivel actual y los beneficios del siguiente nivel. Si no hay promos activas, el portal usa una promo genérica de mercado.</p></div>
-      <button className="primary-button compact" onClick={() => { reset(); setShowForm(true); }}><Plus size={16}/>Nuevo banner</button>
+      <div><p className="eyebrow">PORTAL MARKETING</p><h1>Promotional banners</h1><p className="subtle">The promo is shown in the portal next to the current level and the next level's benefits. If there are no active promos, the portal uses a generic market promo.</p></div>
+      <button className="primary-button compact" onClick={() => { reset(); setShowForm(true); }}><Plus size={16}/>New banner</button>
     </div>
 
-    {showForm && <Modal title={editing ? `Editar banner: ${editing.title}` : 'Nuevo banner promocional'} onClose={reset}>
+    {showForm && <Modal title={editing ? `Edit banner: ${editing.title}` : 'New promotional banner'} onClose={reset}>
       <form className="management-panel level-form modal-form" onSubmit={(event: FormEvent) => { event.preventDefault(); save.mutate(); }}>
-        <p className="subtle">El lado izquierdo del banner muestra esta promo. El lado derecho se completa automáticamente con el nivel actual del cliente y los beneficios del siguiente nivel.</p>
-        <label>Título<input required minLength={1} maxLength={80} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} placeholder="Ej. Potenciá tu cuenta con BTC"/></label>
-        <label>Subtítulo<textarea maxLength={160} rows={2} value={form.subtitle} onChange={(event) => setForm({ ...form, subtitle: event.target.value })} placeholder="Texto breve de la promoción"/></label>
+        <p className="subtle">The left side of the banner shows this promo. The right side is automatically filled with the customer's current level and the next level's benefits.</p>
+        <label>Title<input required minLength={1} maxLength={80} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} placeholder="e.g. Boost your account with BTC"/></label>
+        <label>Subtitle<textarea maxLength={160} rows={2} value={form.subtitle} onChange={(event) => setForm({ ...form, subtitle: event.target.value })} placeholder="Short promo text"/></label>
         <div className="detail-grid">
-          <label>Etiqueta superior<input maxLength={40} value={form.eyebrow} onChange={(event) => setForm({ ...form, eyebrow: event.target.value })} placeholder="Ej. PROMO BTC"/></label>
-          <label>Cripto / activo<input maxLength={16} value={form.assetSymbol} onChange={(event) => setForm({ ...form, assetSymbol: event.target.value })} placeholder="BTC"/></label>
+          <label>Top label<input maxLength={40} value={form.eyebrow} onChange={(event) => setForm({ ...form, eyebrow: event.target.value })} placeholder="e.g. BTC PROMO"/></label>
+          <label>Crypto / asset<input maxLength={16} value={form.assetSymbol} onChange={(event) => setForm({ ...form, assetSymbol: event.target.value })} placeholder="BTC"/></label>
         </div>
         <div className="detail-grid">
-          <label>Texto del botón<input maxLength={40} value={form.ctaLabel} onChange={(event) => setForm({ ...form, ctaLabel: event.target.value })} placeholder="Ver mercado"/></label>
-          <label>Enlace del botón (opcional)<input maxLength={500} value={form.ctaUrl} onChange={(event) => setForm({ ...form, ctaUrl: event.target.value })} placeholder="https://… o vacío para ir a Market"/></label>
+          <label>Button text<input maxLength={40} value={form.ctaLabel} onChange={(event) => setForm({ ...form, ctaLabel: event.target.value })} placeholder="View market"/></label>
+          <label>Button link (optional)<input maxLength={500} value={form.ctaUrl} onChange={(event) => setForm({ ...form, ctaUrl: event.target.value })} placeholder="https://… or empty to go to Market"/></label>
         </div>
-        <label>Imagen del banner (opcional)<input maxLength={500} value={form.imageUrl} onChange={(event) => setForm({ ...form, imageUrl: event.target.value })} placeholder="https://…/banner.png"/></label>
+        <label>Banner image (optional)<input maxLength={500} value={form.imageUrl} onChange={(event) => setForm({ ...form, imageUrl: event.target.value })} placeholder="https://…/banner.png"/></label>
         <div className="detail-grid">
-          <label>Prioridad<input type="number" min="0" max="10000" value={form.priority} onChange={(event) => setForm({ ...form, priority: event.target.value })}/></label>
-          <label className="checkbox-label"><input type="checkbox" checked={form.active} onChange={(event) => setForm({ ...form, active: event.target.checked })}/> Banner activo</label>
+          <label>Priority<input type="number" min="0" max="10000" value={form.priority} onChange={(event) => setForm({ ...form, priority: event.target.value })}/></label>
+          <label className="checkbox-label"><input type="checkbox" checked={form.active} onChange={(event) => setForm({ ...form, active: event.target.checked })}/> Active banner</label>
         </div>
-        <p className="form-help">Si hay varias promos activas, el portal muestra primero la de menor prioridad. Más adelante la misma estructura admite imágenes de banner.</p>
-        {save.isError && <p className="error-message">{mutationErrorMessage(save.error, 'No se pudo guardar el banner')}</p>}
+        <p className="form-help">If multiple promos are active, the portal shows the lowest priority first. The same structure supports banner images later.</p>
+        {save.isError && <p className="error-message">{mutationErrorMessage(save.error, 'Could not save the banner')}</p>}
         <div className="form-actions">
-          <button type="button" className="secondary-button" onClick={reset}>Cancelar</button>
-          <button type="submit" className="primary-button compact" disabled={save.isPending || !form.title.trim()}>{save.isPending ? 'Guardando…' : editing ? 'Guardar cambios' : 'Crear banner'}</button>
+          <button type="button" className="secondary-button" onClick={reset}>Cancel</button>
+          <button type="submit" className="primary-button compact" disabled={save.isPending || !form.title.trim()}>{save.isPending ? 'Saving…' : editing ? 'Save changes' : 'Create banner'}</button>
         </div>
       </form>
     </Modal>}
 
     <section className="levels-list">
-      <h2 className="panel-title">Banners configurados</h2>
-      {promos.isLoading ? <p className="subtle">Cargando banners…</p> : promos.isError ? <p className="error-message">No se pudieron cargar los banners promocionales.</p> : promos.data?.length ? promos.data.map((promo) => <article className="management-panel level-card promo-banner-card" key={promo.id}>
+      <h2 className="panel-title">Configured banners</h2>
+      {promos.isLoading ? <p className="subtle">Loading banners…</p> : promos.isError ? <p className="error-message">Could not load promotional banners.</p> : promos.data?.length ? promos.data.map((promo) => <article className="management-panel level-card promo-banner-card" key={promo.id}>
         <div className="level-card-heading">
           <span className="level-dot" style={{ background: promo.active ? '#31ad8d' : '#64748b' }}/>
           <div>
             <strong>{promo.title}</strong>
-            <small>Prioridad {promo.priority} · {promo.active ? 'Activo' : 'Inactivo'}{promo.assetSymbol ? ` · ${promo.assetSymbol}` : ''}</small>
+            <small>Priority {promo.priority} · {promo.active ? 'Active' : 'Inactive'}{promo.assetSymbol ? ` · ${promo.assetSymbol}` : ''}</small>
           </div>
-          <button className="text-button" onClick={() => choose(promo)}><Pencil size={14}/>Editar</button>
-          <button className="text-button danger" onClick={() => { if (window.confirm(`¿Eliminar el banner “${promo.title}”?`)) remove.mutate(promo.id); }} disabled={remove.isPending}><Trash2 size={14}/>Eliminar</button>
+          <button className="text-button" onClick={() => choose(promo)}><Pencil size={14}/>Edit</button>
+          <button className="text-button danger" onClick={() => { if (window.confirm(`Delete banner “${promo.title}”?`)) remove.mutate(promo.id); }} disabled={remove.isPending}><Trash2 size={14}/>Delete</button>
         </div>
         {promo.eyebrow && <span className="promo-preview-eyebrow">{promo.eyebrow}</span>}
         {promo.subtitle && <p>{promo.subtitle}</p>}
         <div className="promo-preview-meta">
           {promo.ctaLabel && <span className="promo-preview-chip"><Megaphone size={13}/>{promo.ctaLabel}</span>}
           {promo.ctaUrl && <span className="promo-preview-chip"><ExternalLink size={13}/>{promo.ctaUrl}</span>}
-          {promo.imageUrl && <span className="promo-preview-chip"><Image size={13}/>Imagen cargada</span>}
+          {promo.imageUrl && <span className="promo-preview-chip"><Image size={13}/>Image loaded</span>}
         </div>
-        {promo.imageUrl && <img className="promo-preview-image" src={promo.imageUrl} alt={`Vista previa de ${promo.title}`}/>} 
-      </article>) : <div className="management-panel empty-state"><Megaphone size={22}/><strong>No hay banners configurados</strong><span>El portal mostrará una promo genérica de mercado hasta que crees uno.</span></div>}
-      {remove.isError && <p className="error-message">{mutationErrorMessage(remove.error, 'No se pudo eliminar el banner')}</p>}
+        {promo.imageUrl && <img className="promo-preview-image" src={promo.imageUrl} alt={`Preview of ${promo.title}`}/>}
+      </article>) : <div className="management-panel empty-state"><Megaphone size={22}/><strong>No banners configured</strong><span>The portal will show a generic market promo until you create one.</span></div>}
+      {remove.isError && <p className="error-message">{mutationErrorMessage(remove.error, 'Could not delete the banner')}</p>}
     </section>
   </div>;
 }

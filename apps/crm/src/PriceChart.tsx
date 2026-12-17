@@ -70,12 +70,12 @@ export default function PriceChart({ candles, loading, error, currency, granular
   }, [candles]);
 
   return (
-    <div className="price-chart-frame" role="img" aria-label={`Gráfico de velas en ${currency}`}>
+    <div className="price-chart-frame" role="img" aria-label={`Candlestick chart in ${currency}`}>
       <div ref={hostRef} className="price-chart-canvas" />
-      {loading && <div className="price-chart-state" role="status">Cargando datos de mercado…</div>}
-      {!loading && error && <div className="price-chart-state price-chart-error" role="alert">No se pudo cargar el gráfico. Intenta nuevamente más tarde.</div>}
-      {!loading && !error && candles.length === 0 && <div className="price-chart-state">No hay velas disponibles para este período.</div>}
-      <span className="chart-source-badge">{granularity || 'Datos del proveedor'}</span>
+      {loading && <div className="price-chart-state" role="status">Loading market data…</div>}
+      {!loading && error && <div className="price-chart-state price-chart-error" role="alert">Could not load the chart. Try again later.</div>}
+      {!loading && !error && candles.length === 0 && <div className="price-chart-state">No candles available for this period.</div>}
+      <span className="chart-source-badge">{granularity || 'Provider data'}</span>
     </div>
   );
 }

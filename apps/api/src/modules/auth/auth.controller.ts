@@ -7,8 +7,8 @@ import { CurrentUser, JwtAuthGuard, TokenClaims } from './jwt-auth.guard';
 import { RequireRoles, RolesGuard } from './roles.guard';
 import { Role } from './roles';
 
-// Cookies separadas por app: CRM y portal viven en `localhost` con puertos distintos, y las cookies no se aíslan por puerto.
-// Si comparten nombre, la app de un puerto sobrescribe la sesión de la otra y `/auth/logout` revoca la sesión equivocada.
+// Separate cookies per app: CRM and portal live on `localhost` with different ports, and cookies are not isolated by port.
+// If they share a name, one app's port overwrites the other's session and `/auth/logout` revokes the wrong session.
 const CRM_COOKIE = 'nexus_refresh_crm';
 const PORTAL_COOKIE = 'nexus_refresh_portal';
 const LEGACY_COOKIE = 'nexus_refresh';
@@ -70,7 +70,7 @@ export class AuthController {
     response.cookie(name ?? this.cookieName(request), token, { ...this.cookieOptions(), maxAge: days * 86400000 });
   }
 
-  // Determinar la app por `Origin`. En producción CRM y portal suelen tener dominios distintos; en local comparten `localhost`.
+  // Determine the app by `Origin`. In production, CRM and portal usually have different domains; locally they share `localhost`.
   private cookieName(request: Request): string {
     const origin = (request.headers.origin ?? '').replace(/\/$/, '');
     if (this.isPortalOrigin(origin)) return PORTAL_COOKIE;
@@ -81,7 +81,7 @@ export class AuthController {
     if (!origin) return false;
     const portal = (this.config.get<string>('PORTAL_URL', 'http://localhost:5174') ?? '').replace(/\/$/, '');
     if (origin === portal) return true;
-    // Fallback local: puerto 5174 = portal; 5173 = CRM.
+    // Local fallback: port 5174 = portal; 5173 = CRM.
     try {
       const u = new URL(origin);
       if (u.hostname === 'localhost' || u.hostname === '127.0.0.1') return u.port === '5174';

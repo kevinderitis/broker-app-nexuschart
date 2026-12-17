@@ -27,11 +27,11 @@ interface PromoBannerProps {
 }
 
 const FALLBACK_PROMO = {
-  eyebrow: 'DESTACADO',
-  title: 'Potenciá tu cuenta con cripto',
-  subtitle: 'Explorá BTC, ETH y otros mercados desde el terminal de operaciones.',
+  eyebrow: 'FEATURED',
+  title: 'Power up your account with crypto',
+  subtitle: 'Explore BTC, ETH and other markets from the trading terminal.',
   assetSymbol: 'BTC',
-  ctaLabel: 'Ir a Market',
+  ctaLabel: 'Go to Market',
 };
 
 export default function PromoBanner({ promo, currentLevel, nextLevel, onExploreMarket }: PromoBannerProps) {
@@ -44,7 +44,7 @@ export default function PromoBanner({ promo, currentLevel, nextLevel, onExploreM
   const benefits = (nextLevel?.benefits ?? []).filter(Boolean).slice(0, 2);
   const fallbackBenefit = nextLevel?.description?.trim();
 
-  return <aside className="portal-promo-banner" aria-label="Promoción y nivel de cuenta">
+  return <aside className="portal-promo-banner" aria-label="Promotion and account level">
     <div className="portal-promo-left">
       {promo?.imageUrl ? <img className="portal-promo-image" src={promo.imageUrl} alt=""/> : null}
       <span className="portal-promo-eyebrow">{eyebrow}</span>
@@ -59,17 +59,17 @@ export default function PromoBanner({ promo, currentLevel, nextLevel, onExploreM
     </div>
     <div className="portal-promo-right">
       <div className="portal-promo-level-current">
-        <span>Tu nivel actual</span>
-        <strong style={currentLevel?.badgeColor ? { color: currentLevel.badgeColor } : undefined}>{currentLevel?.name ?? 'Sin nivel'}</strong>
+        <span>Your current level</span>
+        <strong style={currentLevel?.badgeColor ? { color: currentLevel.badgeColor } : undefined}>{currentLevel?.name ?? 'No level'}</strong>
         {currentLevel?.description ? <small>{currentLevel.description}</small> : null}
       </div>
       <div className="portal-promo-level-arrow" aria-hidden="true">→</div>
       <div className="portal-promo-level-next">
-        <span>{nextLevel ? 'Beneficios del siguiente nivel' : 'Nivel máximo'}</span>
-        <strong>{nextLevel?.name ?? 'Ya disfrutás todos los beneficios'}</strong>
+        <span>{nextLevel ? 'Next level benefits' : 'Maximum level'}</span>
+        <strong>{nextLevel?.name ?? 'You already enjoy all benefits'}</strong>
         {nextLevel ? (
           benefits.length ? <ul>{benefits.map((benefit) => <li key={benefit}>{benefit}</li>)}</ul> : fallbackBenefit ? <p>{fallbackBenefit}</p> : null
-        ) : <p>Estás en el nivel más alto disponible.</p>}
+        ) : <p>You are at the highest available level.</p>}
       </div>
     </div>
   </aside>;

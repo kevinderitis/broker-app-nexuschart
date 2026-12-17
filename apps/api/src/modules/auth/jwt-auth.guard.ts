@@ -27,9 +27,9 @@ export class JwtAuthGuard implements CanActivate {
     try {
       const claims = await this.jwt.verifyAsync<TokenClaims>(token);
 
-      // Usuario objetivo (cliente impersonado o usuario real) debe seguir activo con la misma versión de token.
+      // Target user (impersonated customer or real user) must remain active with the same token version.
       const active = await this.users.exists({ _id: claims.sub, status: 'ACTIVE', role: claims.role, tokenVersion: claims.ver });
-      // Un cliente cuyo perfil ya fue creado puede entrar aunque aún no tenga cuenta operativa ni operador asignado.
+      // A customer whose profile is already created can sign in even without a trading account or assigned operator.
       const pendingCustomer = !active && claims.role === Role.CUSTOMER && await this.users.exists({ _id: claims.sub, status: 'PROVISIONING', role: Role.CUSTOMER, tokenVersion: claims.ver });
       if (!active && !pendingCustomer) throw new UnauthorizedException();
 
@@ -44,7 +44,7 @@ export class JwtAuthGuard implements CanActivate {
     }
   }
 
-  // Revalidar en cada request que la sesión de impersonación sigue activa y el administrador sigue activo.
+  // Revalidate on every request that the impersonation session and administrator are still active.
   private async assertActiveImpersonation(claims: TokenClaims) {
     const imp = claims.imp!;
     if (!Types.ObjectId.isValid(imp.sessionId)) throw new UnauthorizedException();
@@ -64,7 +64,7 @@ export class JwtAuthGuard implements CanActivate {
 
   private async auditImpersonation(request: { method?: string; originalUrl?: string; url?: string; path?: string }, claims: TokenClaims) {
     const rawUrl = (request.originalUrl ?? request.url ?? request.path ?? '').split('?')[0];
-    if (rawUrl.includes('/auth/impersonation/')) return; // no auditar las propias rutas de gestión de la sesión
+    if (rawUrl.includes('/auth/impersonation/')) return; // do not audit the session management routes themselves
     const method = (request.method ?? 'GET').toUpperCase();
     await this.audit.append({
       actor: claims,

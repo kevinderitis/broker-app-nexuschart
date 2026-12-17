@@ -1,109 +1,109 @@
-# NEXUSCHART: roadmap de desarrollo
+# NEXUSCHART: development roadmap
 
-## Estado actual
+## Current status
 
-- **Fase actual:** 13 — QA y producción.
-- **Fase anterior cerrada:** 12 — Acceso administrativo a cuentas (impersonación auditada), completada y validada por el usuario.
-- **Siguiente fase:** ninguna; fase 13 pendiente de ejecución.
-- **Avance por fases:** fases 0–9 implementadas y validadas por el usuario; fases 10–11 implementadas pendientes de revisión local; fase 12 cerrada y validada; fase 13 pendiente.
+- **Current phase:** 13 — QA and production.
+- **Previous phase closed:** 12 — Administrative account access (audited impersonation), completed and validated by the user.
+- **Next phase:** none; phase 13 pending execution.
+- **Phase progress:** phases 0–9 implemented and validated by the user; phases 10–11 implemented pending local review; phase 12 closed and validated; phase 13 pending.
 
-Una fase se considera cerrada cuando su implementación y documentación están listas y el usuario confirma la revisión funcional. No se inicia la siguiente fase hasta cerrar la actual.
+A phase is considered closed when its implementation and documentation are ready and the user confirms functional review. The next phase does not start until the current one is closed.
 
-| Fase | Alcance | Prioridad | Estado |
+| Phase | Scope | Priority | Status |
 |---:|---|---|---|
-| 0 | Inspección y arquitectura | Fundamental | Completada |
-| 1 | Autenticación y roles | Fundamental | Implementada |
-| 2 | Usuarios, cuentas y niveles | Fundamental | Implementada |
-| 3 | Ledger y balances internos | Fundamental | Implementada; revisión manual previa realizada, correcciones incluidas en el cambio actual |
-| 4 | CRM de clientes | Fundamental | Implementada; revisión manual previa realizada |
-| 5 | Leads y equipos | Alta | Implementada; revisión manual previa realizada |
-| 6 | Gestión de posiciones | Fundamental | Implementada; revisión manual previa realizada |
-| 7 | Risk Management y Margin Call | Alta | Completada y validada |
-| 8 | Gráficos y datos CoinGecko | Alta | Completada y validada |
-| 9 | Operations Dashboard | Alta | Completada y validada |
-| 10 | Chat y comunicaciones | Media | Completada y validada |
-| 11 | Promociones y notificaciones | Media | Implementada; pendiente de revisión local |
-| 12 | Acceso administrativo a cuentas (impersonación auditada) | Alta | Completada y validada por el usuario |
-| 13 | QA y producción | Fundamental | Pendiente |
+| 0 | Inspection and architecture | Core | Completed |
+| 1 | Authentication and roles | Core | Implemented |
+| 2 | Users, accounts and levels | Core | Implemented |
+| 3 | Ledger and internal balances | Core | Implemented; prior manual review done, corrections included in current change |
+| 4 | Customer CRM | Core | Implemented; prior manual review done |
+| 5 | Leads and teams | High | Implemented; prior manual review done |
+| 6 | Position management | Core | Implemented; prior manual review done |
+| 7 | Risk Management and Margin Call | High | Completed and validated |
+| 8 | Charts and CoinGecko data | High | Completed and validated |
+| 9 | Operations Dashboard | High | Completed and validated |
+| 10 | Chat and communications | Medium | Completed and validated |
+| 11 | Promotions and notifications | Medium | Implemented; pending local review |
+| 12 | Administrative account access (audited impersonation) | High | Completed and validated by the user |
+| 13 | QA and production | Core | Pending |
 
-## Entregables por fase
+## Deliverables by phase
 
-### Fase 0 — Inspección y arquitectura
+### Phase 0 — Inspection and architecture
 
-Inspección inicial y definición de arquitectura, estrategia MongoDB, evaluación de gráficos y proveedor de precios. Entregables: `docs/architecture.md` y este roadmap. Completada el 2026-11-29.
+Initial inspection and architecture definition, MongoDB strategy, chart evaluation and price provider. Deliverables: `docs/architecture.md` and this roadmap. Completed on 2026-11-29.
 
-### Fase 1 — Autenticación y roles
+### Phase 1 — Authentication and roles
 
-API NestJS, CRM y portal de clientes como frontends separados, sesiones, roles `MANAGER`, `TEAM_LEADER`, `OPERATOR` y `CUSTOMER`, rutas protegidas y autorización en backend. Implementada. Para ejecutarla localmente se requieren MongoDB y secretos configurados.
+NestJS API, CRM and customer portal as separate frontends, sessions, `MANAGER`, `TEAM_LEADER`, `OPERATOR` and `CUSTOMER` roles, protected routes and backend authorization. Implemented. Running it locally requires MongoDB and configured secrets.
 
-### Fase 2 — Usuarios, cuentas y niveles
+### Phase 2 — Users, accounts and levels
 
-Perfiles persistentes, cuentas, estado y asignaciones, niveles configurables y límites heredados o individuales. El customer del CRM y el usuario del portal son la misma entidad; cada cliente se vincula a una cuenta. Implementada.
+Persistent profiles, accounts, status and assignments, configurable levels and inherited or individual limits. The CRM customer and the portal user are the same entity; each customer is linked to an account. Implemented.
 
-### Fase 3 — Ledger y balances internos
+### Phase 3 — Ledger and internal balances
 
-Movimientos internos e historial paginado. Ledger inmutable: las correcciones se registran con asientos compensatorios, sin borrar el registro original. Incluye idempotencia y proyección de saldo. Implementada. En el cambio actual se corrigió el índice único disperso para movimientos ordinarios y se habilitó consultar movimientos de cuentas cuyo estado no sea `ACTIVE`.
+Internal movements and paginated history. Immutable ledger: corrections are recorded as compensating entries, without deleting the original record. Includes idempotency and balance projection. Implemented. The current change fixed the sparse unique index for ordinary movements and enabled querying movements for accounts whose status is not `ACTIVE`.
 
-### Fase 4 — CRM de clientes
+### Phase 4 — Customer CRM
 
-Clientes, filtros y búsqueda, perfil, saldo, asignación, límites, notas internas y actividad. Las notas pertenecen al mismo identificador de cliente que el usuario del portal, pero permanecen privadas del CRM. Implementada.
+Customers, filters and search, profile, balance, assignment, limits, internal notes and activity. Notes belong to the same customer identifier as the portal user, but remain private to the CRM. Implemented.
 
-### Fase 5 — Leads y equipos
+### Phase 5 — Leads and teams
 
-Lead y customer se modelan como una misma entidad. Incluye personal interno, equipos, asignación y reasignación, aislamiento de clientes por operador y visibilidad ampliada para team leader y administrador. Implementada.
+Lead and customer are modeled as the same entity. Includes internal staff, teams, assignment and reassignment, customer isolation per operator and expanded visibility for team leader and administrator. Implemented.
 
-### Fase 6 — Gestión de posiciones
+### Phase 6 — Position management
 
-Posiciones internas, apertura, edición, cierre, historial, precios de referencia, volumen, Stop Loss/Take Profit y P/L; no se envían órdenes a mercados. Implementada. Los precios se mantienen manuales hasta la integración de mercado de fase 8.
+Internal positions, opening, editing, closing, history, reference prices, volume, Stop Loss/Take Profit and P/L; no orders are sent to markets. Implemented. Prices remain manual until the phase 8 market integration.
 
-### Fase 7 — Risk Management y Margin Call
+### Phase 7 — Risk Management and Margin Call
 
-Límites de riesgo por nivel y cliente; cálculo de equity, margen usado/libre y nivel de margen; estados `Margin Warning`, `Margin Call` y `Critical Margin`; alertas persistidas ante transiciones y monitor backend periódico. La validación configurable exige `warning > call > critical`. No hay liquidación automática.
+Risk limits per level and customer; calculation of equity, used/free margin and margin level; `Margin Warning`, `Margin Call` and `Critical Margin` states; alerts persisted on transitions and periodic backend monitor. Configurable validation requires `warning > call > critical`. There is no automatic liquidation.
 
-La implementación incluye endpoints de riesgo y vistas del CRM/portal. Se ajustó la actualización parcial de límites para conservar los valores existentes y validar umbrales solo cuando se modifican; también se corrigieron consultas de cuenta, ledger y riesgo para que el estado operativo de una cuenta no oculte su perfil o historial. **Validación pendiente:** volver a abrir el portal con el usuario customer y confirmar que carga perfil, cuenta, saldo, límites y movimientos; confirmar en CRM la edición de límites y la vista de riesgo.
+The implementation includes risk endpoints and CRM/portal views. Partial limit updates were adjusted to preserve existing values and validate thresholds only when modified; account, ledger and risk queries were also corrected so that an account's operational status does not hide its profile or history. **Pending validation:** reopen the portal with the customer user and confirm that profile, account, balance, limits and movements load; confirm limit editing and risk view in the CRM.
 
-### Fase 8 — Gráficos y datos de mercado CoinGecko
+### Phase 8 — Charts and CoinGecko market data
 
-Adaptador backend de mercado, activos, datos OHLC, temporalidades disponibles, gráficos, caché y límites de consulta. No se mostrarán precios inventados; se indicarán proveedor y granularidad reales. Antes de comercializar, confirmar plan y derechos de CoinGecko.
+Backend market, asset, OHLC data, available timeframes, charts, caching and rate-limit adapter. No invented prices will be shown; actual provider and granularity will be indicated. Before commercializing, confirm CoinGecko plan and rights.
 
-### Fase 9 — Operations Dashboard
+### Phase 9 — Operations Dashboard
 
-Vistas globales y particulares según permisos para clientes, operaciones, transacciones, posiciones, margin calls, actividad y comunicaciones. Métricas derivadas solo de datos persistidos.
+Global and role-specific views for customers, operations, transactions, positions, margin calls, activity and communications. Metrics derived only from persisted data.
 
-### Fase 10 — Chat y comunicaciones
+### Phase 10 — Chat and communications
 
-Bandeja de soporte y conversaciones cliente/CRM, asignación, historial, estados y comentarios internos.
+Support inbox and customer/CRM conversations, assignment, history, statuses and internal notes.
 
-### Fase 11 — Promociones y notificaciones
+### Phase 11 — Promotions and notifications
 
-Campañas, segmentación por nivel/cliente, límites de frecuencia, dismissals y centro de notificaciones.
+Campaigns, segmentation by level/customer, frequency limits, dismissals and notification center.
 
-### Fase 12 — Acceso administrativo a cuentas
+### Phase 12 — Administrative account access
 
-Impersonación temporal sin conocer la contraseña del cliente. Registrar administrador, cliente, motivo, inicio/fin, duración y acciones; revocar sesiones; la sesión permite todo lo que el cliente puede hacer (no es solo lectura). La sesión siempre identifica al administrador.
+Temporary impersonation without knowing the customer password. Record administrator, customer, reason, start/end, duration and actions; revoke sessions; the session allows everything the customer can do (it is not read-only). The session always identifies the administrator.
 
-Implementado:
+Implemented:
 
-- `ImpersonationSession` (`impersonation_sessions`): administrador, cliente, motivo, `startedAt`, `expiresAt`, `endedAt`, `endReason`, `readOnly:false`, `adminTokenVersion`, `customerTokenVersion`, código de handoff de un solo uso (`handoffHash`/`handoffExpiresAt`/`handoffUsedAt`), `actionCount`, `lastActionAt`, IP/User-Agent opcionales.
-- `POST /api/v1/impersonation/sessions` (MANAGER): crea sesión con motivo obligatorio y duración acotada (`IMPERSONATION_TTL_MINUTES`, `IMPERSONATION_MAX_TTL_MINUTES`); no requiere ni expone la contraseña del cliente; devuelve `handoffCode` de vida corta y `portalUrl`. Revoca sesiones activas previas del mismo admin+cliente.
-- `GET /api/v1/impersonation/sessions` (`?status=active|ended|all`), `GET /api/v1/impersonation/sessions/:id`, `POST /api/v1/impersonation/sessions/:id/end` (MANAGER, revocar).
-- `POST /api/v1/auth/impersonation/exchange`: intercambio público de `handoffCode` (un solo uso) por token de acceso temporal. No crea sesión de refresh.
-- `GET /api/v1/auth/impersonation/context` y `POST /api/v1/auth/impersonation/end` (token de impersonación).
-- Token JWT con `sub`/`role` del cliente + claims `imp: { sessionId, adminId, adminRole, adminVer }`; TTL acotado a la sesión. `JwtAuthGuard` revalida sesión activa y administrador activo en cada request.
-- **Mismos permisos que el cliente:** la sesión mantiene `role=CUSTOMER`; puede hacer todo lo que ese cliente puede hacer. No permite operaciones que el cliente no puede, ni acciones administrativas; `POST /auth/impersonation/end` permite cerrar la propia sesión. No es solo lectura.
-- **Auditoría:** la acción se atribuye siempre al administrador; se registra `impersonationSessionId`, `impersonatedCustomerId`, `impersonation`, `impersonatedRole`. Eventos `impersonation.start`, `impersonation.exchange`, `impersonation.access`, `impersonation.end`. `AuditService.impersonationSummary` / `listImpersonationActions`.
-- **CRM:** botón "Acceder como cliente" en el perfil (solo MANAGER, cliente activo) con modal de motivo + duración; abre el portal en pestaña nueva; sección "Accesos" con sesiones, estado, acciones, duración y "Revocar".
-- **Portal:** entrada `?impersonation=<handoffCode>`, recepción de token, sesión temporal, banner con administrador/motivo/vencimiento y "Salir"; no usa refresh normal ni contraseña del cliente; chat habilitado como para el cliente.
+- `ImpersonationSession` (`impersonation_sessions`): administrator, customer, reason, `startedAt`, `expiresAt`, `endedAt`, `endReason`, `readOnly:false`, `adminTokenVersion`, `customerTokenVersion`, one-time handoff code (`handoffHash`/`handoffExpiresAt`/`handoffUsedAt`), `actionCount`, `lastActionAt`, optional IP/User-Agent.
+- `POST /api/v1/impersonation/sessions` (MANAGER): creates a session with a required reason and bounded duration (`IMPERSONATION_TTL_MINUTES`, `IMPERSONATION_MAX_TTL_MINUTES`); does not require or expose the customer password; returns short-lived `handoffCode` and `portalUrl`. Revokes previous active sessions for the same admin+customer.
+- `GET /api/v1/impersonation/sessions` (`?status=active|ended|all`), `GET /api/v1/impersonation/sessions/:id`, `POST /api/v1/impersonation/sessions/:id/end` (MANAGER, revoke).
+- `POST /api/v1/auth/impersonation/exchange`: public exchange of `handoffCode` (single use) for a temporary access token. Does not create a refresh session.
+- `GET /api/v1/auth/impersonation/context` and `POST /api/v1/auth/impersonation/end` (impersonation token).
+- JWT token with customer `sub`/`role` + `imp: { sessionId, adminId, adminRole, adminVer }` claims; TTL bounded to the session. `JwtAuthGuard` revalidates the active session and active administrator on every request.
+- **Same permissions as the customer:** the session keeps `role=CUSTOMER`; it can do everything that customer can do. It does not allow operations the customer cannot do, nor administrative actions; `POST /auth/impersonation/end` allows closing the session itself. It is not read-only.
+- **Auditing:** the action is always attributed to the administrator; records `impersonationSessionId`, `impersonatedCustomerId`, `impersonation`, `impersonatedRole`. Events `impersonation.start`, `impersonation.exchange`, `impersonation.access`, `impersonation.end`. `AuditService.impersonationSummary` / `listImpersonationActions`.
+- **CRM:** "Sign in as customer" button on the profile (MANAGER only, active customer) with reason + duration modal; opens the portal in a new tab; "Accesses" section with sessions, status, actions, duration and "Revoke".
+- **Portal:** entry at `?impersonation=<handoffCode>`, token reception, temporary session, banner with administrator/reason/expiry and "Sign out"; does not use normal refresh or the customer password; chat enabled as for the customer.
 
-### Fase 13 — QA y producción
+### Phase 13 — QA and production
 
-Revisión integral de seguridad, índices, accesibilidad, rendimiento y responsividad; verificación de flujos, builds, Docker, despliegue y documentación operativa/API.
+Comprehensive review of security, indexes, accessibility, performance and responsiveness; verification of flows, builds, Docker, deployment and operational/API documentation.
 
-## Reglas transversales
+## Cross-cutting rules
 
-- CRM y portal son aplicaciones separadas que usan el mismo backend modular y la misma base MongoDB.
-- Los permisos y el ámbito de asignación se comprueban en el backend, no solo en la interfaz.
-- No introducir datos ficticios de clientes, saldos, operaciones o mercado en entornos de producto.
-- Toda acción financiera y administrativa relevante deja auditoría. El ledger no se edita ni elimina.
-- No implementar trading real, brokers, pagos, pasarelas ni blockchain.
-- Cerrar y documentar cada fase antes de comenzar la siguiente; solicitar al usuario revisión local antes de dar una fase por validada.
+- CRM and portal are separate applications using the same modular backend and the same MongoDB database.
+- Permissions and assignment scope are checked in the backend, not only in the interface.
+- Do not introduce fictitious customer, balance, transaction or market data in product environments.
+- Every relevant financial and administrative action leaves an audit record. The ledger is never edited or deleted.
+- Do not implement real trading, brokers, payments, gateways or blockchain.
+- Close and document each phase before starting the next; ask the user for local review before marking a phase validated.

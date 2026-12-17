@@ -6,5 +6,5 @@ export function mutationErrorMessage(error: unknown, fallback: string) {
     const message = Array.isArray(response?.message) ? response.message.join(', ') : response?.message;
     return `${fallback}${error.response?.status ? ` (${error.response.status})` : ''}: ${message ?? error.message}`;
   }
-  return `${fallback}: ${error instanceof Error ? error.message : 'Error inesperado'}`;
+  return `${fallback}: ${error instanceof Error ? error.message : 'Unexpected error'}`;
 }

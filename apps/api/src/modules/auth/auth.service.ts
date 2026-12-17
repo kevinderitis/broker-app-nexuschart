@@ -37,7 +37,7 @@ export class AuthService {
   }
 
   async registerCustomer(dto: RegisterCustomerDto) {
-    if (dto.password !== dto.confirmPassword) throw new BadRequestException('Las contraseñas no coinciden');
+    if (dto.password !== dto.confirmPassword) throw new BadRequestException('Passwords do not match');
     const email = dto.email.trim().toLowerCase();
     try {
       const user = await this.users.create({
@@ -47,14 +47,14 @@ export class AuthService {
         status: 'PROVISIONING',
         firstName: dto.firstName.trim(),
         lastName: dto.lastName.trim(),
-        leadSource: 'Portal de clientes',
+        leadSource: 'Client portal',
         crmStatus: 'NEW',
         teamId: null,
         ownerId: null,
       });
       return this.issueSession(user);
     } catch (error) {
-      if ((error as { code?: number }).code === 11000) throw new ConflictException('Ya existe una cuenta con ese correo');
+      if ((error as { code?: number }).code === 11000) throw new ConflictException('An account with that email already exists');
       throw error;
     }
   }

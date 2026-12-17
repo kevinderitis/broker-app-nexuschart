@@ -28,10 +28,10 @@ export type StartImpersonationResponse = {
 };
 
 const TTL_OPTIONS = [
-  { value: 15, label: '15 minutos' },
-  { value: 30, label: '30 minutos' },
-  { value: 60, label: '1 hora' },
-  { value: 120, label: '2 horas' },
+  { value: 15, label: '15 minutes' },
+  { value: 30, label: '30 minutes' },
+  { value: 60, label: '1 hour' },
+  { value: 120, label: '2 hours' },
 ];
 
 export default function ImpersonationStarter({ customerId, customerName }: { customerId: string; customerName?: string }) {
@@ -54,28 +54,28 @@ export default function ImpersonationStarter({ customerId, customerName }: { cus
       setTtlMinutes(30);
       void queryClient.invalidateQueries({ queryKey: ['impersonation-sessions'] });
     },
-    onError: () => { /* error mostrado en el formulario */ },
+    onError: () => { /* error shown in the form */ },
   });
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    // Abrir la ventana sincrónicamente para evitar bloqueos de pop-up; luego redirigir tras obtener el código.
+    // Open the window synchronously to avoid pop-up blockers; then redirect after obtaining the code.
     const win = window.open('', '_blank');
     start.mutate(win);
   }
 
   return <>
-    <button type="button" className="secondary-button" onClick={() => setOpen(true)}>Acceder como cliente</button>
-    {open && <Modal title={`Acceder como cliente${customerName ? `: ${customerName}` : ''}`} onClose={() => setOpen(false)}>
+    <button type="button" className="secondary-button" onClick={() => setOpen(true)}>Access as customer</button>
+    {open && <Modal title={`Access as customer${customerName ? `: ${customerName}` : ''}`} onClose={() => setOpen(false)}>
       <form className="management-panel level-form modal-form" onSubmit={submit}>
-        <p className="subtle">Se creará una <strong>sesión temporal</strong>. No se conoce ni se usa la contraseña del cliente. El acceso permite hacer todo lo que ese cliente puede hacer; la sesión siempre identifica al administrador y queda registrada con motivo, inicio, fin, duración y acciones. Se abrirá el portal del cliente en una pestaña nueva.</p>
-        <label>Motivo (obligatorio)<textarea required minLength={3} maxLength={500} rows={3} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Ej.: revisar estado de cuenta reportado por el cliente"/></label>
-        <label>Duración<select value={ttlMinutes} onChange={(event) => setTtlMinutes(Number(event.target.value))}>{TTL_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
-        <p className="form-help">La sesión permite todo lo que el cliente puede hacer; las acciones quedan auditadas y atribuidas al administrador.</p>
-        {start.isError && <p className="error-message">{mutationErrorMessage(start.error, 'No se pudo iniciar la impersonación')}</p>}
+        <p className="subtle">A <strong>temporary session</strong> will be created. The customer's password is not known or used. The session lets you do everything the customer can do; it always identifies the administrator and is recorded with reason, start, end, duration and actions. The customer portal will open in a new tab.</p>
+        <label>Reason (required)<textarea required minLength={3} maxLength={500} rows={3} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="e.g. review account status reported by the customer"/></label>
+        <label>Duration<select value={ttlMinutes} onChange={(event) => setTtlMinutes(Number(event.target.value))}>{TTL_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
+        <p className="form-help">The session allows everything the customer can do; actions are audited and attributed to the administrator.</p>
+        {start.isError && <p className="error-message">{mutationErrorMessage(start.error, 'Could not start impersonation')}</p>}
         <div className="form-actions">
-          <button type="button" className="secondary-button" onClick={() => setOpen(false)}>Cancelar</button>
-          <button type="submit" className="primary-button compact" disabled={start.isPending || reason.trim().length < 3}>{start.isPending ? 'Creando sesión…' : 'Acceder como cliente'}</button>
+          <button type="button" className="secondary-button" onClick={() => setOpen(false)}>Cancel</button>
+          <button type="submit" className="primary-button compact" disabled={start.isPending || reason.trim().length < 3}>{start.isPending ? 'Creating session…' : 'Access as customer'}</button>
         </div>
       </form>
     </Modal>}

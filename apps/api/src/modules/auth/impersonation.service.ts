@@ -27,16 +27,16 @@ export class ImpersonationService {
 
   async startForCustomer(admin: AuditActor & { ver?: number }, customerId: string, dto: StartImpersonationDto, meta: ImpersonationRequestMeta = {}) {
     const reason = dto.reason.trim();
-    if (reason.length < 3) throw new BadRequestException('El motivo es obligatorio (mínimo 3 caracteres)');
+    if (reason.length < 3) throw new BadRequestException('A reason is required (minimum 3 characters)');
     if (!Types.ObjectId.isValid(admin.sub)) throw new UnauthorizedException();
-    if (!Types.ObjectId.isValid(customerId)) throw new NotFoundException('Cliente no encontrado');
+    if (!Types.ObjectId.isValid(customerId)) throw new NotFoundException('Customer not found');
 
     const adminUser = await this.users.findOne({ _id: new Types.ObjectId(admin.sub), role: Role.MANAGER, status: 'ACTIVE' });
-    if (!adminUser) throw new ForbiddenException('No autorizado');
+    if (!adminUser) throw new ForbiddenException('Unauthorized');
 
     const customer = await this.users.findOne({ _id: new Types.ObjectId(customerId), role: Role.CUSTOMER });
-    if (!customer) throw new NotFoundException('Cliente no encontrado');
-    if (customer.status !== 'ACTIVE') throw new BadRequestException('Solo se puede acceder a una cuenta de cliente activa');
+    if (!customer) throw new NotFoundException('Customer not found');
+    if (customer.status !== 'ACTIVE') throw new BadRequestException('Only an active customer account can be accessed');
 
     const now = new Date();
     const maxTtl = this.config.get<number>('IMPERSONATION_MAX_TTL_MINUTES', 120);
@@ -47,7 +47,7 @@ export class ImpersonationService {
     const adminId = new Types.ObjectId(adminUser.id);
     const customerObjectId = new Types.ObjectId(customer.id);
 
-    // Cerrar cualquier sesión activa previa del mismo admin sobre el mismo cliente para evitar duplicados.
+    // Close any previous active session for the same admin and customer to avoid duplicates.
     await this.sessions.updateMany(
       { adminId, customerId: customerObjectId, endedAt: { $exists: false } },
       { $set: { endedAt: now, endReason: 'REVOKED', endedBy: adminId } },
@@ -90,7 +90,7 @@ export class ImpersonationService {
 
     return {
       session: await this.sessionView(session, adminUser, customer),
-      // Código de un solo uso y vida corta para abrir el portal; no es la contraseña del cliente.
+      // Single-use, short-lived code to open the portal; it is not the customer's password.
       handoffCode: rawCode,
       handoffExpiresAt: session.handoffExpiresAt,
       portalUrl: this.config.get<string>('PORTAL_URL', 'http://localhost:5174'),
@@ -100,21 +100,21 @@ export class ImpersonationService {
   async exchange(dto: ExchangeImpersonationDto) {
     const session = await this.sessions.findOne({ handoffHash: hashToken(dto.code) })
       .select('+handoffHash +handoffExpiresAt +handoffUsedAt');
-    if (!session || session.handoffUsedAt || !session.handoffExpiresAt || session.handoffExpiresAt.getTime() <= Date.now()) throw new UnauthorizedException('Código de acceso inválido o expirado');
-    if (!this.isActive(session)) throw new UnauthorizedException('La sesión de impersonación no está activa');
+    if (!session || session.handoffUsedAt || !session.handoffExpiresAt || session.handoffExpiresAt.getTime() <= Date.now()) throw new UnauthorizedException('Invalid or expired access code');
+    if (!this.isActive(session)) throw new UnauthorizedException('The impersonation session is not active');
 
     const [admin, customer] = await Promise.all([
       this.users.findOne({ _id: session.adminId, role: Role.MANAGER, status: 'ACTIVE' }),
       this.users.findOne({ _id: session.customerId, role: Role.CUSTOMER, status: 'ACTIVE' }),
     ]);
-    if (!admin || !customer) throw new UnauthorizedException('La sesión de impersonación no es válida');
-    if ((admin.tokenVersion ?? 0) !== session.adminTokenVersion || (customer.tokenVersion ?? 0) !== session.customerTokenVersion) throw new UnauthorizedException('La sesión de impersonación no es válida');
+    if (!admin || !customer) throw new UnauthorizedException('The impersonation session is not valid');
+    if ((admin.tokenVersion ?? 0) !== session.adminTokenVersion || (customer.tokenVersion ?? 0) !== session.customerTokenVersion) throw new UnauthorizedException('The impersonation session is not valid');
 
     const claimed = await this.sessions.updateOne(
       { _id: session._id, handoffUsedAt: { $exists: false }, endedAt: { $exists: false } },
       { $set: { handoffUsedAt: new Date() } },
     );
-    if (claimed.modifiedCount !== 1) throw new UnauthorizedException('Código de acceso inválido o expirado');
+    if (claimed.modifiedCount !== 1) throw new UnauthorizedException('Invalid or expired access code');
 
     const accessToken = await this.issueToken(session, customer);
     const view = await this.sessionView(session, admin, customer);
@@ -145,24 +145,24 @@ export class ImpersonationService {
 
   async context(claims: { sub: string; imp?: ImpersonationClaims }) {
     const imp = claims.imp;
-    if (!imp) throw new ForbiddenException('No hay sesión de impersonación');
+    if (!imp) throw new ForbiddenException('No impersonation session');
     const session = await this.sessions.findById(imp.sessionId);
-    if (!session || !this.isActive(session)) throw new UnauthorizedException('La sesión de impersonación no está activa');
+    if (!session || !this.isActive(session)) throw new UnauthorizedException('The impersonation session is not active');
     const [admin, customer] = await Promise.all([
       this.users.findOne({ _id: session.adminId, status: 'ACTIVE' }),
       this.users.findOne({ _id: session.customerId, status: 'ACTIVE' }),
     ]);
-    if (!admin || !customer) throw new UnauthorizedException('La sesión de impersonación no es válida');
+    if (!admin || !customer) throw new UnauthorizedException('The impersonation session is not valid');
     return this.sessionView(session, admin, customer);
   }
 
   async end(sessionId: string, actor: AuditActor & { imp?: ImpersonationClaims }) {
-    if (!Types.ObjectId.isValid(sessionId)) throw new NotFoundException('Sesión no encontrada');
+    if (!Types.ObjectId.isValid(sessionId)) throw new NotFoundException('Session not found');
     const session = await this.sessions.findById(sessionId);
-    if (!session) throw new NotFoundException('Sesión no encontrada');
+    if (!session) throw new NotFoundException('Session not found');
 
-    // Seguridad: con token de impersonación solo se puede cerrar la propia sesión.
-    if (actor.imp && actor.imp.sessionId !== session.id) throw new ForbiddenException('No autorizado');
+    // Security: with an impersonation token, only that session can be ended.
+    if (actor.imp && actor.imp.sessionId !== session.id) throw new ForbiddenException('Unauthorized');
 
     if (session.endedAt) return this.sessionView(session);
 
@@ -204,19 +204,19 @@ export class ImpersonationService {
   }
 
   async get(sessionId: string, actor: AuditActor) {
-    if (!Types.ObjectId.isValid(sessionId)) throw new NotFoundException('Sesión no encontrada');
+    if (!Types.ObjectId.isValid(sessionId)) throw new NotFoundException('Session not found');
     const session = await this.sessions.findById(sessionId)
       .populate('adminId', 'email firstName lastName role')
       .populate('customerId', 'email firstName lastName status')
       .lean();
-    if (!session) throw new NotFoundException('Sesión no encontrada');
+    if (!session) throw new NotFoundException('Session not found');
     const counts = await this.audit.impersonationSummary([String(session._id)]);
     const actions = await this.audit.listImpersonationActions(String(session._id));
     void actor;
     return { session: this.viewFromLean(session, counts.get(String(session._id))), actions };
   }
 
-  // ---- internos ----
+  // ---- internal ----
 
   private async issueToken(session: ImpersonationSessionDocument, customer: UserDocument) {
     const now = Date.now();

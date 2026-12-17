@@ -14,13 +14,13 @@ export class CreatePositionDto {
   @IsString() @Length(1, 24) symbol!: string;
   @IsOptional() @IsIn(CATEGORIES) category?: string;
   @IsOptional() @IsString() @MaxLength(80) instrumentName?: string;
-  // `side` o `openingAction`. BUY→LONG, SELL→SHORT.
+  // `side` or `openingAction`. BUY→LONG, SELL→SHORT.
   @IsOptional() @IsIn(['LONG', 'SHORT']) side?: 'LONG' | 'SHORT';
   @IsOptional() @IsIn(['BUY', 'SELL']) openingAction?: 'BUY' | 'SELL';
   @IsOptional() @IsIn(ORDER_TYPES) orderType?: 'MARKET' | 'LIMIT' | 'STOP';
   @Type(() => Number) @IsNumber(DECIMAL) @Min(0.00000001) volume!: number;
   @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(1) @Max(1000) leverage!: number;
-  // MARKET no requiere entryPrice; LIMIT/STOP requieren triggerPrice. Compatibilidad CRM antiguo: entryPrice.
+  // MARKET does not require entryPrice; LIMIT/STOP require triggerPrice. Legacy CRM compatibility: entryPrice.
   @IsOptional() @Type(() => Number) @IsNumber(DECIMAL) @Min(0.00000001) entryPrice?: number;
   @IsOptional() @Type(() => Number) @IsNumber(DECIMAL) @Min(0.00000001) triggerPrice?: number;
   @IsOptional() @Type(() => Number) @IsNumber(DECIMAL) @Min(0.00000001) stopLoss?: number;
@@ -36,7 +36,7 @@ export class UpdatePositionDto {
 }
 
 export class ClosePositionDto {
-  // ClosePrice opcional: si no viene, se usa precio de mercado actual. Compatibilidad CRM antiguo.
+  // Optional ClosePrice: if omitted, the current market price is used. Legacy CRM compatibility.
   @IsOptional() @Type(() => Number) @IsNumber(DECIMAL) @Min(0.00000001) closePrice?: number;
   @IsOptional() @Type(() => Number) @IsNumber(DECIMAL) @Min(0.00000001) closingPrice?: number;
   @IsString() @Length(3, 500) reason!: string;

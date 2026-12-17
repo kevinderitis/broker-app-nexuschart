@@ -37,7 +37,7 @@ export class AuditService {
   async append(entry: AuditEntry, session?: ClientSession) {
     const correlationId = entry.correlationId ?? new Types.ObjectId().toHexString();
     const imp = entry.actor.imp;
-    // En impersonación, la acción se atribuye SIEMPRE al administrador; el cliente impersonado queda en details.
+    // In impersonation, the action is ALWAYS attributed to the administrator; the impersonated customer is stored in details.
     const actorId = imp ? new Types.ObjectId(imp.adminId) : new Types.ObjectId(entry.actor.sub);
     const actorRole = imp ? imp.adminRole : entry.actor.role;
     const details: Record<string, unknown> = { ...(entry.details ?? {}) };

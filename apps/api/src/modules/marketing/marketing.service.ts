@@ -30,14 +30,14 @@ export class MarketingService {
   async update(id: string, dto: UpsertPromoBannerDto) {
     this.ensureObjectId(id);
     const banner = await this.banners.findByIdAndUpdate(id, { ...dto }, { new: true, runValidators: true }).lean();
-    if (!banner) throw new NotFoundException('Promo no encontrada');
+    if (!banner) throw new NotFoundException('Promo not found');
     return this.view(banner as PromoBanner & { _id: Types.ObjectId });
   }
 
   async remove(id: string) {
     this.ensureObjectId(id);
     const banner = await this.banners.findByIdAndDelete(id).lean();
-    if (!banner) throw new NotFoundException('Promo no encontrada');
+    if (!banner) throw new NotFoundException('Promo not found');
     return { id, removed: true };
   }
 
@@ -59,6 +59,6 @@ export class MarketingService {
   }
 
   private ensureObjectId(id: string) {
-    if (!Types.ObjectId.isValid(id)) throw new NotFoundException('Promo no encontrada');
+    if (!Types.ObjectId.isValid(id)) throw new NotFoundException('Promo not found');
   }
 }

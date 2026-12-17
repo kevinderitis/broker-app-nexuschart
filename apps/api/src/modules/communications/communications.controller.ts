@@ -13,7 +13,7 @@ export class CommunicationsController {
   @Post() @RequireRoles(Role.MANAGER, Role.TEAM_LEADER, Role.OPERATOR, Role.CUSTOMER)
   create(@Body() body: { customerId?: string; subject?: string }, @CurrentUser() actor: TokenClaims) {
     const customerId = actor.role === Role.CUSTOMER ? actor.sub : (body.customerId as string);
-    if (!customerId) throw new Error('customerId requerido');
+    if (!customerId) throw new Error('customerId is required');
     return this.comms.createConversation(customerId, body.subject ?? '', actor);
   }
 

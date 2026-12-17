@@ -36,14 +36,14 @@ export class NotificationsService {
 
   async markRead(id: string, actor: { sub: string; role: Role }) {
     const n = await this.notifications.findOne({ _id: new Types.ObjectId(id), recipientId: new Types.ObjectId(actor.sub) });
-    if (!n) throw new NotFoundException('Notificación no encontrada');
+    if (!n) throw new NotFoundException('Notification not found');
     if (n.status === 'UNREAD') await this.notifications.updateOne({ _id: n._id }, { $set: { status: 'READ' } });
     return this.view((await this.notifications.findById(id).lean()) as Record<string, any>);
   }
 
   async dismiss(id: string, actor: { sub: string; role: Role }) {
     const n = await this.notifications.findOne({ _id: new Types.ObjectId(id), recipientId: new Types.ObjectId(actor.sub) });
-    if (!n) throw new NotFoundException('Notificación no encontrada');
+    if (!n) throw new NotFoundException('Notification not found');
     await this.notifications.updateOne({ _id: n._id }, { $set: { status: 'DISMISSED' } });
     return { status: 'dismissed' };
   }
@@ -62,9 +62,9 @@ export class NotificationsService {
   }
 
   async broadcast(actor: { sub: string; role: Role }, dto: { title: string; body: string; type: string; segment: string; levelId?: string; customerIds?: string[]; action?: string; actionUrl?: string }) {
-    if (actor.role !== Role.MANAGER && actor.role !== Role.TEAM_LEADER && actor.role !== Role.OPERATOR) throw new UnprocessableEntityException('No autorizado');
+    if (actor.role !== Role.MANAGER && actor.role !== Role.TEAM_LEADER && actor.role !== Role.OPERATOR) throw new UnprocessableEntityException('Unauthorized');
     const recipients = await this.resolveRecipients(actor, dto);
-    if (recipients.length === 0) throw new UnprocessableEntityException('No hay destinatarios');
+    if (recipients.length === 0) throw new UnprocessableEntityException('No recipients');
     const campaign = await this.campaigns.create({
       name: dto.title,
       title: dto.title,

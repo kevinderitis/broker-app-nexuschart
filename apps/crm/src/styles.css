@@ -115,14 +115,14 @@
 .chat-list-item small { color: #8190a4; }
 .chat-list-item .unread { color: #ff6b6b; font-weight: 700; }
 
-/* Sin topbar: el chat ocupa el alto disponible de la pantalla. */
+/* No topbar: the chat uses the available screen height. */
 .chat-layout { height: calc(100vh - 64px); min-height: 520px; }
 .chat-thread { min-height: 0; }
 .chat-messages { max-height: none; min-height: 0; }
 @media (max-width: 900px) { .chat-layout { height: calc(100vh - 56px); } }
 @media (max-width: 620px) { .chat-layout { height: calc(100vh - 50px); min-height: 460px; } .chat-sidebar { max-height: 190px; } }
 
-/* Bandeja de notificaciones recibidas. */
+/* Received notifications tray. */
 .notification-inbox .detail-header { margin-bottom: 14px; }
 .notification-unread-pill { flex: none; border: 1px solid #2962ff; border-radius: 12px; padding: 4px 9px; background: #131a2e; color: #8fb0ff; font-size: 10px; }
 .notification-list { display: grid; gap: 10px; }
@@ -143,15 +143,15 @@
 @media (max-width: 900px) { .main-area.chat-mode .page-content { padding: 12px; } .main-area.chat-mode .chat-layout { height: calc(100vh - 24px); } }
 @media (max-width: 620px) { .main-area.chat-mode .page-content { padding: 10px; } .main-area.chat-mode .chat-layout { height: calc(100vh - 20px); min-height: 460px; } }
 
-/* Sidebar: más aire antes del primer ítem y badge de notificaciones. */
+/* Sidebar: more breathing room before the first item and notification badge. */
 .nav-label { margin: 30px 0 10px 9px; }
 .nav-badge { margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #ef5350; color: #fff; font-size: 9px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
 .modal-form .form-actions { justify-content: flex-end; }
 
-/* Los títulos existentes funcionan como encabezado de sección con una división sutil. */
+/* Existing titles act as section headers with a subtle divider. */
 .data-heading { padding-bottom: 14px; border-bottom: 1px solid #1a2634; }
 
-/* Equipos: tres columnas simétricas con scroll y búsqueda independientes. */
+/* Teams: three symmetrical columns with independent scroll and search. */
 .teams-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
 .teams-card { display: flex; flex-direction: column; gap: 10px; height: calc(100vh - 190px); min-height: 420px; padding: 14px; }
 .teams-card .directory-heading { margin: 0; gap: 8px; flex-wrap: wrap; }
@@ -175,7 +175,7 @@
 .team-operators-list { display: grid; }
 @media (max-width: 1100px) { .teams-grid { grid-template-columns: 1fr; } .teams-card { height: auto; max-height: 60vh; } }
 
-/* Flecha de los dropdowns separada del borde derecho. */
+/* Dropdown arrow separated from the right edge. */
 select {
   appearance: none;
   -webkit-appearance: none;
@@ -188,7 +188,7 @@ select {
 }
 select::-ms-expand { display: none; }
 
-/* Perfil del cliente: layout simétrico en dos columnas. */
+/* Customer profile: symmetrical two-column layout. */
 .customer-profile-page { gap: 14px; }
 .profile-top-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(260px, .85fr); gap: 14px; align-items: stretch; }
 .profile-identity-card { grid-column: 1; grid-row: 1; }
@@ -234,7 +234,7 @@ select::-ms-expand { display: none; }
   .account-actions { grid-template-columns: 1fr; }
 }
 
-/* Fase 12 — impersonación auditada */
+/* Phase 12 — audited impersonation */
 .profile-header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .impersonation-page { gap: 14px; }
 .impersonation-summary { display: flex; gap: 24px; flex-wrap: wrap; }
@@ -245,7 +245,7 @@ select::-ms-expand { display: none; }
 .impersonation-page td { vertical-align: top; }
 .impersonation-page td small { display: block; margin-top: 3px; color: #7c8ba0; font-size: 9px; }
 
-/* Dashboard: paginación lateral de alertas y movimientos */
+/* Dashboard: side pagination for alerts and movements */
 .dashboard-grid .detail-header { flex-wrap: wrap; gap: 10px; }
 .panel-pager { display: flex; align-items: center; gap: 8px; color: #8795aa; font-size: 10px; white-space: nowrap; }
 .panel-pager > span { font-variant-numeric: tabular-nums; }
@@ -258,7 +258,7 @@ select::-ms-expand { display: none; }
 .dashboard-list-panel .table-wrap { min-height: calc(var(--rows-per-page, 5) * 46px + 40px); }
 .dashboard-list-panel .empty-note { display: grid; place-items: center; min-height: calc(var(--rows-per-page, 5) * 46px); margin: 0; }
 
-/* Sidebar colapsado (CRM icon rail) */
+/* Collapsed sidebar (CRM icon rail) */
 .sidebar.collapsed { width: 64px; padding: 12px 6px; }
 .app-shell .main-area { transition: margin-left 0.2s ease; }
 aside.sidebar.collapsed ~ main.main-area { margin-left: 64px; }
@@ -280,7 +280,7 @@ aside.sidebar.collapsed ~ main.main-area { margin-left: 64px; }
 .sidebar .crm-sidebar-toggle { background: transparent; border: 0; color: #8291a6; cursor: pointer; padding: 4px; border-radius: 4px; font-size: 14px; line-height: 1; margin: 8px auto; }
 .sidebar .crm-sidebar-toggle:hover { background: #16283b; color: #d3dce9; }
 
-/* iPad: sidebar collapsed por defecto */
+/* iPad: sidebar collapsed by default */
 @media (min-width: 761px) and (max-width: 1376px) {
   .sidebar.collapsed { width: 64px; padding: 12px 6px; }
   .sidebar.collapsed .brand { justify-content: center; padding: 0; }
@@ -294,7 +294,7 @@ aside.sidebar.collapsed ~ main.main-area { margin-left: 64px; }
   .main-area { margin-left: 64px; }
 }
 
-/* Sidebar colapsado - toggle inline cuando expandido, solapa cuando colapsado */
+/* Collapsed sidebar - inline toggle when expanded, overlay when collapsed */
 .brand-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .brand-row .brand { flex: 1; min-width: 0; }
 .crm-sidebar-toggle-inline { background: transparent; border: 0; color: #8291a6; cursor: pointer; padding: 4px 6px; border-radius: 4px; font-size: 14px; line-height: 1; margin-left: 8px; }
@@ -305,34 +305,34 @@ aside.sidebar.collapsed ~ main.main-area { margin-left: 64px; }
 .sidebar.collapsed .crm-sidebar-toggle-solapa:hover { background: #16283b; color: #d3dce9; }
 .sidebar { position: relative; }
 
-/* CRM layout robusto: contenido alineado/centrado según sidebar */
+/* Robust CRM layout: content aligned/centered according to sidebar */
 .app-shell { --sidebar-width: 244px; }
 .sidebar { width: var(--sidebar-width) !important; overflow-y: auto; }
 .main-area { margin-left: var(--sidebar-width) !important; width: calc(100% - var(--sidebar-width)) !important; min-width: 0; flex: 1; }
 .page-content { width: 100%; max-width: 1150px; margin: 0 auto; padding: 32px 36px; }
-/* Al contraer/expandir sidebar, ajustar margen y ancho */
+/* When collapsing/expanding the sidebar, adjust margin and width */
 .sidebar.collapsed { width: 64px !important; }
 .app-shell:has(aside.sidebar.collapsed) { --sidebar-width: 64px; }
 .app-shell:has(aside.sidebar.collapsed) .main-area { margin-left: 64px !important; width: calc(100% - 64px) !important; }
 aside.sidebar.collapsed ~ main.main-area { margin-left: 64px !important; width: calc(100% - 64px) !important; }
 
-/* CRM: nombre de usuario visible y no fuera de página */
+/* CRM: visible username within the page */
 .sidebar-footer { margin-top: auto !important; flex-shrink: 0 !important; display: flex; align-items: center; gap: 9px; padding: 15px 2px 0; border-top: 1px solid #2a2e39; }
 .user-label { display: grid !important; min-width: 0 !important; flex: 1; gap: 3px; overflow-wrap: anywhere; }
 .user-label strong { display: block; font-size: 10px; color: #d2dae5; overflow: hidden; text-overflow: ellipsis; white-space: normal; overflow-wrap: anywhere; }
 .user-label span { display: block; font-size: 9px; color: #8291a6; }
-/* No ocultar nombre de usuario */
+/* Do not hide the username */
 .sidebar.collapsed .user-label { display: grid !important; }
 @media(max-width:620px){ .user-label { display: grid !important; } }
 @media(max-width:620px){ .sidebar-footer .user-label { display: grid !important; } }
 
-/* CRM correccion final: layout sin separacion excesiva */
+/* Final CRM correction: layout without excessive spacing */
 .app-shell { display: block !important; --sidebar-width: 244px !important; }
 .sidebar { position: fixed !important; left: 0 !important; top: 0 !important; bottom: 0 !important; width: var(--sidebar-width) !important; z-index: 2 !important; overflow: visible !important; }
 .main-area { margin-left: var(--sidebar-width) !important; width: calc(100vw - var(--sidebar-width)) !important; max-width: none !important; min-width: 0 !important; padding-left: 0 !important; padding-right: 0 !important; box-sizing: border-box !important; }
 .page-content { width: 100% !important; max-width: 1150px !important; margin: 0 auto !important; padding: 32px 36px !important; }
 
-/* Sidebar colapsado: sin nombre, solo avatar; contenido según 64px */
+/* Collapsed sidebar: no name, avatar only; content according to 64px */
 .sidebar.collapsed { width: 64px !important; --sidebar-width: 64px !important; }
 .app-shell:has(aside.sidebar.collapsed) { --sidebar-width: 64px !important; }
 .app-shell:has(aside.sidebar.collapsed) .main-area { margin-left: 64px !important; width: calc(100vw - 64px) !important; }
@@ -341,27 +341,27 @@ aside.sidebar.collapsed ~ main.main-area { margin-left: 64px !important; width: 
 .sidebar.collapsed .sidebar-footer { justify-content: center !important; gap: 4px !important; }
 .sidebar.collapsed .avatar { display: grid !important; width: 30px !important; height: 30px !important; margin: 0 auto !important; flex-shrink: 0 !important; }
 
-/* Expandido: nombre de usuario visible y no fuera de pagina */
+/* Expanded: username visible and not outside the page */
 .sidebar:not(.collapsed) .user-label { display: grid !important; }
 .sidebar:not(.collapsed) .user-label strong { display: block !important; }
 .sidebar:not(.collapsed) .user-label span { display: block !important; }
 .sidebar-footer { flex-shrink: 0 !important; margin-top: auto !important; }
 
-/* Flecha expandir/contraer visible dentro del sidebar */
+/* Expand/collapse arrow visible inside the sidebar */
 .sidebar.collapsed .crm-sidebar-toggle-solapa { display: grid !important; position: absolute !important; top: 10px !important; right: 4px !important; z-index: 20 !important; width: 24px !important; height: 24px !important; padding: 0 !important; place-items: center !important; background: #0e1726 !important; border: 1px solid #2a2e39 !important; border-radius: 50% !important; color: #8291a6 !important; font-size: 14px !important; line-height: 1 !important; cursor: pointer !important; }
 .sidebar.collapsed .crm-sidebar-toggle-solapa:hover { background: #16283b !important; color: #d3dce9 !important; }
 .crm-sidebar-toggle-inline { display: grid !important; }
 .sidebar.collapsed .crm-sidebar-toggle-inline { display: none !important; }
 .sidebar.collapsed .sidebar-footer .user-label { display: none !important; }
 
-/* Sidebar colapsado: logout arriba de la inicial; flecha en borde sin tapar icono app */
+/* Collapsed sidebar: logout above the initial; edge arrow without covering the app icon */
 .sidebar.collapsed .sidebar-footer { flex-direction: column !important; justify-content: center !important; align-items: center !important; gap: 4px !important; }
 .sidebar.collapsed .sidebar-footer .icon-button { order: -1 !important; margin: 0 auto 4px !important; }
 .sidebar.collapsed .avatar { order: 0 !important; }
 .sidebar.collapsed .crm-sidebar-toggle-solapa { right: -12px !important; top: 12px !important; }
 
-/* CRM notificaciones flotantes (como portal cliente), no seccion aparte */
-/* CRM notificaciones: misma posicion que portal cliente */
+/* Floating CRM notifications (like the customer portal), not a separate section */
+/* CRM notifications: same position as the customer portal */
 .crm-notif-panel { position: fixed; left: 244px; top: 12px; right: auto; width: 360px; max-width: calc(100vw - 264px); max-height: calc(100vh - 24px); background: #131722; border: 1px solid #2a2e39; border-radius: 12px; display: grid; grid-template-rows: auto 1fr; overflow: hidden; box-shadow: 0 16px 48px #0000008c; z-index: 60; }
 .crm-notif-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid #2a2e39; color: #e7edf4; }
 .crm-notif-header button { border: 0; background: transparent; color: #8190a4; font-size: 20px; cursor: pointer; }
@@ -377,11 +377,11 @@ aside.sidebar.collapsed ~ main.main-area { margin-left: 64px !important; width: 
 .notification-toggle { border: 0; background: transparent; color: #8291a6; }
 .notification-toggle.active { background: #183547; color: #64d3b5; }
 @media (max-width: 620px) { .crm-notif-panel { left: 12px; right: 12px; top: 60px; width: auto; max-width: none; max-height: calc(100vh - 72px); } }
-/* CRM notificaciones colapsado: cerca sidebar 64px, como portal */
+/* Collapsed CRM notifications: near the 64px sidebar, like the portal */
 .app-shell:has(aside.sidebar.collapsed) .crm-notif-panel { left: 76px !important; max-width: calc(100vw - 96px) !important; }
 aside.sidebar.collapsed ~ .crm-notif-panel { left: 76px !important; }
 
-/* CRM sidebar: separar items del icono de aplicación */
+/* CRM sidebar: separate items from the app icon */
 .brand-row { margin-bottom: 18px !important; padding-bottom: 10px !important; }
 .nav-label { margin-top: 18px !important; margin-bottom: 10px !important; }
 .sidebar nav { margin-top: 10px !important; }
@@ -494,7 +494,7 @@ body { overflow: hidden; }
 .crm-mobile-not-supported p { color: #8795aa; line-height: 1.55; }
 .crm-mobile-not-supported .eyebrow { margin: 0; color: #6ea995; }
 
-/* Marketing: banners promocionales del portal */
+/* Marketing: portal promotional banners */
 .promo-banner-card .level-card-heading .text-button { display: inline-flex; align-items: center; gap: 4px; }
 .promo-preview-eyebrow { display: inline-block; margin: 4px 0 0; padding: 3px 7px; border-radius: 10px; background: #173144; color: #6dd1b5; font-size: 8px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .promo-preview-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }

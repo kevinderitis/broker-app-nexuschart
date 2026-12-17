@@ -11,7 +11,7 @@ import { AccountLimitsDto, ChangeCustomerPasswordDto, CreateAccountLevelDto, Cre
 import { AuditActor, AuditService } from '../audit/audit.service';
 import { Team } from '../leads/team.schema';
 
-export const PENDING_ACCOUNT_MESSAGE = 'La creación de tu cuenta está en proceso y todavía no hay una cuenta creada. Contacta a tu representante para obtener ayuda o habla por el chat de soporte.';
+export const PENDING_ACCOUNT_MESSAGE = 'Your account creation is in progress and no account has been created yet. Contact your representative for help or use the support chat.';
 
 @Injectable()
 export class AccountManagementService {
@@ -37,33 +37,33 @@ export class AccountManagementService {
         const level = await this.levels.create({ _id: levelId, ...dto, limits: this.toLimits(dto.limits) });
         return this.levelView(level.toObject() as AccountLevel & { _id: Types.ObjectId });
       } catch (error) {
-        if ((error as { code?: number }).code === 11000) throw new ConflictException('Ya existe un nivel con ese nombre');
+        if ((error as { code?: number }).code === 11000) throw new ConflictException('A level with that name already exists');
         throw error;
       }
     });
   }
 
   async updateLevel(id: string, dto: CreateAccountLevelDto, actor: AuditActor) {
-    this.ensureObjectId(id, 'Nivel');
+    this.ensureObjectId(id, 'Account level');
     this.ensureMarginThresholds(dto.limits);
     return this.audited(actor, 'account_level.update', 'account_level', id, { name: dto.name }, async () => {
       try {
         const level = await this.levels.findByIdAndUpdate(id, { ...dto, limits: this.toLimits(dto.limits) }, { new: true, runValidators: true }).lean();
-        if (!level) throw new NotFoundException('Nivel de cuenta no encontrado');
+        if (!level) throw new NotFoundException('Account level not found');
         return this.levelView(level as AccountLevel & { _id: Types.ObjectId });
       } catch (error) {
-        if ((error as { code?: number }).code === 11000) throw new ConflictException('Ya existe un nivel con ese nombre');
+        if ((error as { code?: number }).code === 11000) throw new ConflictException('A level with that name already exists');
         throw error;
       }
     });
   }
 
   async deleteLevel(id: string, actor: AuditActor) {
-    this.ensureObjectId(id, 'Nivel');
+    this.ensureObjectId(id, 'Account level');
     return this.audited(actor, 'account_level.delete', 'account_level', id, {}, async () => {
       const level = await this.levels.findById(id);
-      if (!level) throw new NotFoundException('Nivel de cuenta no encontrado');
-      if (await this.accounts.exists({ levelId: level._id })) throw new ConflictException('El nivel está asignado a una cuenta; desactívalo o reasigna esas cuentas primero');
+      if (!level) throw new NotFoundException('Account level not found');
+      if (await this.accounts.exists({ levelId: level._id })) throw new ConflictException('The level is assigned to an account; deactivate it or reassign those accounts first');
       await level.deleteOne();
       return { status: 'deleted' };
     });
@@ -76,7 +76,7 @@ export class AccountManagementService {
 
   private async provisionCustomer(dto: CreateCustomerDto, customerId: Types.ObjectId) {
     const level = await this.levels.findOne({ _id: dto.levelId, active: true });
-    if (!level) throw new UnprocessableEntityException('El nivel seleccionado no existe o está inactivo');
+    if (!level) throw new UnprocessableEntityException('The selected level does not exist or is inactive');
     const assignment = await this.validateCustomerAssignment(dto.teamId, dto.ownerId);
     const email = dto.email.trim().toLowerCase();
     let customer: UserDocument | null = null;
@@ -110,21 +110,21 @@ export class AccountManagementService {
         await this.accounts.deleteOne({ userId: customer._id }).catch(() => undefined);
         await this.users.deleteOne({ _id: customer._id }).catch(() => undefined);
       }
-      if ((error as { code?: number }).code === 11000) throw new ConflictException('Ya existe un usuario o número de cuenta duplicado');
+      if ((error as { code?: number }).code === 11000) throw new ConflictException('A duplicate user or account number already exists');
       throw error;
     }
   }
 
   async createCustomerAccount(customerId: string, dto: CreateCustomerAccountDto, actor: AuditActor) {
-    this.ensureObjectId(customerId, 'Cliente');
-    this.ensureObjectId(dto.levelId, 'Nivel');
+    this.ensureObjectId(customerId, 'Customer');
+    this.ensureObjectId(dto.levelId, 'Account level');
     return this.audited(actor, 'customer.account.create', 'customer', customerId, { levelId: dto.levelId }, async () => {
       const customer = await this.users.findOne({ _id: new Types.ObjectId(customerId), role: Role.CUSTOMER }).lean();
-      if (!customer) throw new NotFoundException('Cliente no encontrado');
-      if (customer.status !== 'PROVISIONING' && customer.status !== 'ACTIVE') throw new UnprocessableEntityException('El cliente no está activo ni pendiente de activación');
-      if (await this.accounts.exists({ userId: customer._id })) throw new ConflictException('El cliente ya tiene una cuenta operativa');
+      if (!customer) throw new NotFoundException('Customer not found');
+      if (customer.status !== 'PROVISIONING' && customer.status !== 'ACTIVE') throw new UnprocessableEntityException('The customer is not active or pending activation');
+      if (await this.accounts.exists({ userId: customer._id })) throw new ConflictException('The customer already has a trading account');
       const level = await this.levels.findOne({ _id: new Types.ObjectId(dto.levelId), active: true });
-      if (!level) throw new UnprocessableEntityException('El nivel seleccionado no existe o está inactivo');
+      if (!level) throw new UnprocessableEntityException('The selected level does not exist or is inactive');
       const assignment = await this.validateCustomerAssignment(dto.teamId, dto.ownerId);
       await this.assertCanCreateAccount(customer, actor, assignment);
       const account = await this.accounts.create({
@@ -162,23 +162,23 @@ export class AccountManagementService {
 
   private async assertCanCreateAccount(customer: Record<string, any>, actor: AuditActor, assignment: { teamId: Types.ObjectId | null; ownerId: Types.ObjectId | null }) {
     if (actor.role === Role.MANAGER) return;
-    if (actor.role !== Role.TEAM_LEADER) throw new ForbiddenException('No tienes permiso para crear la cuenta operativa');
+    if (actor.role !== Role.TEAM_LEADER) throw new ForbiddenException('You do not have permission to create the trading account');
     const customerTeamId = customer.teamId && typeof customer.teamId === 'object' ? String(customer.teamId._id ?? '') : String(customer.teamId ?? '');
     const targetTeamId = assignment.teamId ? assignment.teamId.toHexString() : customerTeamId || null;
-    if (!targetTeamId || !Types.ObjectId.isValid(actor.sub)) throw new ForbiddenException('El cliente no pertenece a un equipo asignado');
+    if (!targetTeamId || !Types.ObjectId.isValid(actor.sub)) throw new ForbiddenException('The customer does not belong to an assigned team');
     if (!(await this.teams.exists({ _id: new Types.ObjectId(targetTeamId), leaderId: new Types.ObjectId(actor.sub), active: true }))) {
-      throw new ForbiddenException('El cliente no pertenece a un equipo asignado');
+      throw new ForbiddenException('The customer does not belong to an assigned team');
     }
   }
 
   private async validateCustomerAssignment(teamId?: string, ownerId?: string) {
     if (!teamId && !ownerId) return { teamId: null, ownerId: null };
-    if (!teamId || !ownerId || !Types.ObjectId.isValid(teamId) || !Types.ObjectId.isValid(ownerId)) throw new UnprocessableEntityException('Selecciona un operador activo de un equipo');
+    if (!teamId || !ownerId || !Types.ObjectId.isValid(teamId) || !Types.ObjectId.isValid(ownerId)) throw new UnprocessableEntityException('Select an active operator from a team');
     const [team, operator] = await Promise.all([
       this.teams.findOne({ _id: new Types.ObjectId(teamId), active: true }).lean(),
       this.users.findOne({ _id: new Types.ObjectId(ownerId), role: Role.OPERATOR, status: 'ACTIVE' }).select('_id').lean(),
     ]);
-    if (!team || !operator || !team.memberIds.some((member) => String(member) === ownerId)) throw new UnprocessableEntityException('El operador seleccionado no pertenece a un equipo activo');
+    if (!team || !operator || !team.memberIds.some((member) => String(member) === ownerId)) throw new UnprocessableEntityException('The selected operator does not belong to an active team');
     return { teamId: new Types.ObjectId(teamId), ownerId: new Types.ObjectId(ownerId) };
   }
 
@@ -211,23 +211,23 @@ export class AccountManagementService {
   }
 
   async getCustomer(id: string, actor: AuditActor) {
-    this.ensureObjectId(id, 'Cliente');
+    this.ensureObjectId(id, 'Customer');
     const customer = await this.users.findOne({ _id: new Types.ObjectId(id), role: Role.CUSTOMER }).populate('teamId', 'name').populate('ownerId', 'email firstName lastName').lean();
-    if (!customer) throw new NotFoundException('Cliente no encontrado');
+    if (!customer) throw new NotFoundException('Customer not found');
     await this.assertCustomerAccess(customer, actor);
     const account = await this.accounts.findOne({ userId: customer._id }).populate('levelId').lean();
     return this.customerView(customer, account);
   }
 
   async updateCustomerProfile(id: string, dto: UpdateCustomerProfileDto, actor: AuditActor) {
-    this.ensureObjectId(id, 'Cliente');
+    this.ensureObjectId(id, 'Customer');
     return this.audited(actor, 'customer.profile.update', 'customer', id, {}, async () => {
       const update: Record<string, unknown> = {};
       if (dto.firstName !== undefined) update.firstName = dto.firstName.trim();
       if (dto.lastName !== undefined) update.lastName = dto.lastName.trim();
       if (dto.email !== undefined) update.email = dto.email.trim().toLowerCase();
       if (dto.phone !== undefined) update.phone = dto.phone.trim() || null;
-      if (!Object.keys(update).length) throw new BadRequestException('No hay cambios para guardar');
+      if (!Object.keys(update).length) throw new BadRequestException('There are no changes to save');
       let customer: Record<string, any> | null = null;
       try {
         customer = await this.users.findOneAndUpdate(
@@ -236,26 +236,26 @@ export class AccountManagementService {
           { new: true, runValidators: true },
         ).lean();
       } catch (error) {
-        if ((error as { code?: number }).code === 11000) throw new ConflictException('Ya existe un usuario con ese correo');
+        if ((error as { code?: number }).code === 11000) throw new ConflictException('A user with that email already exists');
         throw error;
       }
-      if (!customer) throw new NotFoundException('Cliente no encontrado');
+      if (!customer) throw new NotFoundException('Customer not found');
       const account = await this.accounts.findOne({ userId: customer._id }).populate('levelId').lean();
       return this.customerView(customer, account);
     });
   }
 
   async changeCustomerPassword(id: string, dto: ChangeCustomerPasswordDto, actor: AuditActor) {
-    this.ensureObjectId(id, 'Cliente');
+    this.ensureObjectId(id, 'Customer');
     return this.audited(actor, 'customer.password.update', 'customer', id, {}, async () => {
-      if (dto.password !== dto.confirmPassword) throw new BadRequestException('Las contraseñas no coinciden');
+      if (dto.password !== dto.confirmPassword) throw new BadRequestException('Passwords do not match');
       const passwordHash = await bcrypt.hash(dto.password, 12);
       const customer = await this.users.findOneAndUpdate(
         { _id: new Types.ObjectId(id), role: Role.CUSTOMER, status: { $ne: 'CLOSED' } },
         { $set: { passwordHash }, $inc: { tokenVersion: 1 } },
         { new: false },
       ).select('_id').lean();
-      if (!customer) throw new NotFoundException('Cliente no encontrado');
+      if (!customer) throw new NotFoundException('Customer not found');
       return { status: 'ok' };
     });
   }
@@ -266,21 +266,21 @@ export class AccountManagementService {
     const teamId = customer.teamId && typeof customer.teamId === 'object' ? customer.teamId._id : customer.teamId;
     if (actor.role === Role.OPERATOR && ownerId === actor.sub) return;
     if (actor.role === Role.TEAM_LEADER && teamId && await this.teams.exists({ _id: teamId, leaderId: new Types.ObjectId(actor.sub), active: true })) return;
-    throw new NotFoundException('Cliente no encontrado');
+    throw new NotFoundException('Customer not found');
   }
 
   async updateCustomerStatus(id: string, status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED', actor: AuditActor) {
-    this.ensureObjectId(id, 'Cliente');
+    this.ensureObjectId(id, 'Customer');
     return this.audited(actor, 'customer.status.update', 'customer', id, { status }, async () => {
       const current = await this.users.findOne({ _id: id, role: Role.CUSTOMER, status: { $ne: 'PROVISIONING' } }).lean();
-      if (!current) throw new NotFoundException('Cliente no encontrado');
+      if (!current) throw new NotFoundException('Customer not found');
       const accountStatus = status === 'CLOSED' ? 'CLOSED' : status;
       const previousAccount = await this.accounts.findOne({ userId: current._id }).lean();
-      if (!previousAccount) throw new NotFoundException('Cuenta de cliente no encontrada');
+      if (!previousAccount) throw new NotFoundException('Customer account not found');
       const account = await this.accounts.findOneAndUpdate({ userId: current._id }, { $set: { status: accountStatus } }, { new: true }).populate('levelId').lean();
       try {
         const customer = await this.users.findOneAndUpdate({ _id: current._id, role: Role.CUSTOMER, status: { $ne: 'PROVISIONING' } }, { $set: { status } }, { new: true }).lean();
-        if (!customer) throw new NotFoundException('Cliente no encontrado');
+        if (!customer) throw new NotFoundException('Customer not found');
         return this.customerView(customer, account);
       } catch (error) {
         await this.accounts.updateOne({ _id: previousAccount._id }, { $set: { status: previousAccount.status } }).catch(() => undefined);
@@ -290,26 +290,26 @@ export class AccountManagementService {
   }
 
   async assignLevel(customerId: string, levelId: string, actor: AuditActor) {
-    this.ensureObjectId(customerId, 'Cliente');
-    this.ensureObjectId(levelId, 'Nivel');
+    this.ensureObjectId(customerId, 'Customer');
+    this.ensureObjectId(levelId, 'Account level');
     return this.audited(actor, 'customer.account_level.assign', 'customer', customerId, { levelId }, async () => {
     const [customer, level] = await Promise.all([
       this.users.findOne({ _id: customerId, role: Role.CUSTOMER, status: { $ne: 'PROVISIONING' } }),
       this.levels.findOne({ _id: levelId, active: true }),
     ]);
-    if (!customer) throw new NotFoundException('Cliente no encontrado');
-    if (!level) throw new UnprocessableEntityException('El nivel seleccionado no existe o está inactivo');
+    if (!customer) throw new NotFoundException('Customer not found');
+    if (!level) throw new UnprocessableEntityException('The selected level does not exist or is inactive');
     const account = await this.accounts.findOneAndUpdate({ userId: customer._id }, { $set: { levelId: level._id } }, { new: true }).lean();
-    if (!account) throw new NotFoundException('Cuenta de cliente no encontrada');
+    if (!account) throw new NotFoundException('Customer account not found');
     return this.customerView(customer, account, level);
     });
   }
 
   async updateIndividualLimits(customerId: string, limits: AccountLimitsDto, actor: AuditActor) {
-    this.ensureObjectId(customerId, 'Cliente');
+    this.ensureObjectId(customerId, 'Customer');
     const customerObjectId = new Types.ObjectId(customerId);
     const currentAccount = await this.accounts.findOne({ userId: customerObjectId }).select('levelId individualLimits').lean();
-    if (!currentAccount) throw new NotFoundException('Cuenta de cliente no encontrada');
+    if (!currentAccount) throw new NotFoundException('Customer account not found');
     const inheritedLevel = currentAccount?.levelId ? await this.levels.findById(currentAccount.levelId).lean() : null;
     const effectiveLimits = {
       ...((inheritedLevel?.limits ?? {}) as Record<string, unknown>),
@@ -321,22 +321,22 @@ export class AccountManagementService {
     const limitPatch = Object.fromEntries(Object.entries(this.toLimits(limits) ?? {}).filter(([, value]) => value !== undefined));
     const mergedLimits = { ...((currentAccount?.individualLimits ?? {}) as Record<string, unknown>), ...limitPatch };
     const account = await this.accounts.findOneAndUpdate({ _id: currentAccount._id }, { $set: { individualLimits: mergedLimits } }, { new: true }).populate('levelId').lean();
-    if (!account) throw new NotFoundException('Cuenta de cliente no encontrada');
+    if (!account) throw new NotFoundException('Customer account not found');
     const customer = await this.users.findOne({ _id: customerId, role: Role.CUSTOMER }).lean();
-    if (!customer) throw new NotFoundException('Cliente no encontrado');
+    if (!customer) throw new NotFoundException('Customer not found');
     return this.customerView(customer, account);
     });
   }
 
   async getOwnAccount(userId: string) {
     const customer = await this.users.findOne({ _id: userId, role: Role.CUSTOMER, status: { $in: ['ACTIVE', 'PROVISIONING'] } }).lean();
-    if (!customer) throw new NotFoundException('No se encontró el perfil de cliente');
+    if (!customer) throw new NotFoundException('Customer profile not found');
     // Account status controls trading access, not whether the customer can view
     // their profile, balance, limits, and account history.
     const account = await this.accounts.findOne({ userId: customer._id }).populate('levelId').lean();
     if (!account) throw new NotFoundException(PENDING_ACCOUNT_MESSAGE);
     const view = this.customerView(customer, account);
-    // El portal muestra el nivel actual y los beneficios del siguiente nivel.
+    // The portal shows the current level and the next level's benefits.
     const currentPriority = view.account?.level?.priority;
     const nextLevel = await this.levels.findOne(
       currentPriority == null ? { active: true } : { active: true, priority: { $gt: currentPriority } },
@@ -369,7 +369,7 @@ export class AccountManagementService {
     const warning = Number(input?.marginWarningPercent ?? inherited?.marginWarningPercent ?? 150);
     const call = Number(input?.marginCallPercent ?? inherited?.marginCallPercent ?? 100);
     const critical = Number(input?.criticalMarginPercent ?? inherited?.criticalMarginPercent ?? 50);
-    if (!(warning > call && call > critical && critical >= 0)) throw new UnprocessableEntityException('Los umbrales deben cumplir: warning > call > critical');
+    if (!(warning > call && call > critical && critical >= 0)) throw new UnprocessableEntityException('Thresholds must satisfy: warning > call > critical');
   }
 
   private levelView(level: AccountLevel & { _id: Types.ObjectId; createdAt?: Date; updatedAt?: Date }) {
@@ -426,7 +426,7 @@ export class AccountManagementService {
   }
 
   private ensureObjectId(id: string, label: string) {
-    if (!Types.ObjectId.isValid(id)) throw new NotFoundException(`${label} no encontrado`);
+    if (!Types.ObjectId.isValid(id)) throw new NotFoundException(`${label} not found`);
   }
 
   private async audited<T>(actor: AuditActor, action: string, resourceType: string, resourceId: string, details: Record<string, unknown>, operation: () => Promise<T>): Promise<T> {

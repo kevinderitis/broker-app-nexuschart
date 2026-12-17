@@ -24,7 +24,7 @@ export class PositionsController {
 
   @Get(':id/history') @RequireRoles(...ALL) history(@Param('id') id: string, @CurrentUser() actor: TokenClaims) { return this.positions.history(id, toAudit(actor)); }
 
-  // Cliente + CRM. Misma lógica backend.
+  // Customer + CRM. Same backend logic.
   @Post() @RequireRoles(...ALL) create(@Body() dto: CreatePositionDto, @CurrentUser() actor: TokenClaims) { return this.positions.create(dto, toAudit(actor)); }
 
   @Patch(':id') @RequireRoles(...ALL) update(@Param('id') id: string, @Body() dto: UpdatePositionDto, @CurrentUser() actor: TokenClaims) { return this.positions.update(id, dto, toAudit(actor)); }

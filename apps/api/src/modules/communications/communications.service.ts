@@ -20,9 +20,9 @@ export class CommunicationsService {
   ) {}
 
   async createConversation(customerId: string, subject: string, actor: AuditActor) {
-    if (actor.role === Role.CUSTOMER && actor.sub !== customerId) throw new ForbiddenException('No autorizado');
-    if (actor.role !== Role.CUSTOMER && actor.role !== Role.MANAGER && actor.role !== Role.TEAM_LEADER && actor.role !== Role.OPERATOR) throw new ForbiddenException('No autorizado');
-    // Cada cliente tiene una única conversación: si existe, se reutiliza (reabriéndola si estaba cerrada).
+    if (actor.role === Role.CUSTOMER && actor.sub !== customerId) throw new ForbiddenException('Unauthorized');
+    if (actor.role !== Role.CUSTOMER && actor.role !== Role.MANAGER && actor.role !== Role.TEAM_LEADER && actor.role !== Role.OPERATOR) throw new ForbiddenException('Unauthorized');
+    // Each customer has a single conversation: if it exists, it is reused (reopening it if closed).
     const existing = await this.conversations.findOne({ customerId: new Types.ObjectId(customerId) }).sort({ updatedAt: -1 });
     if (existing) {
       const now = new Date();
@@ -69,18 +69,18 @@ export class CommunicationsService {
 
   async getConversation(id: string, actor: AuditActor) {
     const conversation = await this.conversations.findById(id).populate('customerId', 'email firstName lastName').populate('assignedTo', 'email firstName lastName').lean();
-    if (!conversation) throw new NotFoundException('Conversación no encontrada');
+    if (!conversation) throw new NotFoundException('Conversation not found');
     await this.assertAccess(conversation as Record<string, any>, actor);
     return this.conversationView(conversation as Record<string, any>);
   }
 
   async listMessages(conversationId: string, actor: AuditActor, limit = 10, before?: string) {
     const conversation = await this.conversations.findById(conversationId).lean();
-    if (!conversation) throw new NotFoundException('Conversación no encontrada');
+    if (!conversation) throw new NotFoundException('Conversation not found');
     await this.assertAccess(conversation as Record<string, any>, actor);
     const createdAt: Record<string, Date> = {};
     if (actor.role === Role.CUSTOMER) {
-      // El cliente solo ve los mensajes desde la última reapertura del chat.
+      // The customer only sees messages since the last chat reopening.
       const visibleFrom = (conversation as Record<string, any>).customerVisibleFrom ?? (conversation as Record<string, any>).createdAt;
       if (visibleFrom) createdAt.$gte = new Date(visibleFrom);
     }
@@ -97,14 +97,14 @@ export class CommunicationsService {
   }
 
   async sendMessage(conversationId: string, actor: AuditActor, body: string, internal = false) {
-    if (!body || body.trim().length === 0 || body.length > 4000) throw new UnprocessableEntityException('Mensaje inválido');
+    if (!body || body.trim().length === 0 || body.length > 4000) throw new UnprocessableEntityException('Invalid message');
     const conversation = await this.conversations.findById(conversationId).lean();
-    if (!conversation) throw new NotFoundException('Conversación no encontrada');
+    if (!conversation) throw new NotFoundException('Conversation not found');
     await this.assertAccess(conversation as Record<string, any>, actor);
-    if (internal && actor.role === Role.CUSTOMER) throw new ForbiddenException('No autorizado');
+    if (internal && actor.role === Role.CUSTOMER) throw new ForbiddenException('Unauthorized');
     const now = new Date();
     const update: Record<string, any> = { lastMessageAt: now };
-    // Un chat cerrado se reabre al recibir un mensaje; el cliente vuelve a ver desde ese momento.
+    // A closed chat reopens when it receives a message; the customer sees from that point onward.
     if (conversation.status === 'CLOSED') {
       update.status = 'OPEN';
       update.customerVisibleFrom = now;
@@ -119,22 +119,22 @@ export class CommunicationsService {
   }
 
   async assign(conversationId: string, operatorId: string | null, actor: AuditActor) {
-    if (actor.role === Role.CUSTOMER) throw new ForbiddenException('No autorizado');
+    if (actor.role === Role.CUSTOMER) throw new ForbiddenException('Unauthorized');
     const conversation = await this.conversations.findById(conversationId).lean();
-    if (!conversation) throw new NotFoundException('Conversación no encontrada');
+    if (!conversation) throw new NotFoundException('Conversation not found');
     await this.assertAccess(conversation as Record<string, any>, actor);
     if (operatorId) {
       const operator = await this.users.findOne({ _id: new Types.ObjectId(operatorId), role: Role.OPERATOR, status: 'ACTIVE' }).lean();
-      if (!operator) throw new UnprocessableEntityException('Operador inválido');
+      if (!operator) throw new UnprocessableEntityException('Invalid operator');
     }
     await this.conversations.updateOne({ _id: conversationId }, { $set: { assignedTo: operatorId ? new Types.ObjectId(operatorId) : null } });
     return this.getConversation(conversationId, actor);
   }
 
   async updateStatus(conversationId: string, status: 'OPEN' | 'PENDING' | 'CLOSED', actor: AuditActor) {
-    if (actor.role === Role.CUSTOMER && status !== 'CLOSED') throw new ForbiddenException('No autorizado');
+    if (actor.role === Role.CUSTOMER && status !== 'CLOSED') throw new ForbiddenException('Unauthorized');
     const conversation = await this.conversations.findById(conversationId).lean();
-    if (!conversation) throw new NotFoundException('Conversación no encontrada');
+    if (!conversation) throw new NotFoundException('Conversation not found');
     await this.assertAccess(conversation as Record<string, any>, actor);
     const now = new Date();
     const update: Record<string, any> = { status };
@@ -161,16 +161,16 @@ export class CommunicationsService {
   private async assertAccess(conversation: Record<string, any>, actor: AuditActor) {
     if (actor.role === Role.MANAGER) return;
     if (actor.role === Role.CUSTOMER) {
-      if (String(conversation.customerId?._id ?? conversation.customerId) !== actor.sub) throw new ForbiddenException('No autorizado');
+      if (String(conversation.customerId?._id ?? conversation.customerId) !== actor.sub) throw new ForbiddenException('Unauthorized');
       return;
     }
     const customerId = String(conversation.customerId?._id ?? conversation.customerId);
     const customer = await this.users.findById(customerId).select('ownerId teamId').lean();
-    if (!customer) throw new NotFoundException('Conversación no encontrada');
-    if (actor.role === Role.OPERATOR && String(customer.ownerId ?? '') !== actor.sub) throw new ForbiddenException('No autorizado');
+    if (!customer) throw new NotFoundException('Conversation not found');
+    if (actor.role === Role.OPERATOR && String(customer.ownerId ?? '') !== actor.sub) throw new ForbiddenException('Unauthorized');
     if (actor.role === Role.TEAM_LEADER) {
       const teamIds = (await this.teams.find({ leaderId: new Types.ObjectId(actor.sub), active: true }).select('_id').lean()).map((t) => t._id);
-      if (!customer.teamId || !teamIds.some((id) => String(id) === String(customer.teamId))) throw new ForbiddenException('No autorizado');
+      if (!customer.teamId || !teamIds.some((id) => String(id) === String(customer.teamId))) throw new ForbiddenException('Unauthorized');
     }
   }
 

@@ -62,12 +62,12 @@ export class CrmService {
 
   private async ensureCustomer(id: string, actor: AuditActor) {
     const customer = await this.users.findOne({ _id: new Types.ObjectId(id), role: Role.CUSTOMER, status: { $ne: 'CLOSED' } }).select('_id teamId ownerId').lean();
-    if (!customer) throw new NotFoundException('Cliente no encontrado');
+    if (!customer) throw new NotFoundException('Customer not found');
     if (actor.role === Role.MANAGER) return;
     if (actor.role === Role.OPERATOR && String(customer.ownerId ?? '') === actor.sub) return;
     if (actor.role === Role.TEAM_LEADER && customer.teamId && await this.teams.exists({ _id: customer.teamId, leaderId: new Types.ObjectId(actor.sub), active: true })) return;
-    throw new NotFoundException('Cliente no encontrado');
+    throw new NotFoundException('Customer not found');
   }
 
-  private ensureId(id: string) { if (!Types.ObjectId.isValid(id)) throw new NotFoundException('Cliente no encontrado'); }
+  private ensureId(id: string) { if (!Types.ObjectId.isValid(id)) throw new NotFoundException('Customer not found'); }
 }

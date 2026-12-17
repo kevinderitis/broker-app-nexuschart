@@ -1,85 +1,85 @@
-# NEXUSCHART: arquitectura y decisiones técnicas
+# NEXUSCHART: architecture and technical decisions
 
-**Estado:** fases 0–10 implementadas y validadas por el usuario; fase 11 en implementación. Fases 12–13 pendientes.
+**Status:** phases 0–10 implemented and validated by the user; phase 11 in implementation. Phases 12–13 pending.
 
-**Actualizado:** 2026-11-30
+**Updated:** 2026-11-30
 
-## 1. Alcance y límites
+## 1. Scope and limits
 
-NEXUSCHART será una plataforma independiente de gestión de cuentas, simulación de posiciones internas y operaciones CRM. No es un broker: no ejecuta órdenes reales ni se conecta a brokers, exchanges, pasarelas de pago o blockchains. Las compras y ventas de la aplicación representan posiciones internas. Los precios de mercado externos solo alimentan gráficos y cálculos internos autorizados.
+NEXUSCHART will be an independent platform for account management, internal position simulation and CRM operations. It is not a broker: it does not execute real orders or connect to brokers, exchanges, payment gateways or blockchains. Buys and sells in the application represent internal positions. External market prices only feed charts and authorized internal calculations.
 
-El portal de clientes y el CRM administrativo serán aplicaciones frontend separadas. Compartirán una API backend modular y una única base de datos MongoDB. La lógica de negocio y autorización residirá en el backend; futuras aplicaciones móviles e integraciones podrán usar la misma API.
+The customer portal and the administrative CRM will be separate frontend applications. They will share a modular backend API and a single MongoDB database. Business logic and authorization will reside in the backend; future mobile applications and integrations can use the same API.
 
-## 2. Estado del repositorio
+## 2. Repository status
 
-El repositorio ya contiene una aplicación en desarrollo organizada como monorepo npm: `apps/api` (NestJS/Mongoose), `apps/crm` (React/Vite) y `apps/portal` (React/Vite). Este documento describe la arquitectura implementada y las decisiones pendientes, no solo una propuesta inicial.
+The repository already contains an application under development organized as an npm monorepo: `apps/api` (NestJS/Mongoose), `apps/crm` (React/Vite) and `apps/portal` (React/Vite). This document describes the implemented architecture and pending decisions, not just an initial proposal.
 
-El CRM y el portal son frontends separados, con una API y una base de datos comunes. La lógica y las reglas de acceso pertenecen a la API. El estado funcional por fase se mantiene en `docs/roadmap.md`: la fase 7 es la fase actual hasta que el usuario confirme la revisión del portal y CRM; fase 8 es la siguiente.
+The CRM and portal are separate frontends, with a shared API and database. Logic and access rules belong to the API. Functional status by phase is maintained in `docs/roadmap.md`: phase 7 is the current phase until the user confirms the portal and CRM review; phase 8 is next.
 
-## 3. Arquitectura propuesta
+## 3. Proposed architecture
 
-### Aplicaciones
+### Applications
 
-- **Portal de clientes:** React, TypeScript, Vite y React Router.
-- **CRM interno:** una aplicación React separada, con navegación y permisos propios.
-- **API:** NestJS con TypeScript, REST versionada, módulos de dominio y validación de entradas.
-- **Persistencia:** MongoDB con Mongoose. Una base de datos; colecciones segregadas por dominio y referencias explícitas.
-- **Infraestructura:** configuraciones independientes por entorno, secretos en variables de entorno, Docker y registros estructurados. No incluir secretos en el repositorio.
+- **Customer portal:** React, TypeScript, Vite and React Router.
+- **Internal CRM:** a separate React application with its own navigation and permissions.
+- **API:** NestJS with TypeScript, versioned REST, domain modules and input validation.
+- **Persistence:** MongoDB with Mongoose. One database; collections segregated by domain and explicit references.
+- **Infrastructure:** independent per-environment configurations, secrets in environment variables, Docker and structured logs. Do not include secrets in the repository.
 
-La separación frontend no es una frontera de seguridad: cada endpoint debe autorizar la acción y el alcance de datos. La autorización combinará roles y permisos granulares con el ámbito de asignación (equipo/cliente). El acceso del cliente autenticado se limitará a sus propios registros.
+Frontend separation is not a security boundary: every endpoint must authorize the action and the data scope. Authorization will combine roles and granular permissions with assignment scope (team/customer). Authenticated customer access will be limited to their own records.
 
-### Módulos backend
+### Backend modules
 
-Módulos implementados: `auth`, `account-management` (usuarios, cuentas y niveles), `ledger`, `crm`, `leads` (asignación y equipos), `positions`, `risk` y `audit`. `market-data`, `communications`, `notifications` y `admin-access` son fases futuras. Las colecciones principales incluyen `users`, `accounts`, niveles de cuenta, asientos del ledger, notas CRM, posiciones, alertas de riesgo y eventos de auditoría. Los frontends consultan la API y no acceden directamente a MongoDB.
+Implemented modules: `auth`, `account-management` (users, accounts and levels), `ledger`, `crm`, `leads` (assignment and teams), `positions`, `risk` and `audit`. `market-data`, `communications`, `notifications` and `admin-access` are future phases. Main collections include `users`, `accounts`, account levels, ledger entries, CRM notes, positions, risk alerts and audit events. Frontends query the API and do not access MongoDB directly.
 
-### Datos financieros y auditoría
+### Financial data and auditing
 
-- Usar importes decimales exactos (por ejemplo, `Decimal128` más moneda explícita), nunca `float` binario para dinero.
-- El ledger será append-only: cada acreditación, débito o ajuste genera un asiento persistente. Una corrección se registra como movimiento compensatorio que referencia el original; no se borra ni reescribe el movimiento original.
-- Las operaciones administrativas de clientes, cuentas y niveles dejan eventos append-only con actor, rol, sujeto, acción, correlación y resultado. No se registran contraseñas ni tokens.
-- Las mutaciones de saldo deberán ser atómicas, idempotentes y auditadas. El saldo debe derivarse del ledger o mantenerse como proyección reconciliable dentro de una transacción MongoDB cuando la topología lo permita.
-- La fase 3 mantiene `accounts.balance` como proyección de saldo actualizada junto al asiento y auditoría en una única transacción. Por eso MongoDB debe ejecutarse como Replica Set, incluso en desarrollo local.
-- Las notas internas del CRM se guardan en `customer_notes` como registros append-only. El portal no tiene endpoints para leerlas; el timeline del CRM combina esas notas con eventos exitosos de auditoría del cliente y su cuenta.
-- Los eventos de auditoría registrarán actor, sujeto afectado, acción, fecha/hora UTC, resultado y contexto suficiente. No guardar contraseñas, tokens ni secretos en logs.
-- La impersonación administrativa será una sesión temporal explícita, revocable y vinculada al administrador y cliente. El registro incluirá inicio, fin/duración, motivo y acciones realizadas. La sesión mantiene el rol del cliente y permite todo lo que ese cliente puede hacer; sigue atribuyendo acciones al administrador. Nunca expone ni reutiliza la contraseña del cliente.
+- Use exact decimal amounts (for example, `Decimal128` with explicit currency), never binary `float` for money.
+- The ledger will be append-only: every credit, debit or adjustment generates a persistent entry. A correction is recorded as a compensating movement referencing the original; the original movement is never deleted or overwritten.
+- Administrative operations on customers, accounts and levels leave append-only events with actor, role, subject, action, correlation and result. Passwords and tokens are not recorded.
+- Balance mutations must be atomic, idempotent and audited. The balance must be derived from the ledger or maintained as a reconcilable projection within a MongoDB transaction when the topology allows it.
+- Phase 3 keeps `accounts.balance` as a current balance projection updated alongside the entry and audit in a single transaction. MongoDB must therefore run as a Replica Set, even in local development.
+- Internal CRM notes are stored in `customer_notes` as append-only records. The portal has no endpoints to read them; the CRM timeline combines those notes with successful audit events for the customer and their account.
+- Audit events record actor, affected subject, action, UTC date/time, result and sufficient context. Do not store passwords, tokens or secrets in logs.
+- Administrative impersonation will be an explicit, revocable temporary session linked to the administrator and customer. The record will include start, end/duration, reason and actions performed. The session retains the customer role and allows everything that customer can do; it still attributes actions to the administrator. It never exposes or reuses the customer password.
 
-La API conserva `accounts.balance` como proyección y actualiza el saldo junto al asiento del ledger en transacción. Los asientos usan una clave de idempotencia; las correcciones apuntan al movimiento original. Los movimientos normales no comparten un valor nulo en el índice único de `correctionOf`.
+The API preserves `accounts.balance` as a projection and updates the balance alongside the ledger entry in a transaction. Entries use an idempotency key; corrections point to the original movement. Normal movements do not share a null value in the unique `correctionOf` index.
 
-### Riesgo y posiciones
+### Risk and positions
 
-Las posiciones son registros internos, no órdenes ejecutables en mercados. La fase 6 persiste apertura, modificaciones, cierre, Stop Loss/Take Profit y precios de referencia en una colección propia; las acciones quedan auditadas y el P/L se calcula con decimal escalado. Hasta integrar datos de mercado en fase 8, el precio de referencia se administra manualmente.
+Positions are internal records, not executable exchange orders. Phase 6 persists opening, modifications, closing, Stop Loss/Take Profit and reference prices in their own collection; actions are audited and P/L is computed with scaled decimals. Until market data is integrated in phase 8, the reference price is managed manually.
 
-La fase 7 calcula equity, margen utilizado, margen libre y nivel de margen. Umbrales heredados por nivel o sobreescritos por cuenta generan `Margin Warning`, `Margin Call` y `Critical Margin`; el orden debe ser `warning > call > critical`. El monitor backend revisa las cuentas periódicamente y conserva las transiciones en `risk_alerts`. Los cálculos usan los precios de referencia disponibles y no convierten divisas. No se implementa liquidación automática.
+Phase 7 computes equity, used margin, free margin and margin level. Thresholds inherited by level or overridden per account generate `Margin Warning`, `Margin Call` and `Critical Margin`; the order must be `warning > call > critical`. The backend monitor checks accounts periodically and retains transitions in `risk_alerts`. Calculations use available reference prices and do not convert currencies. No automatic liquidation is implemented.
 
-El estado de una cuenta (`ACTIVE`, `SUSPENDED` o `CLOSED`) regula su operativa, pero no debe borrar el acceso de su customer a la información de perfil, saldo, límites o historial. La consulta propia de cuenta, ledger y riesgo identifica primero el vínculo por `userId`; el estado se presenta como dato de la cuenta y no se utiliza como filtro de existencia.
+An account's status (`ACTIVE`, `SUSPENDED` or `CLOSED`) governs its trading operations, but must not remove the customer's access to profile information, balance, limits or history. Own-account, ledger and risk queries identify the link by `userId` first; status is presented as account data and is not used as an existence filter.
 
-**Validación pendiente de fase 7:** comprobar en una sesión customer que el portal muestra información de cuenta, saldo, límites y movimientos; comprobar en CRM guardar límites individuales y revisar el cálculo/alertas. La compilación de API se realizó después de los últimos cambios de consulta de cuenta; la aceptación funcional aún depende de la revisión del usuario.
+**Pending validation for phase 7:** verify in a customer session that the portal shows account information, balance, limits and movements; verify in the CRM saving individual limits and reviewing the calculation/alerts. The API build was performed after the last account-query changes; functional acceptance still depends on user review.
 
-### Datos de mercado y gráficos
+### Market data and charts
 
-La integración con CoinGecko irá detrás de un adaptador backend con claves solo en servidor, caché, límites de llamadas, manejo de errores y atribución visible. La API Demo es adecuada para desarrollo, pero la documentación oficial indica que no incluye derechos comerciales para un producto vendido; esos derechos requieren plan pago. El plan Demo publica actualmente 10.000 llamadas/créditos mensuales y 100 llamadas por minuto. La disponibilidad y granularidad histórica dependen del endpoint y plan: se debe comunicar el intervalo realmente devuelto y no simular datos faltantes.
+CoinGecko integration will sit behind a backend adapter with server-only keys, caching, rate limits, error handling and visible attribution. The Demo API is suitable for development, but official documentation states it does not include commercial rights for a sold product; those rights require a paid plan. The Demo plan currently publishes 10,000 monthly calls/credits and 100 calls per minute. Availability and historical granularity depend on endpoint and plan: the actually returned interval must be communicated, and missing data must not be simulated.
 
-**Decisión recomendada para gráficos:** TradingView Lightweight Charts. Su licencia es Apache 2.0 y permite uso comercial bajo sus condiciones; la documentación requiere incluir el aviso NOTICE y atribuir/enlazar TradingView en una página pública (el logo de atribución del gráfico puede satisfacer el enlace). ECharts (Apache 2.0) es alternativa si la experiencia requerida excede las capacidades financieras de Lightweight Charts. Three.js no es necesario para gráficos financieros 2D convencionales y elevaría el esfuerzo de interacción/accesibilidad.
+**Recommended decision for charts:** TradingView Lightweight Charts. Its license is Apache 2.0 and permits commercial use under its terms; the documentation requires including the NOTICE notice and attributing/linking TradingView on a public page (the chart's attribution logo may satisfy the link). ECharts (Apache 2.0) is an alternative if the required experience exceeds Lightweight Charts' financial capabilities. Three.js is not necessary for conventional 2D financial charts and would increase interaction/accessibility effort.
 
-## 4. Estrategia de seguridad
+## 4. Security strategy
 
-- JWT de acceso de corta duración y refresh tokens rotatorios almacenados de forma segura (hash en servidor; cookie `HttpOnly`, `Secure`, `SameSite` donde aplique), revocables por sesión.
-- Contraseñas con Argon2id o bcrypt con parámetros revisados al implementar.
-- Roles iniciales: `MANAGER`, `TEAM_LEADER`, `OPERATOR` para el CRM y `CUSTOMER` para el portal; permisos comprobados en backend y filtrado por asignaciones.
-- MFA, protección contra fuerza bruta, validación de sesión, CSRF cuando se usen cookies, CORS restringido y rate limiting se definen en fase de autenticación/QA.
-- Acciones financieras, cambios de configuración, asignaciones y acceso administrativo a cuenta requieren auditoría.
-- El contenido del CRM (notas internas, comunicaciones, impersonación) se separa del portal mediante controles API y DTOs; ocultarlo solo en UI no basta.
+- Short-lived access JWT and rotating refresh tokens stored securely (server-side hash; `HttpOnly`, `Secure`, `SameSite` cookie where applicable), revocable per session.
+- Passwords with Argon2id or bcrypt with parameters reviewed at implementation time.
+- Initial roles: `MANAGER`, `TEAM_LEADER`, `OPERATOR` for the CRM and `CUSTOMER` for the portal; permissions checked in the backend and filtered by assignments.
+- MFA, brute-force protection, session validation, CSRF when cookies are used, restricted CORS and rate limiting are defined in the authentication/QA phase.
+- Financial actions, configuration changes, assignments and administrative account access require auditing.
+- CRM content (internal notes, communications, impersonation) is separated from the portal through API controls and DTOs; hiding it only in the UI is not enough.
 
-## 5. Decisiones pendientes de implementación
+## 5. Pending implementation decisions
 
-Se resolverán al llegar a la fase correspondiente: despliegue y topología MongoDB; proveedor de correo/notificaciones; política de retención y exportación de datos; permisos exactos por operación; plan comercial de CoinGecko y cuotas reales; y requisitos jurisdiccionales de privacidad. No son bloqueantes para el documento de arquitectura, pero sí para producción.
+They will be resolved when reaching the corresponding phase: deployment and MongoDB topology; email/notification provider; data retention and export policy; exact permissions per operation; CoinGecko commercial plan and actual quotas; and jurisdictional privacy requirements. They are not blockers for the architecture document, but they are for production.
 
-## 6. Referencias verificadas (consulta: 2026-11-29)
+## 6. Verified references (checked: 2026-11-29)
 
-- [TradingView Lightweight Charts: licencia y atribución](https://github.com/tradingview/lightweight-charts#license): Apache 2.0 y requisitos de aviso/atribución.
-- [Apache ECharts: descarga y licencia](https://echarts.apache.org/en/download.html): Apache 2.0.
-- [CoinGecko: derechos de uso comercial](https://support.coingecko.com/articles/1043089972-what-are-the-differences-between-commercial-and-custom-licenses): Demo no incluye derechos comerciales; planes pagos incluyen derechos comerciales estándar según condiciones.
-- [CoinGecko: precios, límites y capacidades](https://www.coingecko.com/en/api): límites publicados y oferta de API.
-- [CoinGecko: granularidad histórica](https://support.coingecko.com/articles/5723073761-what-granularity-do-you-support-for-historical-data): granularidad y rango varían por plan.
+- [TradingView Lightweight Charts: license and attribution](https://github.com/tradingview/lightweight-charts#license): Apache 2.0 and notice/attribution requirements.
+- [Apache ECharts: download and license](https://echarts.apache.org/en/download.html): Apache 2.0.
+- [CoinGecko: commercial use rights](https://support.coingecko.com/articles/1043089972-what-are-the-differences-between-commercial-and-custom-licenses): Demo does not include commercial rights; paid plans include standard commercial rights per terms.
+- [CoinGecko: pricing, limits and capabilities](https://www.coingecko.com/en/api): published limits and API offering.
+- [CoinGecko: historical granularity](https://support.coingecko.com/articles/5723073761-what-granularity-do-you-support-for-historical-data): granularity and range vary by plan.
 
-Las condiciones comerciales, límites y versiones pueden cambiar; verificar las páginas oficiales de nuevo antes de contratar o desplegar la integración.
+Commercial terms, limits and versions may change; verify the official pages again before contracting or deploying the integration.
