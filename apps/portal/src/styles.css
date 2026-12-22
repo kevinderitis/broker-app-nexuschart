@@ -356,7 +356,7 @@ select::-ms-expand { display: none; }
   .portal-market-section { height: auto !important; overflow: visible !important; }
   .portal-main > .portal-content { overflow-y: auto !important; }
 }
-@media (min-width: 761px) and (max-height: 860px) {
+@media (min-width: 761px) and (max-height: 760px) {
   .portal-market-section .portal-space-footer { display: none !important; }
 }
 
