@@ -158,7 +158,7 @@ function OpenPositionsPanel({ positions, currency, onViewAll, error = false, lim
 const API_ORIGIN = (import.meta.env.VITE_API_URL ?? import.meta.env.VITE_SOCKET_URL ?? 'https://api-nexus-j6in.onrender.com')
   .replace(/\/api\/v1\/?$/, '')
   .replace(/\/+$/, '');
-const API_BASE = import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL.replace(/\/+$/, '')}/api/v1` : '/api/v1';
+const API_BASE = import.meta.env.DEV ? '/api/v1' : `${API_ORIGIN.replace(/\/+$/, '')}/api/v1`;
 const api = axios.create({ baseURL: API_BASE, withCredentials: true });
 let accessToken: string | undefined;
 api.interceptors.request.use((request) => { if (accessToken) request.headers.Authorization = `Bearer ${accessToken}`; return request; });
@@ -408,8 +408,8 @@ export default function App() {
       }).catch((e: any) => {
         if (cancelled) return;
         const code = e?.response?.data?.code || 'DEMO_LINK_INVALID';
-        const messages: Record<string, string> = { DEMO_EXPIRED: 'Este demo expiró.', DEMO_REVOKED: 'Este demo fue revocado.', DEMO_LINK_REVOKED: 'Este link de demo fue revocado.', DEMO_LINK_INVALID: 'El link de demo es inválido.', DEMO_DISABLED: 'Los demos están deshabilitados.' };
-        setError(messages[code] || 'No se pudo abrir el demo.');
+        const messages: Record<string, string> = { DEMO_EXPIRED: 'This demo has expired.', DEMO_REVOKED: 'This demo was revoked.', DEMO_LINK_REVOKED: 'This demo link was revoked.', DEMO_LINK_INVALID: 'This demo link is invalid.', DEMO_DISABLED: 'Demos are disabled.' };
+        setError(messages[code] || 'Could not open demo.');
       }).finally(finish);
       return () => { cancelled = true; };
     }

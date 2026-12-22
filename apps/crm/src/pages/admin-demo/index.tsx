@@ -29,7 +29,7 @@ export default function AdminDemoPage() {
       setDemos(res.data.items ?? []);
       setError(null);
     } catch (e: any) {
-      setError(e?.response?.data?.message || 'No se pudieron cargar los demos');
+      setError(e?.response?.data?.message || 'Could not load demos');
     } finally {
       setLoading(false);
     }
@@ -38,7 +38,7 @@ export default function AdminDemoPage() {
   useEffect(() => { void load(); }, []);
 
   async function copy(text: string) {
-    try { await navigator.clipboard.writeText(text); } catch { window.prompt('Copiá el link:', text); }
+    try { await navigator.clipboard.writeText(text); } catch { window.prompt('Copy link:', text); }
   }
 
   const selected = demos.find((d) => d.id === selectedId) || null;
@@ -58,7 +58,7 @@ export default function AdminDemoPage() {
         setSelectedId(demoId);
       }
     } catch (e: any) {
-      setError(e?.response?.data?.message || 'No se pudo crear el demo');
+      setError(e?.response?.data?.message || 'Could not create demo');
     } finally { setCreating(false); }
   }
 
@@ -75,27 +75,27 @@ export default function AdminDemoPage() {
         await copy(url);
       }
       await load();
-    } catch (e: any) { setError(e?.response?.data?.message || 'No se pudo rotar el link'); }
+    } catch (e: any) { setError(e?.response?.data?.message || 'Could not rotate link'); }
     finally { setBusy(null); }
   }
 
   async function revokeLink(demoId: string, linkId: string, kind: string) {
-    if (!confirm(`Revocar el link ${kind} de este demo?`)) return;
+    if (!confirm(`Revoke {kind} link for this demo?`)) return;
     try { setBusy(linkId); await api.post(`/demo/admin/sessions/${demoId}/links/${linkId}/revoke`, {}); await load(); }
-    catch (e: any) { setError(e?.response?.data?.message || 'No se pudo revocar el link'); }
+    catch (e: any) { setError(e?.response?.data?.message || 'Could not revoke link'); }
     finally { setBusy(null); }
   }
 
   async function revokeDemo(demoId: string) {
-    if (!confirm('Revocar todo el demo? Se invalidan links y sesiones.')) return;
+    if (!confirm('Revoke the entire demo? Links and sessions will be invalidated.')) return;
     try { setBusy(demoId); await api.post(`/demo/admin/sessions/${demoId}/revoke`, {}); await load(); }
-    catch (e: any) { setError(e?.response?.data?.message || 'No se pudo revocar el demo'); }
+    catch (e: any) { setError(e?.response?.data?.message || 'Could not revoke demo'); }
     finally { setBusy(null); }
   }
 
   async function extend(demoId: string, minutes: number) {
     try { setBusy(demoId + ':' + minutes); await api.patch(`/demo/admin/sessions/${demoId}/extend`, { minutes }); await load(); }
-    catch (e: any) { setError(e?.response?.data?.message || 'No se pudo extender el demo'); }
+    catch (e: any) { setError(e?.response?.data?.message || 'Could not extend demo'); }
     finally { setBusy(null); }
   }
 
@@ -113,33 +113,33 @@ export default function AdminDemoPage() {
       <div>
         <p className="eyebrow">ADMIN</p>
         <h1>Demo environments</h1>
-        <p className="subtle">Entornos demo aislados con links reutilizables para CRM y Portal. Hacé click en una sesión para ver/gestionar sus links.</p>
+        <p className="subtle">Isolated demo environments with reusable CRM and Portal links. Click a session to view/manage its links.</p>
       </div>
       <button className="secondary-button" onClick={() => void load()} disabled={loading}>Refresh</button>
     </div>
 
     <section className="management-panel">
-      <div className="panel-header"><div><p className="eyebrow">NEW DEMO</p><h2>Crear sesión demo</h2></div></div>
+      <div className="panel-header"><div><p className="eyebrow">NEW DEMO</p><h2>Create demo session</h2></div></div>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'end' }}>
         <label style={{ display: 'grid', gap: 6 }}>
-          <span className="subtle">Nombre</span>
+          <span className="subtle">Name</span>
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Demo cliente X" style={{ height: 40, borderRadius: 7, border: '1px solid #2a2e39', background: '#1e222d', color: '#e8edf6', padding: '0 12px', minWidth: 240 }} />
         </label>
         <label style={{ display: 'grid', gap: 6 }}>
-          <span className="subtle">Duración (min)</span>
+          <span className="subtle">Duration (min)</span>
           <input type="number" min={1} max={1440} value={durationMinutes} onChange={(e) => setDurationMinutes(Number(e.target.value || 120))} style={{ height: 40, borderRadius: 7, border: '1px solid #2a2e39', background: '#1e222d', color: '#e8edf6', padding: '0 12px', width: 140 }} />
         </label>
         <button className="primary-button" style={{ width: 'auto', padding: '0 18px' }} onClick={() => void createDemo()} disabled={creating || !name.trim()}>
-          {creating ? 'Creando demo…' : '+ CREATE NEW DEMO'}
+          {creating ? 'Creating demo…' : '+ CREATE NEW DEMO'}
         </button>
       </div>
-      {creating && <p className="subtle" style={{ marginTop: 10 }}>Creando entorno demo (seed de datos). Puede tardar unos segundos…</p>}
+      {creating && <p className="subtle" style={{ marginTop: 10 }}>Creating demo environment (seeding data). This may take a few seconds…</p>}
       {error && <p className="error-message" style={{ marginTop: 10 }}>{error}</p>}
     </section>
 
     <section className="management-panel">
-      <div className="panel-header"><div><p className="eyebrow">SESSIONS</p><h2>Sesiones demo</h2></div></div>
-      {loading ? <p className="subtle">Cargando demos…</p> : demos.length === 0 ? <div className="empty-state"><strong>No hay demos</strong><span>Creá uno para generar los links de CRM y Portal.</span></div> : (
+      <div className="panel-header"><div><p className="eyebrow">SESSIONS</p><h2>Demo sessions</h2></div></div>
+      {loading ? <p className="subtle">Loading demos…</p> : demos.length === 0 ? <div className="empty-state"><strong>No demos</strong><span>Create one to generate CRM and Portal links.</span></div> : (
         <div style={{ display: 'grid', gap: 10, maxHeight: 420, overflowY: 'auto', paddingRight: 4 }}>
           {demos.map((demo) => {
             return (
@@ -147,12 +147,12 @@ export default function AdminDemoPage() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
                   <div>
                     <strong style={{ display: 'block', color: '#dce4ee' }}>{demo.name}</strong>
-                    <span className="subtle">Creado {new Date(demo.createdAt).toLocaleString()}</span>
+                    <span className="subtle">Created {new Date(demo.createdAt).toLocaleString()}</span>
                   </div>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     <span className={`state-pill ${demo.status === 'ACTIVE' ? 'active' : demo.status === 'PENDING' ? 'pending' : demo.status === 'EXPIRED' ? 'suspended' : 'closed'}`}>{demo.status}</span>
-                    <span className="subtle">Restante: {remainingLabel(demo)}</span>
-                    <span className="subtle">Participantes: {demo.participants?.active ?? 0}/{demo.participants?.total ?? 0}</span>
+                    <span className="subtle">Remaining: {remainingLabel(demo)}</span>
+                    <span className="subtle">Participants: {demo.participants?.active ?? 0}/{demo.participants?.total ?? 0}</span>
                   </div>
                 </div>
               </button>
@@ -167,13 +167,13 @@ export default function AdminDemoPage() {
         <div style={{ display: 'grid', gap: 14 }}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <span className={`state-pill ${selected.status === 'ACTIVE' ? 'active' : selected.status === 'PENDING' ? 'pending' : selected.status === 'EXPIRED' ? 'suspended' : 'closed'}`}>{selected.status}</span>
-            <span className="subtle">Restante: {remainingLabel(selected)}</span>
+            <span className="subtle">Remaining: {remainingLabel(selected)}</span>
             <span className="subtle">CRM: {selected.participants?.total ?? 0} sesiones</span>
           </div>
 
           <div>
             <p className="eyebrow">LINKS</p>
-            <p className="subtle" style={{ marginTop: 4 }}>Los links son reutilizables. El token completo solo se muestra al crear o al rotar (se copia automáticamente al rotar).</p>
+            <p className="subtle" style={{ marginTop: 4 }}>Links are reusable. The full token is only shown when creating or rotating (it is copied automatically when rotating).</p>
             <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
               {(['CRM', 'PORTAL'] as const).map((kind) => {
                 const link = selected.links.find((l) => l.kind === kind);
@@ -182,7 +182,7 @@ export default function AdminDemoPage() {
                   <div key={kind} style={{ border: '1px solid #2a2e39', borderRadius: 8, padding: 12, display: 'grid', gap: 8 }}>
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                       <span className={`state-pill ${kind === 'CRM' ? 'active' : 'pending'}`}>{kind}</span>
-                      <span className="subtle">{link?.active ? 'activo' : 'revocado/no disponible'} · usos {link?.exchangeCount ?? 0}</span>
+                      <span className="subtle">{link?.active ? 'active' : 'revoked/unavailable'} · uses {link?.exchangeCount ?? 0}</span>
                     </div>
                     {fresh?.url && (
                       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -191,7 +191,7 @@ export default function AdminDemoPage() {
                       </div>
                     )}
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                      {link && <button className="secondary-button" disabled={busy === link.id || (selected.status !== 'ACTIVE' && selected.status !== 'PENDING')} onClick={() => void rotateAndCopy(selected.id, link.id, kind)}>Rotar y copiar</button>}
+                      {link && <button className="secondary-button" disabled={busy === link.id || (selected.status !== 'ACTIVE' && selected.status !== 'PENDING')} onClick={() => void rotateAndCopy(selected.id, link.id, kind)}>Rotate and copy</button>}
                       {link && <button className="text-button danger" disabled={busy === link.id || !link.active} onClick={() => void revokeLink(selected.id, link.id, kind)}>Revocar link</button>}
                     </div>
                   </div>
@@ -202,7 +202,7 @@ export default function AdminDemoPage() {
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button className="secondary-button" disabled={busy === selected.id + ':60' || selected.status !== 'ACTIVE'} onClick={() => void extend(selected.id, 60)}>+60 min</button>
-            <button className="text-button danger" disabled={busy === selected.id || (selected.status !== 'ACTIVE' && selected.status !== 'PENDING')} onClick={() => void revokeDemo(selected.id)}>Revocar demo</button>
+            <button className="text-button danger" disabled={busy === selected.id || (selected.status !== 'ACTIVE' && selected.status !== 'PENDING')} onClick={() => void revokeDemo(selected.id)}>Revoke demo</button>
           </div>
         </div>
       </Modal>

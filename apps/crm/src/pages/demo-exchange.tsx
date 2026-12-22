@@ -29,18 +29,18 @@ export default function DemoExchangePage() {
         if (!active) return;
         const code = e?.response?.data?.code || 'DEMO_LINK_INVALID';
         const messages: Record<string, string> = {
-          DEMO_EXPIRED: 'Este demo expiró.',
-          DEMO_REVOKED: 'Este demo fue revocado.',
-          DEMO_LINK_REVOKED: 'Este link de demo fue revocado.',
-          DEMO_LINK_INVALID: 'El link de demo es inválido.',
-          DEMO_DISABLED: 'Los demos están deshabilitados.',
-          DEMO_RATE_LIMITED: 'Demasiados intentos. Probá de nuevo en un momento.',
+          DEMO_EXPIRED: 'This demo has expired.',
+          DEMO_REVOKED: 'This demo was revoked.',
+          DEMO_LINK_REVOKED: 'This demo link was revoked.',
+          DEMO_LINK_INVALID: 'This demo link is invalid.',
+          DEMO_DISABLED: 'Demos are disabled.',
+          DEMO_RATE_LIMITED: 'Too many attempts. Try again in a moment.',
         };
-        setError(messages[code] || 'No se pudo abrir el demo.');
+        setError(messages[code] || 'Could not open demo.');
       }
     }
     if (token) void run();
-    else setError('Falta el token del demo.');
+    else setError('Demo token is missing.');
     return () => { active = false; };
   }, [token, navigate]);
 
@@ -48,8 +48,8 @@ export default function DemoExchangePage() {
     <main className="auth-screen">
       <section className="auth-card">
         <p className="eyebrow">DEMO</p>
-        <h1>{error ? 'No se pudo abrir el demo' : 'Abriendo demo…'}</h1>
-        <p className="subtle">{error ?? 'Estamos validando el link y preparando el entorno.'}</p>
+        <h1>{error ? 'Could not open demo' : 'Opening demo…'}</h1>
+        <p className="subtle">{error ?? 'Validating the link and preparing the environment.'}</p>
         {error && <a className="primary-button link-button" href="/login">Ir al login</a>}
       </section>
     </main>
