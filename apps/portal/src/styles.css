@@ -1313,3 +1313,14 @@ body { overscroll-behavior: none; }
   .portal-profile-modal .portal-modal-actions { padding: 12px 16px; }
   .portal-profile-modal .portal-modal-actions button { flex: 1; }
 }
+
+/* Deposits: keep page fixed, scroll only transactions table */
+.portal-deposits-section { height: 100%; min-height: 0; }
+.portal-deposits-section .portal-space-content { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.portal-deposits-section .portal-summary-grid { flex: 0 0 auto; }
+.portal-transactions-panel { display: flex; flex-direction: column; min-height: 0; flex: 1; overflow: hidden; }
+.portal-transactions-panel .portal-table-scroll { overflow: auto; min-height: 0; flex: 1; }
+@media (max-width: 760px) {
+  .portal-deposits-section { height: auto; min-height: 0; }
+  .portal-transactions-panel { max-height: 60vh; }
+}
