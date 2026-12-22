@@ -218,7 +218,7 @@ export class PositionsService implements OnModuleInit, OnModuleDestroy {
 
   // ---- internal ----
 
-  private async closeInternal(id: string, dto: ClosePositionDto & { closePrice?: number }, actor: AuditActor, mode: 'CLOSED' | 'PARTIALLY_CLOSED', closeVolume?: number) {
+  private async closeInternal(id: string, dto: ClosePositionDto & { closePrice?: number; entryAt?: string; entryPrice?: number; closedAt?: string }, actor: AuditActor, mode: 'CLOSED' | 'PARTIALLY_CLOSED', closeVolume?: number) {
     this.ensureId(id); const current = await this.positions.findOne({ _id: id, ...demoScope(actor) }).lean(); if (!current) throw new NotFoundException('Position not found'); if (current.status !== 'OPEN' && current.status !== 'PARTIALLY_CLOSED') throw new UnprocessableEntityException('The position is not open'); await this.assertCustomerScope(String(current.customerId), actor);
     const accountCurrency = (await this.accounts.findOne({ _id: current.accountId, ...demoScope(actor) }).select('currency').lean())?.currency ?? 'USD';
     // The customer cannot set the close price: the current market price is always used.
@@ -227,11 +227,18 @@ export class PositionsService implements OnModuleInit, OnModuleDestroy {
     if (closePrice == null) { const market = await this.market.getPrice(String(current.instrumentId ?? current.symbol)); if (!market || market.price == null) throw new UnprocessableEntityException('Close price unavailable'); closePrice = market.price; providerTimestamp = market.providerTimestamp ? new Date(market.providerTimestamp) : null; receivedAt = market.receivedAt ? new Date(market.receivedAt) : null; if (!market.fresh) throw new UnprocessableEntityException('Stale price'); }
     const closePriceNum = Number(closePrice); if (!Number.isFinite(closePriceNum) || closePriceNum <= 0) throw new UnprocessableEntityException('Invalid close price');
 
+    const nextEntryAt = (!isCustomer && dto.entryAt) ? new Date(dto.entryAt) : null;
+    if (nextEntryAt && Number.isNaN(nextEntryAt.getTime())) throw new UnprocessableEntityException('Invalid entryAt');
+    const nextClosedAt = (!isCustomer && dto.closedAt) ? new Date(dto.closedAt) : null;
+    if (nextClosedAt && Number.isNaN(nextClosedAt.getTime())) throw new UnprocessableEntityException('Invalid closedAt');
+    const nextEntryPrice = (!isCustomer && dto.entryPrice !== undefined) ? Number(dto.entryPrice) : Number(current.entryPrice.toString());
+    if (!Number.isFinite(nextEntryPrice) || nextEntryPrice <= 0) throw new UnprocessableEntityException('Invalid entry price');
+
     const totalVolume = Number(current.volume.toString()); const closeVol = closeVolume ?? totalVolume; if (closeVol <= 0 || closeVol > totalVolume) throw new UnprocessableEntityException('Invalid close volume');
     const remaining = totalVolume - closeVol; const contractSize = Number((current.contractSize ?? 1).toString()) || 1; const multiplier = Number((current.multiplier ?? 1).toString()) || 1; const conversionRate = Number((current.conversionRate ?? 1).toString()) || 1; const direction = current.side === 'LONG' ? 1n : -1n;
-    const entry = decimalScaled(current.entryPrice.toString()); const closeScaled = decimalScaled(String(closePriceNum)); const closeVolScaled = decimalScaled(String(closeVol)); const contractScaled = decimalScaled(String(contractSize)); const multiplierScaled = decimalScaled(String(multiplier)); const conversionScaled = decimalScaled(String(conversionRate));
+    const entry = decimalScaled(String(nextEntryPrice)); const closeScaled = decimalScaled(String(closePriceNum)); const closeVolScaled = decimalScaled(String(closeVol)); const contractScaled = decimalScaled(String(contractSize)); const multiplierScaled = decimalScaled(String(multiplier)); const conversionScaled = decimalScaled(String(conversionRate));
     const pnlScaled = (closeScaled - entry) * closeVolScaled / SCALE * contractScaled / SCALE * multiplierScaled / SCALE * conversionScaled / SCALE * direction;
-    const realizedChunk = scaledString(pnlScaled); const action = mode === 'CLOSED' ? 'position.close' : 'position.partial_close'; const now = new Date(); const isAuto = (actor as AuditActor & { internal?: boolean }).role === Role.MANAGER && !actor.sub; const executionSource = current.executionSource;
+    const realizedChunk = scaledString(pnlScaled); const action = mode === 'CLOSED' ? 'position.close' : 'position.partial_close'; const now = nextClosedAt ?? new Date(); const isAuto = (actor as AuditActor & { internal?: boolean }).role === Role.MANAGER && !actor.sub; const executionSource = current.executionSource;
     const closedBy = actor.sub && Types.ObjectId.isValid(actor.sub) ? new Types.ObjectId(actor.sub) : null;
 
     // Realized PnL in immutable ledger + balance (never fabricate; never duplicate). Idempotent.
@@ -241,9 +248,12 @@ export class PositionsService implements OnModuleInit, OnModuleDestroy {
     }
 
     const newClosedVolume = Number(current.closedVolume?.toString() ?? '0') + closeVol;
-    await this.audited(actor, action, 'position', id, { reason: dto.reason.trim(), closePrice: String(closePriceNum), closeVolume: closeVol, remainingVolume: remaining, realizedPnl: realizedChunk, accountCurrency }, async () => {
-      if (mode === 'CLOSED') return this.positions.findOneAndUpdate({ _id: id, status: { $in: ['OPEN', 'PARTIALLY_CLOSED'] }, ...demoScope(actor) }, { $set: { status: 'CLOSED', volume: '0', closePrice: String(closePriceNum), closingPrice: String(closePriceNum), closeAt: now, closingAt: now, closedAt: now, closingReason: dto.reason.trim(), closeReason: dto.reason.trim(), closedBy, closedByRole: actor.role, usedMargin: '0', unrealizedPnl: '0', exposure: '0', closedVolume: String(newClosedVolume), currentPrice: String(closePriceNum), marketDataTimestamp: providerTimestamp, priceReceivedAt: receivedAt, realizedPnl: Types.Decimal128.fromString(String(Number((current.realizedPnl ?? '0').toString()) + Number(realizedChunk))) } }, { returnDocument: 'after' }).lean();
-      const remainingMargin = Number((current.usedMargin ?? 0).toString()) * (remaining / totalVolume); return this.positions.findOneAndUpdate({ _id: id, status: { $in: ['OPEN', 'PARTIALLY_CLOSED'] }, ...demoScope(actor) }, { $set: { status: 'PARTIALLY_CLOSED', volume: String(remaining), usedMargin: String(remainingMargin), closedVolume: String(newClosedVolume), currentPrice: String(closePriceNum), realizedPnl: Types.Decimal128.fromString(String(Number((current.realizedPnl ?? '0').toString()) + Number(realizedChunk))) } }, { returnDocument: 'after' }).lean();
+    await this.audited(actor, action, 'position', id, { reason: dto.reason.trim(), closePrice: String(closePriceNum), entryPrice: String(nextEntryPrice), entryAt: nextEntryAt?.toISOString() ?? null, closedAt: now.toISOString(), closeVolume: closeVol, remainingVolume: remaining, realizedPnl: realizedChunk, accountCurrency }, async () => {
+      const entryFields: Record<string, unknown> = {};
+      if (!isCustomer && dto.entryPrice !== undefined) entryFields.entryPrice = String(nextEntryPrice);
+      if (nextEntryAt) { entryFields.entryAt = nextEntryAt; entryFields.createdAt = nextEntryAt; }
+      if (mode === 'CLOSED') return this.positions.findOneAndUpdate({ _id: id, status: { $in: ['OPEN', 'PARTIALLY_CLOSED'] }, ...demoScope(actor) }, { $set: { ...entryFields, status: 'CLOSED', volume: '0', closePrice: String(closePriceNum), closingPrice: String(closePriceNum), closeAt: now, closingAt: now, closedAt: now, closingReason: dto.reason.trim(), closeReason: dto.reason.trim(), closedBy, closedByRole: actor.role, usedMargin: '0', unrealizedPnl: '0', exposure: '0', closedVolume: String(newClosedVolume), currentPrice: String(closePriceNum), marketDataTimestamp: providerTimestamp, priceReceivedAt: receivedAt, realizedPnl: Types.Decimal128.fromString(String(Number((current.realizedPnl ?? '0').toString()) + Number(realizedChunk))) } }, { returnDocument: 'after' }).lean();
+      const remainingMargin = Number((current.usedMargin ?? 0).toString()) * (remaining / totalVolume); return this.positions.findOneAndUpdate({ _id: id, status: { $in: ['OPEN', 'PARTIALLY_CLOSED'] }, ...demoScope(actor) }, { $set: { ...entryFields, status: 'PARTIALLY_CLOSED', volume: String(remaining), usedMargin: String(remainingMargin), closedVolume: String(newClosedVolume), currentPrice: String(closePriceNum), realizedPnl: Types.Decimal128.fromString(String(Number((current.realizedPnl ?? '0').toString()) + Number(realizedChunk))) } }, { returnDocument: 'after' }).lean();
     });
 
     const demoId = demoSessionIdOf(actor); await this.recalcPosition(id, demoId); await this.recalcAccount(current.accountId, demoId);

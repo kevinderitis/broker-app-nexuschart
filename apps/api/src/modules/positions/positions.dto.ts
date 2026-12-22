@@ -43,6 +43,9 @@ export class ClosePositionDto {
   // Optional ClosePrice: if omitted, the current market price is used. Legacy CRM compatibility.
   @IsOptional() @Type(() => Number) @IsNumber(DECIMAL) @Min(0.00000001) closePrice?: number;
   @IsOptional() @Type(() => Number) @IsNumber(DECIMAL) @Min(0.00000001) closingPrice?: number;
+  @IsOptional() @Type(() => Number) @IsNumber(DECIMAL) @Min(0.00000001) entryPrice?: number;
+  @IsOptional() @IsISO8601() entryAt?: string;
+  @IsOptional() @IsISO8601() closedAt?: string;
   @IsString() @Length(3, 500) reason!: string;
 }
 
