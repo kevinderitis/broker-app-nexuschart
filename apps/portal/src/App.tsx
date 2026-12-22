@@ -1114,7 +1114,7 @@ export default function App() {
         );
       case 'market':
         return (
-          <SpaceAwareSection className="portal-market-section" contentClassName="portal-market-space-content" alwaysShowFooter={!isMobile} footer={!isMobile && (openPositions.length || positionsError) ? <OpenPositionsPanel positions={openPositions} currency={currency} error={positionsError} onViewAll={() => setSection('positions')} limit={tabletLargeLandscape ? 4 : 2} /> : null}>
+          <SpaceAwareSection className="portal-market-section" contentClassName="portal-market-space-content" footer={!isMobile && (openPositions.length || positionsError) ? <OpenPositionsPanel positions={openPositions} currency={currency} error={positionsError} onViewAll={() => setSection('positions')} limit={tabletLargeLandscape ? 4 : 2} /> : null}>
             <div className="portal-page-header portal-market-header">
               <div><p className="eyebrow">MARKET</p><h1>Market</h1></div>
             </div>
