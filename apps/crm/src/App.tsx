@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { bootstrapManager, clearAccessToken, getDemoMeta, isDemoSession, login, logout, refresh, setAccessToken } from './auth';
-import type { SessionUser } from './auth';
+import type { SessionUser, Role } from './auth';
 import { api } from './auth';
 import Modal from './Modal';
 import { mutationErrorMessage } from './lib';

@@ -142,7 +142,6 @@ export default function AdminDemoPage() {
       {loading ? <p className="subtle">Cargando demos…</p> : demos.length === 0 ? <div className="empty-state"><strong>No hay demos</strong><span>Creá uno para generar los links de CRM y Portal.</span></div> : (
         <div style={{ display: 'grid', gap: 10 }}>
           {demos.map((demo) => {
-            const isExpired = demo.expiresAt ? new Date(demo.expiresAt).getTime() <= Date.now() : false;
             return (
               <button key={demo.id} type="button" onClick={() => setSelectedId(demo.id)} style={{ textAlign: 'left', border: '1px solid #2a2e39', background: '#131722', borderRadius: 8, padding: 14, cursor: 'pointer', color: 'inherit' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
