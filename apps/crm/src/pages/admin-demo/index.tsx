@@ -80,7 +80,7 @@ export default function AdminDemoPage() {
   }
 
   async function revokeLink(demoId: string, linkId: string, kind: string) {
-    if (!confirm(`Revoke {kind} link for this demo?`)) return;
+    if (!confirm(`Revoke ${kind} link for this demo?`)) return;
     try { setBusy(linkId); await api.post(`/demo/admin/sessions/${demoId}/links/${linkId}/revoke`, {}); await load(); }
     catch (e: any) { setError(e?.response?.data?.message || 'Could not revoke link'); }
     finally { setBusy(null); }
