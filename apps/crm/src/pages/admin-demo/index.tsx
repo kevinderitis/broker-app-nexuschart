@@ -151,7 +151,7 @@ export default function AdminDemoPage() {
     <section className="management-panel" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
       <div className="panel-header"><div><p className="eyebrow">SESSIONS</p><h2>Demo sessions</h2></div></div>
       {loading ? <p className="subtle">Loading demos…</p> : demos.length === 0 ? <div className="empty-state"><strong>No demos</strong><span>Create one to generate CRM and Portal links.</span></div> : (
-        <div style={{ display: 'grid', gap: 10, overflowY: 'auto', paddingRight: 4, minHeight: 0, flex: 1 }}>
+        <div style={{ display: 'grid', gap: 10, overflowY: 'auto', paddingRight: 4, minHeight: 0, flex: 1, alignContent: 'start', gridAutoRows: 'max-content' }}>
           {demos.map((demo) => {
             return (
               <button key={demo.id} type="button" onClick={() => setSelectedId(demo.id)} style={{ textAlign: 'left', border: '1px solid #2a2e39', background: '#131722', borderRadius: 8, padding: 14, cursor: 'pointer', color: 'inherit' }}>
