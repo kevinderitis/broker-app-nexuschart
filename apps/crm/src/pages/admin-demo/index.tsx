@@ -119,7 +119,7 @@ export default function AdminDemoPage() {
     return `${mm}:${String(ss).padStart(2, '0')}`;
   }
 
-  return <div className="data-page">
+  return <div className="data-page" style={{ height: '100%', minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
     <div className="data-heading">
       <div>
         <p className="eyebrow">ADMIN</p>
@@ -148,10 +148,10 @@ export default function AdminDemoPage() {
       {error && <p className="error-message" style={{ marginTop: 10 }}>{error}</p>}
     </section>
 
-    <section className="management-panel">
+    <section className="management-panel" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
       <div className="panel-header"><div><p className="eyebrow">SESSIONS</p><h2>Demo sessions</h2></div></div>
       {loading ? <p className="subtle">Loading demos…</p> : demos.length === 0 ? <div className="empty-state"><strong>No demos</strong><span>Create one to generate CRM and Portal links.</span></div> : (
-        <div style={{ display: 'grid', gap: 10, maxHeight: 'min(420px, 55vh)', overflowY: 'auto', paddingRight: 4 }}>
+        <div style={{ display: 'grid', gap: 10, overflowY: 'auto', paddingRight: 4, minHeight: 0, flex: 1 }}>
           {demos.map((demo) => {
             return (
               <button key={demo.id} type="button" onClick={() => setSelectedId(demo.id)} style={{ textAlign: 'left', border: '1px solid #2a2e39', background: '#131722', borderRadius: 8, padding: 14, cursor: 'pointer', color: 'inherit' }}>
