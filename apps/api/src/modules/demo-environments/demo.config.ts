@@ -33,14 +33,20 @@ function integerValue(source: EnvSource, key: string, fallback: number, min: num
   return value;
 }
 
-function urlValue(source: EnvSource, key: string, fallback: string): string {
-  const raw = text(source[key]) ?? fallback;
+function urlValue(source: EnvSource, keys: string | string[], fallback: string): string {
+  const list = Array.isArray(keys) ? keys : [keys];
+  let raw: string | undefined;
+  for (const key of list) {
+    raw = text(source[key]);
+    if (raw !== undefined) break;
+  }
+  const value = raw ?? fallback;
   try {
-    const parsed = new URL(raw);
+    const parsed = new URL(value);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('protocol');
-    return raw.replace(/\/+$/, '');
+    return value.replace(/\/+$/, '');
   } catch {
-    throw new Error(`${key} must be a valid http(s) URL`);
+    throw new Error(`${list[0]} must be a valid http(s) URL`);
   }
 }
 
@@ -58,8 +64,8 @@ export function parseDemoConfig(source: EnvSource): DemoConfig {
     maxDurationMinutes,
     cleanupIntervalMinutes,
     tokenLengthBytes,
-    crmUrl: urlValue(source, 'CRM_URL', 'http://localhost:5173'),
-    portalUrl: urlValue(source, 'PORTAL_URL', 'http://localhost:5174'),
+    crmUrl: urlValue(source, ['DEMO_CRM_URL', 'CRM_URL', 'CRM_BASE_URL', 'CRM_APP_URL'], 'http://localhost:5173'),
+    portalUrl: urlValue(source, ['DEMO_PORTAL_URL', 'PORTAL_URL', 'PORTAL_BASE_URL', 'PORTAL_APP_URL'], 'http://localhost:5174'),
   };
 }
 
