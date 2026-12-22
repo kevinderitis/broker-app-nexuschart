@@ -13,7 +13,6 @@ import ImpersonationStarter from './ImpersonationStarter';
 import ImpersonationPage from './ImpersonationPage';
 import LeadsPage from './LeadsPage';
 import PositionsPage from './PositionsPage';
-import RiskPage from './RiskPage';
 import DashboardPage from './DashboardPage';
 import CommunicationsPage from './CommunicationsPage';
 import NotificationsPage from './NotificationsPage';
@@ -352,7 +351,6 @@ function Dashboard({ user }: { user: SessionUser }) {
     { label: 'Customers', icon: Users, path: '/customers', enabled: manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR' },
     { label: 'Teams', icon: Users, path: '/teams', enabled: manager || user.role === 'TEAM_LEADER' },
     { label: 'Operations', icon: BriefcaseBusiness, path: '/operations', enabled: manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR' },
-    { label: 'Risk Management', icon: ShieldCheck, path: '/risk', enabled: manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR' },
     { label: 'Account levels', icon: Building2, path: '/account-levels', enabled: manager },
     { label: 'Marketing', icon: Sparkles, path: '/marketing', enabled: manager },
     { label: 'Chat', icon: CircleHelp, path: '/communications', enabled: true },
@@ -366,7 +364,6 @@ function Dashboard({ user }: { user: SessionUser }) {
   else if (location.pathname === '/customers' && (manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR')) pageContent = <CustomersPage role={user.role}/>;
   else if (location.pathname === '/teams' && (manager || user.role === 'TEAM_LEADER')) pageContent = <LeadsPage role={user.role} section="teams"/>;
   else if (location.pathname === '/operations' && (manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR')) pageContent = <PositionsPage role={user.role}/>;
-  else if (location.pathname === '/risk' && (manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR')) pageContent = <RiskPage/>;
   else if (location.pathname === '/communications') pageContent = <CommunicationsPage/>;
   else if (location.pathname === '/notifications') pageContent = <DashboardPage/>;
   else if (location.pathname === '/notifications/send') pageContent = <NotificationsPage mode="send"/>;
