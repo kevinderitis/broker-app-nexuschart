@@ -29,10 +29,10 @@ export class SessionAuthGuard implements CanActivate {
       try {
         const authenticated = await this.demoAuth.authenticate(request, token);
         if (authenticated) return true;
-        throw new UnauthorizedException();
+        throw new UnauthorizedException({ code: 'DEMO_SESSION_INVALID', message: 'Demo session is not valid' });
       } catch (error) {
         if (error instanceof UnauthorizedException || (error as { status?: number })?.status === 401) throw error;
-        throw new UnauthorizedException();
+        throw error;
       }
     }
   }

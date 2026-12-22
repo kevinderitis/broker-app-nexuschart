@@ -31,7 +31,7 @@ function storeDemo(meta: { token: string; demoSessionId: string; name: string; e
 }
 interface LedgerItem { id: string; type: string; direction: string; amount: string; balanceAfter: string; currency: string; reason: string; createdAt: string; actorId?: string; actorRole?: string; }
 interface RiskSummary { status: string; equity: string; balance: string; usedMargin: string; freeMargin: string; marginLevelPercent: string | null; openPositions: number; thresholds: { marginWarningPercent: number; marginCallPercent: number; criticalMarginPercent: number }; calculatedAt: string; }
-interface PositionItem { id: string; symbol: string; side: 'LONG' | 'SHORT'; openingAction: 'BUY' | 'SELL'; orderType: string; volume: string; leverage: string; entryPrice: string; currentPrice: string; currency: string | null; stopLoss: string | null; takeProfit: string | null; status: 'PENDING' | 'OPEN' | 'PARTIALLY_CLOSED' | 'CLOSED' | 'CANCELLED' | 'REJECTED'; pnl: string; pnlPercent: string; createdAt: string; closedAt: string | null; executionSource: string; executionSourceLabel: string; instrumentId: string; category: string; initialMargin: string; usedMargin: string; exposure: string; realizedPnl: string; closedVolume: string; }
+interface PositionItem { id: string; symbol: string; side: 'LONG' | 'SHORT'; openingAction: 'BUY' | 'SELL'; orderType: string; volume: string; leverage: string; entryPrice: string; currentPrice: string; currency: string | null; stopLoss: string | null; takeProfit: string | null; status: 'PENDING' | 'OPEN' | 'PARTIALLY_CLOSED' | 'CLOSED' | 'CANCELLED' | 'REJECTED'; pnl: string; pnlPercent: string; createdAt: string; closedAt: string | null; executionSource: string; executionSourceLabel: string; instrumentId: string; category: string; initialMargin: string; usedMargin: string; exposure: string; realizedPnl: string; closedVolume: string; closingPrice?: string | null; closePrice?: string | null; closingReason?: string | null; closeReason?: string | null; }
 interface AccountLevelInfo { id?: string; name: string; description: string; priority: number; badgeColor: string; benefits: string[]; limits: Record<string, unknown> | null; }
 interface CustomerAccount { id: string; email: string; firstName: string; lastName: string; status: string; account: { id: string; accountNumber: string; balance: string; currency: string; status: string; level: AccountLevelInfo | null; individualLimits: Record<string, unknown> | null; usedMargin?: string; availableMargin?: string; equity?: string; marginLevelPercent?: string; unrealizedPnl?: string; }; nextLevel?: AccountLevelInfo | null; }
 interface CustomerProfile {
@@ -272,6 +272,8 @@ export default function App() {
     stopLoss: null, takeProfit: null, requiredMargin: null, availableMargin: null, exposure: null,
     fees: null, computing: false, submitting: false, error: null,
   });
+  const [closeConfirm, setCloseConfirm] = useState<{ open: boolean; position: PositionItem | null; submitting: boolean; error: string | null }>({ open: false, position: null, submitting: false, error: null });
+  const [closeResult, setCloseResult] = useState<{ open: boolean; position: PositionItem | null }>({ open: false, position: null });
 
   const [section, setSection] = useState<Section>('dashboard');
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -1018,6 +1020,21 @@ export default function App() {
     try { const result = await api.get<{ items: PositionItem[] }>('/positions/me', { params: { page: 1, pageSize: 50 } }); setPositions(result.data.items); setPositionsError(false); } catch { setPositionsError(true); }
   }
 
+  async function confirmClosePosition() {
+    const position = closeConfirm.position;
+    if (!position) return;
+    try {
+      setCloseConfirm((prev) => ({ ...prev, submitting: true, error: null }));
+      const { data } = await api.post<PositionItem>(`/positions/${position.id}/close`, { reason: 'Manual close' });
+      setCloseConfirm({ open: false, position: null, submitting: false, error: null });
+      setCloseResult({ open: true, position: data });
+      void refreshPositions();
+    } catch (e: any) {
+      const msg = e?.response?.data?.message || 'Could not close the position';
+      setCloseConfirm((prev) => ({ ...prev, submitting: false, error: msg }));
+    }
+  }
+
   if (loading) return <div className="loading"><span/>Loading secure session…</div>;
   if (!user) return <main className="login-shell"><section className="login-card"><a className="brand" href="/"><span className="mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3v18h18"/><path d="M7 14l3-3 3 2 4-5"/></svg></span>NEXUS<span>CHART</span></a><p className="eyebrow">CLIENT PORTAL</p><h1>{registering ? 'Create your profile.' : 'Your account, all in one place.'}</h1><p className="muted">{registering ? 'Sign up with your email to create your client profile.' : 'View your account information and get in touch with our team.'}</p><form onSubmit={submit}>{registering && <div className="name-row"><label>First name<input autoComplete="given-name" required maxLength={80} value={firstName} onChange={(event) => setFirstName(event.target.value)}/></label><label>Last name<input autoComplete="family-name" required maxLength={80} value={lastName} onChange={(event) => setLastName(event.target.value)}/></label></div>}<label>Email address<input type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)}/></label><label>Password<input type="password" autoComplete={registering ? 'new-password' : 'current-password'} minLength={registering ? 8 : undefined} required value={password} onChange={(event) => setPassword(event.target.value)}/></label>{registering && <label>Confirm password<input type="password" autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)}/></label>}{error && <p className="error" role="alert">{error}</p>}<button disabled={busy}>{busy ? (registering ? 'Creating profile…' : 'Verifying…') : registering ? 'Create profile' : 'Sign in'}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button></form><button className="mode-toggle" type="button" onClick={() => { setRegistering((current) => !current); setConfirmPassword(''); setError(''); }}>{registering ? 'I already have an account · Sign in' : 'New here? Create profile'}</button><p className="security"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Secure, private access</p></section></main>;
 
@@ -1318,9 +1335,7 @@ export default function App() {
                                 const nextTP = window.prompt('New Take Profit', position.takeProfit ?? '');
                                 if (nextTP !== null) api.patch(`/positions/${position.id}`, { takeProfit: nextTP === '' ? null : Number(nextTP) }).then(() => void refreshPositions()).catch(() => setPositionsError(true));
                               }} disabled={tpDisabled}>TP</button>
-                              <button className="portal-text-btn portal-text-btn-danger" onClick={() => {
-                                api.post(`/positions/${position.id}/close`, { reason: 'Manual close' }).then(() => void refreshPositions()).catch(() => setPositionsError(true));
-                              }}>Close</button>
+                              <button className="portal-text-btn portal-text-btn-danger" onClick={() => setCloseConfirm({ open: true, position, submitting: false, error: null })}>Close</button>
                             </div>
                           </td>
                         </tr>
@@ -1702,6 +1717,55 @@ export default function App() {
                 <div className="portal-modal-actions">
                   <button className="portal-btn-secondary" onClick={() => setOrderConfirm(prev => ({ ...prev, open: false }))}>Cancel</button>
                   <button className="portal-btn-primary" onClick={confirmOrder} disabled={orderConfirm.submitting || !!orderConfirm.error || !account?.account?.id}>{orderConfirm.submitting ? 'Sending…' : 'Confirm order'}</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+        {closeConfirm.open && closeConfirm.position && (
+          <div className="portal-modal-overlay" onClick={() => { if (!closeConfirm.submitting) setCloseConfirm({ open: false, position: null, submitting: false, error: null }); }}>
+            <div className="portal-modal portal-order-confirm" onClick={(e) => e.stopPropagation()}>
+              <div className="portal-modal-header">
+                <h3>Close position</h3>
+                <button className="portal-modal-close" onClick={() => { if (!closeConfirm.submitting) setCloseConfirm({ open: false, position: null, submitting: false, error: null }); }}>×</button>
+              </div>
+              <div className="portal-modal-body">
+                <div className="portal-order-field"><label>Instrument</label><span>{closeConfirm.position.symbol}</span></div>
+                <div className="portal-order-field"><label>Side</label><span>{closeConfirm.position.side}</span></div>
+                <div className="portal-order-field"><label>Volume</label><span>{closeConfirm.position.volume}</span></div>
+                <div className="portal-order-field"><label>Entry price</label><span>{formatPrice(closeConfirm.position.entryPrice)}</span></div>
+                <div className="portal-order-field"><label>Current price</label><span>{formatPrice(closeConfirm.position.currentPrice)}</span></div>
+                <div className="portal-order-field"><label>Floating P&L</label><span className={Number(closeConfirm.position.pnl) >= 0 ? 'pos' : 'neg'}>{formatMoney(closeConfirm.position.pnl, closeConfirm.position.currency ?? currency)}</span></div>
+                <p className="portal-panel-hint" style={{ margin: 0 }}>The position will be closed at the current market price.</p>
+                {closeConfirm.error && <p className="portal-error">{closeConfirm.error}</p>}
+                <div className="portal-modal-actions">
+                  <button className="portal-btn-secondary" onClick={() => setCloseConfirm({ open: false, position: null, submitting: false, error: null })} disabled={closeConfirm.submitting}>Cancel</button>
+                  <button className="portal-btn-primary" onClick={() => void confirmClosePosition()} disabled={closeConfirm.submitting}>{closeConfirm.submitting ? 'Closing…' : 'Confirm close'}</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+        {closeResult.open && closeResult.position && (
+          <div className="portal-modal-overlay" onClick={() => setCloseResult({ open: false, position: null })}>
+            <div className="portal-modal portal-order-confirm" onClick={(e) => e.stopPropagation()}>
+              <div className="portal-modal-header">
+                <h3>Position closed</h3>
+                <button className="portal-modal-close" onClick={() => setCloseResult({ open: false, position: null })}>×</button>
+              </div>
+              <div className="portal-modal-body">
+                <div className="portal-order-field"><label>Instrument</label><span>{closeResult.position.symbol}</span></div>
+                <div className="portal-order-field"><label>Side</label><span>{closeResult.position.side}</span></div>
+                <div className="portal-order-field"><label>Volume</label><span>{closeResult.position.volume}</span></div>
+                <div className="portal-order-field"><label>Entry price</label><span>{formatPrice(closeResult.position.entryPrice)}</span></div>
+                <div className="portal-order-field"><label>Close price</label><span>{formatPrice((closeResult.position as any).closingPrice ?? (closeResult.position as any).closePrice ?? closeResult.position.currentPrice)}</span></div>
+                <div className="portal-order-field"><label>Closed at</label><span>{closeResult.position.closedAt ? new Date(closeResult.position.closedAt).toLocaleString('en-US') : '—'}</span></div>
+                <div className="portal-order-field"><label>Close reason</label><span>{(closeResult.position as any).closingReason ?? (closeResult.position as any).closeReason ?? 'Manual close'}</span></div>
+                <div className="portal-order-summary">
+                  <div className="portal-summary-row"><span>Realized P&L</span><strong className={Number((closeResult.position as any).realizedPnl ?? closeResult.position.pnl) >= 0 ? 'pos' : 'neg'}>{formatMoney((closeResult.position as any).realizedPnl ?? closeResult.position.pnl, closeResult.position.currency ?? currency)}</strong></div>
+                </div>
+                <div className="portal-modal-actions">
+                  <button className="portal-btn-primary" onClick={() => setCloseResult({ open: false, position: null })}>Done</button>
                 </div>
               </div>
             </div>

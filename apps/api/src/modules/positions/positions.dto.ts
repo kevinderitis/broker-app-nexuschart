@@ -31,6 +31,10 @@ export class UpdatePositionDto {
   @IsOptional() @Type(() => Number) @IsNumber(DECIMAL) @Min(0.00000001) volume?: number;
   @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(1) @Max(1000) leverage?: number;
   @IsOptional() @Type(() => Number) @IsNumber(DECIMAL) @Min(0.00000001) currentPrice?: number;
+  @IsOptional() @Type(() => Number) @IsNumber(DECIMAL) @Min(0.00000001) entryPrice?: number;
+  @IsOptional() @IsISO8601() entryAt?: string;
+  @IsOptional() @IsISO8601() closedAt?: string;
+  @IsOptional() @Type(() => Number) @IsNumber(DECIMAL) realizedPnl?: number;
   @IsOptional() @Transform(({ value }) => value === null ? null : Number(value)) @IsNumber(DECIMAL) @Min(0.00000001) stopLoss?: number | null;
   @IsOptional() @Transform(({ value }) => value === null ? null : Number(value)) @IsNumber(DECIMAL) @Min(0.00000001) takeProfit?: number | null;
 }

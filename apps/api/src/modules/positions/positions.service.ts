@@ -146,11 +146,14 @@ export class PositionsService implements OnModuleInit, OnModuleDestroy {
 
   async update(id: string, dto: UpdatePositionDto, actor: AuditActor) {
     this.ensureId(id); const current = await this.positions.findOne({ _id: id, ...demoScope(actor) }).lean(); if (!current) throw new NotFoundException('Position not found');
-    if (current.status !== 'OPEN' && current.status !== 'PARTIALLY_CLOSED') throw new UnprocessableEntityException('Only open positions can be modified');
+    const managerAdminEdit = actor.role === Role.MANAGER && (dto.entryAt !== undefined || dto.entryPrice !== undefined || dto.closedAt !== undefined || dto.realizedPnl !== undefined);
+    if (current.status !== 'OPEN' && current.status !== 'PARTIALLY_CLOSED' && !managerAdminEdit) throw new UnprocessableEntityException('Only open positions can be modified');
+    if (current.status === 'CLOSED' && !managerAdminEdit) throw new UnprocessableEntityException('Closed positions cannot be modified');
     await this.assertCustomerScope(String(current.customerId), actor);
     const isCustomer = actor.role === Role.CUSTOMER;
-    if (isCustomer && (dto.currentPrice !== undefined || dto.volume !== undefined || dto.leverage !== undefined)) throw new ForbiddenException('A customer can only modify Stop Loss and Take Profit');
+    if (isCustomer && (dto.currentPrice !== undefined || dto.volume !== undefined || dto.leverage !== undefined || dto.entryPrice !== undefined || dto.entryAt !== undefined || dto.closedAt !== undefined || dto.realizedPnl !== undefined)) throw new ForbiddenException('A customer can only modify Stop Loss and Take Profit');
     if (dto.currentPrice !== undefined && actor.role !== Role.MANAGER) throw new ForbiddenException('Only an administrator can adjust the reference price');
+    if ((dto.entryPrice !== undefined || dto.entryAt !== undefined || dto.closedAt !== undefined || dto.realizedPnl !== undefined) && actor.role !== Role.MANAGER) throw new ForbiddenException('Only an administrator can edit these fields');
     // (never allow a customer to alter currentPrice)
 
     // Revalidate limits.
@@ -163,9 +166,19 @@ export class PositionsService implements OnModuleInit, OnModuleDestroy {
     if (current.side === 'LONG' && ((nextStop !== undefined && nextStop >= reference) || (nextTake !== undefined && nextTake <= reference))) throw new UnprocessableEntityException('Stop Loss and Take Profit are not valid for LONG');
     if (current.side === 'SHORT' && ((nextStop !== undefined && nextStop <= reference) || (nextTake !== undefined && nextTake >= reference))) throw new UnprocessableEntityException('Stop Loss and Take Profit are not valid for SHORT');
 
-    const result = await this.audited(actor, 'position.update', 'position', id, { currentPrice: dto.currentPrice ?? null, volume: dto.volume ?? null, leverage: dto.leverage ?? null, stopLoss: dto.stopLoss === undefined ? 'unchanged' : dto.stopLoss, takeProfit: dto.takeProfit === undefined ? 'unchanged' : dto.takeProfit }, async () => {
-      const update: Record<string, unknown> = {}; if (dto.currentPrice !== undefined) update.currentPrice = String(dto.currentPrice); if (dto.volume !== undefined) update.volume = String(dto.volume); if (dto.leverage !== undefined) update.leverage = String(dto.leverage); if (dto.stopLoss !== undefined) update.stopLoss = dto.stopLoss === null ? null : String(dto.stopLoss); if (dto.takeProfit !== undefined) update.takeProfit = dto.takeProfit === null ? null : String(dto.takeProfit);
-      const position = await this.positions.findOneAndUpdate({ _id: id, status: { $in: ['OPEN', 'PARTIALLY_CLOSED'] }, ...demoScope(actor) }, { $set: update }, { returnDocument: 'after', runValidators: true }).lean(); if (!position) throw new NotFoundException('Position not found'); return this.view(position as Record<string, any>);
+    const result = await this.audited(actor, 'position.update', 'position', id, { currentPrice: dto.currentPrice ?? null, volume: dto.volume ?? null, leverage: dto.leverage ?? null, entryPrice: dto.entryPrice ?? null, entryAt: dto.entryAt ?? null, closedAt: dto.closedAt ?? null, realizedPnl: dto.realizedPnl ?? null, stopLoss: dto.stopLoss === undefined ? 'unchanged' : dto.stopLoss, takeProfit: dto.takeProfit === undefined ? 'unchanged' : dto.takeProfit }, async () => {
+      const update: Record<string, unknown> = {};
+      if (dto.currentPrice !== undefined) update.currentPrice = String(dto.currentPrice);
+      if (dto.entryPrice !== undefined) update.entryPrice = String(dto.entryPrice);
+      if (dto.entryAt !== undefined) { const d = new Date(dto.entryAt); if (Number.isNaN(d.getTime())) throw new UnprocessableEntityException('Invalid entryAt'); update.entryAt = d; update.createdAt = d; }
+      if (dto.closedAt !== undefined) { const d = new Date(dto.closedAt); if (Number.isNaN(d.getTime())) throw new UnprocessableEntityException('Invalid closedAt'); update.closedAt = d; update.closingAt = d; update.closeAt = d; }
+      if (dto.realizedPnl !== undefined) update.realizedPnl = Types.Decimal128.fromString(String(dto.realizedPnl));
+      if (dto.volume !== undefined) update.volume = String(dto.volume);
+      if (dto.leverage !== undefined) update.leverage = String(dto.leverage);
+      if (dto.stopLoss !== undefined) update.stopLoss = dto.stopLoss === null ? null : String(dto.stopLoss);
+      if (dto.takeProfit !== undefined) update.takeProfit = dto.takeProfit === null ? null : String(dto.takeProfit);
+      const statusFilter: any = (current.status === 'CLOSED' || current.status === 'CANCELLED' || current.status === 'REJECTED') ? { status: current.status } : { status: { $in: ['OPEN', 'PARTIALLY_CLOSED'] } };
+      const position = await this.positions.findOneAndUpdate({ _id: id, ...statusFilter, ...demoScope(actor) } as any, { $set: update }, { returnDocument: 'after', runValidators: true }).lean(); if (!position) throw new NotFoundException('Position not found'); return this.view(position as Record<string, any>);
     });
     const demoId = demoSessionIdOf(actor); await this.recalcPosition(id, demoId); await this.recalcAccount(current.accountId, demoId);
     const refreshed = await this.positions.findOne({ _id: id, ...demoIdScope(demoId) }).populate('accountId', 'accountNumber currency').populate('customerId', 'email firstName lastName').lean(); this.emitPosition(refreshed as Record<string, any>);

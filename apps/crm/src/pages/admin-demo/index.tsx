@@ -104,6 +104,7 @@ export default function AdminDemoPage() {
     try {
       setBusy(demoId + ':delete');
       await api.delete(`/demo/admin/sessions/${demoId}`);
+      setDemos((prev) => prev.filter((d) => d.id !== demoId));
       if (selectedId === demoId) setSelectedId(null);
       await load();
     } catch (e: any) { setError(e?.response?.data?.message || 'Could not delete demo'); }
@@ -216,6 +217,7 @@ export default function AdminDemoPage() {
             <button className="text-button danger" disabled={busy === selected.id || (selected.status !== 'ACTIVE' && selected.status !== 'PENDING')} onClick={() => void revokeDemo(selected.id)}>Revoke demo</button>
             <button className="text-button danger" disabled={busy === selected.id + ':delete' || selected.status === 'CLEANING'} onClick={() => void deleteDemo(selected.id)}>Delete demo</button>
           </div>
+          {error && <p className="error-message" style={{ margin: 0 }}>{error}</p>}
         </div>
       </Modal>
     )}
