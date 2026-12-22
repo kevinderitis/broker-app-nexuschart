@@ -196,7 +196,14 @@ export class DemoAdminService {
     this.ensureId(id);
     const session = await this.demos.findById(id);
     if (!session) throw new NotFoundException('Demo session not found');
-    if (session.status === 'CLEANED') return this.detailView(session.toObject() as Record<string, any>, actor);
+    if (session.status === 'CLEANED') {
+      await Promise.all([
+        this.accessSessions.deleteMany({ demoSessionId: session._id }),
+        this.links.deleteMany({ demoSessionId: session._id }),
+        this.demos.deleteOne({ _id: session._id }),
+      ]);
+      return { id, deleted: true };
+    }
     const now = new Date();
     const actorId = Types.ObjectId.isValid(actor.sub) ? new Types.ObjectId(actor.sub) : null;
     if (session.status !== 'CLEANING') {
@@ -212,7 +219,16 @@ export class DemoAdminService {
       await this.audit.append({ actor, action: 'demo.delete', resourceType: 'demo_session', resourceId: id, stage: 'SUCCEEDED', details: { name: session.name } });
     }
     await this.cleanup.cleanupNow(session._id as Types.ObjectId);
-    return this.detailView((await this.demos.findById(id).lean()) as Record<string, any>, actor);
+    const cleaned = await this.demos.findById(id).lean();
+    if (cleaned?.status === 'CLEANED') {
+      await Promise.all([
+        this.accessSessions.deleteMany({ demoSessionId: session._id }),
+        this.links.deleteMany({ demoSessionId: session._id }),
+        this.demos.deleteOne({ _id: session._id }),
+      ]);
+      return { id, deleted: true };
+    }
+    return this.detailView((cleaned ?? session.toObject()) as Record<string, any>, actor);
   }
 
   private async detailView(session: Record<string, any>, _actor?: AuditActor) {
