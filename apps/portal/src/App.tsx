@@ -158,7 +158,8 @@ function OpenPositionsPanel({ positions, currency, onViewAll, error = false, lim
 const API_ORIGIN = (import.meta.env.VITE_API_URL ?? import.meta.env.VITE_SOCKET_URL ?? 'https://api-nexus-j6in.onrender.com')
   .replace(/\/api\/v1\/?$/, '')
   .replace(/\/+$/, '');
-const api = axios.create({ baseURL: '/api/v1', withCredentials: true });
+const API_BASE = import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL.replace(/\/+$/, '')}/api/v1` : '/api/v1';
+const api = axios.create({ baseURL: API_BASE, withCredentials: true });
 let accessToken: string | undefined;
 api.interceptors.request.use((request) => { if (accessToken) request.headers.Authorization = `Bearer ${accessToken}`; return request; });
 
