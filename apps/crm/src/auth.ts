@@ -14,7 +14,15 @@ api.interceptors.request.use((request) => {
 });
 api.interceptors.response.use((response) => response, async (error: unknown) => {
   if (!axios.isAxiosError(error) || error.response?.status !== 401 || error.config?.url?.includes('/auth/')) throw error;
-  if (isDemoSession()) throw error;
+  if (isDemoSession()) {
+    const code = (error.response?.data as any)?.code;
+    if (code === 'DEMO_EXPIRED' || code === 'DEMO_REVOKED' || code === 'DEMO_SESSION_INVALID' || code === 'DEMO_DISABLED') {
+      accessToken = undefined;
+      setDemoSession(null);
+      if (window.location.pathname !== '/login') window.location.replace('/login');
+    }
+    throw error;
+  }
   const request = error.config;
   if (!request || request.headers['x-auth-retry']) throw error;
   request.headers['x-auth-retry'] = 'true';

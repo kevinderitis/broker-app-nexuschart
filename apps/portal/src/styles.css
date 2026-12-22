@@ -575,7 +575,7 @@ aside.portal-sidebar.collapsed ~ .portal-main .portal-notif-panel.left { left: 7
   .portal-nav { height: auto !important; display: grid !important; gap: 5px !important; overflow: visible !important; }
   .portal-nav-item { width: 100% !important; height: 42px !important; flex: none !important; flex-direction: row !important; justify-content: flex-start !important; padding: 0 12px !important; }
   .portal-sidebar.collapsed .portal-nav-item { justify-content: flex-start !important; padding: 0 12px !important; }
-  .portal-content { padding-bottom: 24px !important; }
+  .portal-content { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
   .portal-main { padding-bottom: 0 !important; }
 }
 
@@ -594,7 +594,7 @@ aside.portal-sidebar.collapsed ~ .portal-main .portal-notif-panel.left { left: 7
     overflow-x: hidden !important;
     -webkit-overflow-scrolling: touch !important;
     overscroll-behavior: contain !important;
-    scroll-padding-bottom: 24px !important;
+    scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important;
     box-sizing: border-box !important;
   }
   .portal-market-section { height: auto !important; min-height: 100% !important; max-height: none !important; overflow: visible !important; }

@@ -416,13 +416,19 @@ export default function App() {
     if (demo?.token) {
       setAccessToken(demo.token);
       try {
+        await api.get('/demo/access/status');
         const payload = JSON.parse(atob(demo.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
         const role = (demo.role || payload?.role || 'MANAGER') as Role;
         const email = demo.email || payload?.email || `demo@${String(demo.demoSessionId).slice(-6)}.local`;
         if (payload?.sub) {
           return { id: String(payload.sub), email, role, permissions: [] } as SessionUser;
         }
-      } catch { /* fall through to normal refresh */ }
+      } catch {
+        clearAccessToken();
+        localStorage.removeItem('nexus_demo');
+        localStorage.removeItem('nexus_demo_meta');
+        return null;
+      }
     }
     try { const user = (await refresh()).user; if (user.role === 'CUSTOMER') { clearAccessToken(); return null; } return user; } catch { return null; }
   }, staleTime: Infinity, retry: false });

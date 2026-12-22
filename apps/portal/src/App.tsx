@@ -162,6 +162,18 @@ const API_BASE = import.meta.env.DEV ? '/api/v1' : `${API_ORIGIN.replace(/\/+$/,
 const api = axios.create({ baseURL: API_BASE, withCredentials: true });
 let accessToken: string | undefined;
 api.interceptors.request.use((request) => { if (accessToken) request.headers.Authorization = `Bearer ${accessToken}`; return request; });
+api.interceptors.response.use((response) => response, (error: unknown) => {
+  if (axios.isAxiosError(error) && error.response?.status === 401) {
+    const code = (error.response.data as any)?.code;
+    if (code === 'DEMO_EXPIRED' || code === 'DEMO_REVOKED' || code === 'DEMO_SESSION_INVALID' || code === 'DEMO_DISABLED') {
+      accessToken = undefined;
+      try { localStorage.removeItem('nexus_demo_portal'); } catch {}
+      if (window.location.pathname !== '/') window.location.replace('/');
+      else window.location.reload();
+    }
+  }
+  return Promise.reject(error);
+});
 
 function readStoredImpersonation(): { token: string; context: ImpersonationContext } | null {
   try { const raw = sessionStorage.getItem(IMPERSONATION_KEY); return raw ? JSON.parse(raw) : null; } catch { return null; }
@@ -418,13 +430,20 @@ export default function App() {
     const storedDemo = readStoredDemo();
     if (storedDemo?.token) {
       accessToken = storedDemo.token;
-      try {
-        const payload = JSON.parse(atob(storedDemo.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-        setUser({ id: String(payload?.sub || 'demo'), email: 'demo.customer@nexuschart.local', role: 'CUSTOMER' });
-      } catch {
-        setUser({ id: 'demo', email: 'demo.customer@nexuschart.local', role: 'CUSTOMER' });
-      }
-      finish();
+      api.get('/demo/access/status').then(() => {
+        if (cancelled) return;
+        try {
+          const payload = JSON.parse(atob(storedDemo.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+          setUser({ id: String(payload?.sub || 'demo'), email: 'demo.customer@nexuschart.local', role: 'CUSTOMER' });
+        } catch {
+          setUser({ id: 'demo', email: 'demo.customer@nexuschart.local', role: 'CUSTOMER' });
+        }
+      }).catch(() => {
+        if (cancelled) return;
+        accessToken = undefined;
+        storeDemo(null);
+        setUser(null);
+      }).finally(finish);
       return () => { cancelled = true; };
     }
 
