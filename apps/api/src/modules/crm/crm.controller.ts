@@ -1,12 +1,13 @@
 import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
-import { CurrentUser, JwtAuthGuard, TokenClaims } from '../auth/jwt-auth.guard';
+import { CurrentUser, TokenClaims } from '../auth/jwt-auth.guard';
+import { SessionAuthGuard } from '../auth/session-auth.guard';
 import { RequireRoles, RolesGuard } from '../auth/roles.guard';
 import { Role } from '../auth/roles';
 import { CreateCustomerNoteDto, CustomerNoteQueryDto } from './crm.dto';
 import { CrmService } from './crm.service';
 
 @Controller('customers')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(SessionAuthGuard, RolesGuard)
 @RequireRoles(Role.MANAGER, Role.TEAM_LEADER, Role.OPERATOR)
 export class CrmController {
   constructor(private readonly crm: CrmService) {}

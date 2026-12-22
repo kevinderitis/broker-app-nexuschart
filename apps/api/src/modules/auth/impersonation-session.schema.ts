@@ -8,6 +8,7 @@ export type ImpersonationEndReason = 'MANUAL' | 'REVOKED' | 'EXPIRED' | 'SESSION
 @Schema({ timestamps: true, collection: 'impersonation_sessions' })
 export class ImpersonationSession {
   @Prop({ type: Types.ObjectId, required: true, ref: 'User', index: true }) adminId!: Types.ObjectId;
+  @Prop({ type: Types.ObjectId, ref: 'DemoSession', default: null, index: true }) demoSessionId?: Types.ObjectId | null;
   @Prop({ type: Types.ObjectId, required: true, ref: 'User', index: true }) customerId!: Types.ObjectId;
 
   // Required, traceable reason.

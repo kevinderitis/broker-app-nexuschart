@@ -18,5 +18,6 @@ import { AuthModule } from '../auth/auth.module';
   ])],
   controllers: [AccountManagementController],
   providers: [AccountManagementService],
+  exports: [AccountManagementService],
 })
 export class AccountManagementModule {}

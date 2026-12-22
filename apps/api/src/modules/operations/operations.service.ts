@@ -8,6 +8,7 @@ import { Team } from '../leads/team.schema';
 import { Position } from '../positions/position.schema';
 import { RiskAlert, RiskSnapshot } from '../risk/risk.schema';
 import { LedgerEntry } from '../ledger/ledger-entry.schema';
+import { demoScope, type DemoScopedActor } from '../demo-environments/demo-scope';
 
 @Injectable()
 export class OperationsService {
@@ -21,29 +22,29 @@ export class OperationsService {
     @InjectModel(LedgerEntry.name) private readonly ledger: Model<LedgerEntry>,
   ) {}
 
-  async summary(actor: { sub: string; role: Role }) {
+  async summary(actor: { sub: string; role: Role } & DemoScopedActor) {
     const customerIds = await this.visibleCustomers(actor);
-    const accountFilter: Record<string, unknown> = {};
+    const accountFilter: Record<string, unknown> = { ...demoScope(actor) };
     if (customerIds) accountFilter.userId = { $in: customerIds };
 
     const accounts = await this.accounts.find(accountFilter).select('_id userId balance status accountNumber currency').lean();
     const accountIds = accounts.map((account) => account._id);
 
     const [openPositions, closedPositions, riskSnapshots, recentAlerts, recentEntries] = await Promise.all([
-      this.positions.countDocuments({ accountId: { $in: accountIds }, status: 'OPEN' }),
-      this.positions.countDocuments({ accountId: { $in: accountIds }, status: 'CLOSED' }),
-      this.snapshots.find({ accountId: { $in: accountIds } }).lean(),
-      this.alerts.find({ accountId: { $in: accountIds } }).populate('accountId', 'accountNumber currency').populate('customerId', 'email firstName lastName').sort({ occurredAt: -1 }).limit(8).lean(),
-      this.ledger.find({ accountId: { $in: accountIds } }).sort({ createdAt: -1 }).limit(10).lean(),
+      this.positions.countDocuments({ accountId: { $in: accountIds }, status: 'OPEN', ...demoScope(actor) }),
+      this.positions.countDocuments({ accountId: { $in: accountIds }, status: 'CLOSED', ...demoScope(actor) }),
+      this.snapshots.find({ accountId: { $in: accountIds }, ...demoScope(actor) }).lean(),
+      this.alerts.find({ accountId: { $in: accountIds }, ...demoScope(actor) }).populate('accountId', 'accountNumber currency').populate('customerId', 'email firstName lastName').sort({ occurredAt: -1 }).limit(8).lean(),
+      this.ledger.find({ accountId: { $in: accountIds }, ...demoScope(actor) }).sort({ createdAt: -1 }).limit(10).lean(),
     ]);
 
-    const customers = customerIds ? customerIds.length : await this.users.countDocuments({ role: Role.CUSTOMER });
+    const customers = customerIds ? customerIds.length : await this.users.countDocuments({ role: Role.CUSTOMER, ...demoScope(actor) });
     const activeCustomers = customerIds
-      ? await this.users.countDocuments({ _id: { $in: customerIds }, status: 'ACTIVE' })
-      : await this.users.countDocuments({ role: Role.CUSTOMER, status: 'ACTIVE' });
+      ? await this.users.countDocuments({ _id: { $in: customerIds }, status: 'ACTIVE', ...demoScope(actor) })
+      : await this.users.countDocuments({ role: Role.CUSTOMER, status: 'ACTIVE', ...demoScope(actor) });
     const suspendedCustomers = customerIds
-      ? await this.users.countDocuments({ _id: { $in: customerIds }, status: 'SUSPENDED' })
-      : await this.users.countDocuments({ role: Role.CUSTOMER, status: 'SUSPENDED' });
+      ? await this.users.countDocuments({ _id: { $in: customerIds }, status: 'SUSPENDED', ...demoScope(actor) })
+      : await this.users.countDocuments({ role: Role.CUSTOMER, status: 'SUSPENDED', ...demoScope(actor) });
 
     const totalBalance = accounts.reduce((sum, account) => sum + Number(account.balance?.toString?.() ?? 0), 0);
     const activeAccounts = accounts.filter((account) => account.status === 'ACTIVE').length;
@@ -79,12 +80,12 @@ export class OperationsService {
     };
   }
 
-  private async visibleCustomers(actor: { sub: string; role: Role }): Promise<Types.ObjectId[] | null> {
+  private async visibleCustomers(actor: { sub: string; role: Role } & DemoScopedActor): Promise<Types.ObjectId[] | null> {
     if (actor.role === Role.MANAGER) return null;
     if (actor.role === Role.OPERATOR) {
-      return (await this.users.find({ role: Role.CUSTOMER, ownerId: new Types.ObjectId(actor.sub) }).select('_id').lean()).map((row) => row._id);
+      return (await this.users.find({ role: Role.CUSTOMER, ownerId: new Types.ObjectId(actor.sub), ...demoScope(actor) }).select('_id').lean()).map((row) => row._id);
     }
-    const teamIds = (await this.teams.find({ leaderId: new Types.ObjectId(actor.sub), active: true }).select('_id').lean()).map((team) => team._id);
-    return (await this.users.find({ role: Role.CUSTOMER, teamId: { $in: teamIds } }).select('_id').lean()).map((row) => row._id);
+    const teamIds = (await this.teams.find({ leaderId: new Types.ObjectId(actor.sub), active: true, ...demoScope(actor) }).select('_id').lean()).map((team) => team._id);
+    return (await this.users.find({ role: Role.CUSTOMER, teamId: { $in: teamIds }, ...demoScope(actor) }).select('_id').lean()).map((row) => row._id);
   }
 }

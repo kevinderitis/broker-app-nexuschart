@@ -1,10 +1,11 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument } from 'mongoose';
+import { HydratedDocument, Types } from 'mongoose';
 
 export type PromoBannerDocument = HydratedDocument<PromoBanner>;
 
 @Schema({ timestamps: true, collection: 'promo_banners' })
 export class PromoBanner {
+  @Prop({ type: Types.ObjectId, ref: 'DemoSession', default: null, index: true }) demoSessionId?: Types.ObjectId | null;
   @Prop({ required: true, trim: true, maxlength: 80 }) title!: string;
   @Prop({ trim: true, maxlength: 160, default: '' }) subtitle!: string;
   @Prop({ trim: true, maxlength: 40, default: '' }) eyebrow!: string;

@@ -6,6 +6,7 @@ export type LedgerEntryDocument = HydratedDocument<LedgerEntry>;
 @Schema({ timestamps: { createdAt: true, updatedAt: false }, collection: 'ledger_entries', versionKey: false })
 export class LedgerEntry {
   @Prop({ type: Types.ObjectId, required: true, immutable: true, index: true, ref: 'Account' }) accountId!: Types.ObjectId;
+  @Prop({ type: Types.ObjectId, ref: 'DemoSession', default: null, immutable: true, index: true }) demoSessionId?: Types.ObjectId | null;
   @Prop({ required: true, immutable: true }) accountNumber!: string;
   @Prop({ required: true, immutable: true, enum: ['DEPOSIT', 'WITHDRAWAL', 'CORRECTION', 'REALIZED_PNL'], index: true }) type!: string;
   @Prop({ required: true, immutable: true, enum: ['CREDIT', 'DEBIT'] }) direction!: string;

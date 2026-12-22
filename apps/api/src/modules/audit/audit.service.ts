@@ -3,9 +3,10 @@ import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
 import { Role } from '../auth/roles';
 import { ImpersonationClaims } from '../auth/impersonation.types';
+import { demoScope, demoSessionIdOf, type DemoScopedActor } from '../demo-environments/demo-scope';
 import { AuditEvent } from './audit-event.schema';
 
-export interface AuditActor { sub: string; role: Role; imp?: ImpersonationClaims; }
+export interface AuditActor extends DemoScopedActor { sub: string; role: Role; imp?: ImpersonationClaims; }
 export interface AuditEntry { actor: AuditActor; action: string; resourceType: string; resourceId: string; stage: 'REQUESTED' | 'SUCCEEDED' | 'FAILED'; correlationId?: string; details?: Record<string, unknown>; }
 
 export interface ImpersonationActionSummary { count: number; lastActionAt?: Date; }
@@ -14,8 +15,9 @@ export interface ImpersonationActionSummary { count: number; lastActionAt?: Date
 export class AuditService {
   constructor(@InjectModel(AuditEvent.name) private readonly events: Model<AuditEvent>) {}
 
-  async listForCustomer(customerId: string, accountId: string) {
+  async listForCustomer(customerId: string, accountId: string, actor?: DemoScopedActor) {
     const events = await this.events.find({
+      ...demoScope(actor),
       stage: 'SUCCEEDED',
       $or: [
         { resourceType: 'customer', resourceId: customerId },
@@ -49,6 +51,7 @@ export class AuditService {
     }
     const event = {
       actorId,
+      demoSessionId: demoSessionIdOf(entry.actor),
       actorRole,
       action: entry.action,
       resourceType: entry.resourceType,
@@ -62,20 +65,20 @@ export class AuditService {
     return correlationId;
   }
 
-  async impersonationSummary(sessionIds: string[]): Promise<Map<string, ImpersonationActionSummary>> {
+  async impersonationSummary(sessionIds: string[], actor?: DemoScopedActor): Promise<Map<string, ImpersonationActionSummary>> {
     const map = new Map<string, ImpersonationActionSummary>();
     const ids = sessionIds.filter(Boolean);
     if (!ids.length) return map;
     const rows = await this.events.aggregate<{ _id: string; count: number; lastActionAt?: Date }>([
-      { $match: { stage: 'SUCCEEDED', 'details.impersonationSessionId': { $in: ids } } },
+      { $match: { ...demoScope(actor), stage: 'SUCCEEDED', 'details.impersonationSessionId': { $in: ids } } },
       { $group: { _id: '$details.impersonationSessionId', count: { $sum: 1 }, lastActionAt: { $max: '$occurredAt' } } },
     ]);
     for (const row of rows) map.set(String(row._id), { count: row.count, lastActionAt: row.lastActionAt });
     return map;
   }
 
-  async listImpersonationActions(sessionId: string, limit = 200) {
-    const events = await this.events.find({ stage: 'SUCCEEDED', 'details.impersonationSessionId': sessionId }).sort({ occurredAt: -1 }).limit(limit).lean();
+  async listImpersonationActions(sessionId: string, limit = 200, actor?: DemoScopedActor) {
+    const events = await this.events.find({ ...demoScope(actor), stage: 'SUCCEEDED', 'details.impersonationSessionId': sessionId }).sort({ occurredAt: -1 }).limit(limit).lean();
     return events.map((event) => ({
       id: String(event._id),
       action: event.action,

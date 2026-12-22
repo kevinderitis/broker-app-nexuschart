@@ -1,57 +1,117 @@
 # NEXUSCHART
 
-Internal platform for account management, position simulation and CRM. It is not a broker and does not execute real trades or process payments.
+Internal platform for account management, position simulation and CRM operations. It is not a broker and does not execute real trades or process payments.
 
-## Requirements
+## Demo Environments
+
+A complete system for presenting NexusChart to potential customers without requiring registration or credentials. Each demo environment is isolated, supports multiple concurrent participants, and automatically cleans up its data when expired.
+
+### Quick Start
+
+1. Start the API server: `npm run start:dev -w @nexuschart/api`
+2. Create a demo: `POST /api/v1/demo/sessions` (manager role required)
+3. Access CRM demo: `GET /demo/crm?token={token}`
+4. Access Portal demo: `GET /demo/portal?token={token}`
+5. Admin panel: `GET /admin/demo-sessions`
+
+### Features
+
+- **Multiple participants**: Share CRM or Portal links with many users; each browser gets an independent session
+- **Auto-activation**: Demo starts on first link use; `activatedAt` and `expiresAt` set then
+- **Expiry enforcement**: Backend validates expiry on every request; immediately rejects access when expired
+- **Data isolation**: All records scoped by `demoSessionId`; demos never access real user data
+- **Auto-cleanup**: Scheduled job removes all demo data after expiry/revocation
+- **Two links per demo**: One for CRM manager, one for Portal customer, sharing the same data environment
+
+### API Endpoints
+
+#### Administration (manager role required)
+
+- `POST /api/v1/demo/sessions` — Create a new demo environment
+- `GET /api/v1/demo/sessions` — List all demos
+- `GET /api/v1/demo/sessions/:id` — Get demo detail
+- `PATCH /api/v1/demo/sessions/:id/extend` — Extend demo duration
+- `POST /api/v1/demo/sessions/:id/revoke` — Revoke a demo completely
+- `DELETE /api/v1/demo/sessions/:id` — Request administrative deletion
+- `POST /api/v1/demo/sessions/:id/links/crm/revoke` — Revoke CRM link
+- `POST /api/v1/demo/sessions/:id/links/portal/revoke` — Revoke Portal link
+- `POST /api/v1/demo/sessions/:id/links/crm/rotate` — Regenerate CRM link
+- `POST /api/v1/demo/sessions/:id/links/portal/rotate` — Regenerate Portal link
+
+#### Demo Access
+
+- `POST /api/v1/demo/access/exchange` — Exchange token for a browser session
+- `POST /api/v1/demo/access/logout` — Log out of current demo session
+- `GET /api/v1/demo/access/status` — Check demo status and remaining time
+
+#### Shared Links (no auth required for exchange)
+
+- CRM: `https://crm.nexuschart.com/demo/{token}`
+- Portal: `https://app.nexuschart.com/demo/{token}`
+
+### Architecture
+
+- **DemoSession**: Core entity with status flow `PENDING → ACTIVE → EXPIRED/REVOKED → CLEANING → CLEANED`
+- **DemoLink**: Reusable tokens (hashes only stored); not single-use; each browser gets independent session
+- **DemoAccessSession**: One independent browser/participant session per link exchange; no shared refresh token
+- **Isolation**: Every record scoped by `demoSessionId`; backend validates context, never trusts client-supplied IDs
+- **Cleanup**: Batch-processed, idempotent, resumable; uses atomic locking/heartbeat for concurrent safety
+- **Expiry**: Validated on every backend request; not reliant on JWT expiry, frontend, or MongoDB TTL
+
+### Security
+
+- Demo auth uses a derived HMAC key (`HMAC(JWT_ACCESS_SECRET, 'nexuschart:demo-access:v1')`); real JWT guard rejects demo tokens
+- Tokens: ≥32 bytes entropy; hash stored only; never logged or full-exposed
+- Rate-limited token exchange (30 attempts/min/IP)
+- Per-link revocation blocks new sessions without necessarily killing existing ones
+- Full demo revocation invalidates all sessions
+- Admin routes require real manager authentication (`JwtAuthGuard + RolesGuard + @RequireRoles(MANAGER)`)
+- No refresh token for demo sessions; TTL bounded to remaining demo duration
+
+### Data Isolation
+
+All demo records include `demoSessionId` field. Key entities scoped:
+
+- Users, Accounts, AccountLevels, LedgerEntries, CustomerNotes
+- AuditEvents, Positions, RiskSnapshots, RiskAlerts
+- Notifications, Campaigns, Conversations, Messages
+- PromoBanners, Teams, and other operational entities
+
+Queries always include `...demoScope(actor)` or `demoIdScope(demoId)` to enforce scoping. Real records use `demoSessionId: null` matching.
+
+### Development
 
 - Node.js 22 or later
 - npm 10 or later
-- MongoDB deployed as a Replica Set (a single-node Replica Set is also valid) or MongoDB Atlas
+- MongoDB deployed as Replica Set (single-node Replica Set valid for local dev)
+- Copy `apps/api/.env.example` to `apps/api/.env` and set random secrets
+- Configure `MONGODB_URI` pointing to a Replica Set
+- Run `npm run dev`
+- First manager setup at `http://localhost:5173/setup`
 
-## Development
+### Prior Phases (existing)
 
-1. Copy `apps/api/.env.example` to `apps/api/.env` and set random secrets for `JWT_ACCESS_SECRET` and `INITIAL_MANAGER_SETUP_TOKEN`.
-2. Configure `MONGODB_URI` to point at a Replica Set. The ledger uses MongoDB transactions to update balance, movement and audit atomically; a standalone instance will not work. Local example: `mongodb://127.0.0.1:27017/nexuschart?replicaSet=rs0`. Do not use real credentials in versioned files.
-3. Install dependencies with `npm install`.
-4. Run `npm run dev`.
-5. Open the CRM at `http://localhost:5173/setup` and create the first administrator with the initial token.
-6. Sign in at `http://localhost:5173/login`. The customer portal runs at `http://localhost:5174`.
+The platform already contains: auth, account-management, ledger, crm, leads, positions, risk, audit, communications, notifications, marketing modules. Demo Environments is Phase 11 addition.
 
-Initial setup only works when no user exists. After creating the administrator, remove `INITIAL_MANAGER_SETUP_TOKEN` from the environment. The initial administrator can invite internal members from `POST /api/v1/auth/users`.
+### Criterion of Acceptance
 
-## Initial API
-
-- `GET /api/v1/health`
-- `POST /api/v1/auth/bootstrap` — one-time setup of the first manager
-- `POST /api/v1/auth/login` — access JWT and HttpOnly refresh cookie
-- `POST /api/v1/auth/refresh` — refresh token rotation
-- `POST /api/v1/auth/logout` — refresh token revocation
-- `GET /api/v1/auth/me` — authenticated profile
-- `POST /api/v1/auth/users` — internal invitation, manager only
-- `GET /api/v1/account-levels` — list levels, manager only
-- `POST /api/v1/account-levels` — create level, manager only
-- `PATCH /api/v1/account-levels/:id` and `DELETE /api/v1/account-levels/:id` — edit/delete level, manager only
-- `GET /api/v1/customers` — search and list customers, manager only
-- `POST /api/v1/customers` — create customer with account and level, manager only
-- `GET /api/v1/customers/:id` — view profile with account, manager only
-- `GET /api/v1/customers/:id/notes` and `POST /api/v1/customers/:id/notes` — read/create internal CRM notes, manager only
-- `GET /api/v1/customers/:id/activity` — audited activity timeline for the customer and their account, manager only
-- `PATCH /api/v1/customers/:id/status` — activate/suspend/close customer and account, manager only
-- `PATCH /api/v1/customers/:id/level` — assign level, manager only
-- `PATCH /api/v1/customers/:id/limits` — set individual limits, manager only
-- `GET /api/v1/accounts/me` — view own account only, customer role
-- `GET /api/v1/accounts/me/profile` — view own customer profile, customer role
-- `PATCH /api/v1/accounts/me/profile` — update own name and phone (email is read-only), customer role
-- `PATCH /api/v1/accounts/me/password` — change own password with current password confirmation, customer role
-- `POST /api/v1/accounts/:accountId/deposits` and `/withdrawals` — internal movement, manager only; require `Idempotency-Key`
-- `POST /api/v1/accounts/:accountId/transactions/:entryId/correction` — record immutable compensation, manager only; requires `Idempotency-Key`
-- `GET /api/v1/accounts/:accountId/transactions` and `GET /api/v1/transactions` — account and global history, manager only
-- `GET /api/v1/transactions/me` — own account movements, customer role
-
-The access token is kept in memory in the frontend; it is not persisted to localStorage. The refresh token is sent only through an HttpOnly cookie with `SameSite=Strict`. In production, use HTTPS and set `COOKIE_SECURE=true`, an explicit origin and strong secrets.
-
-## Status
-
-The CRM and portal are independent frontends (`apps/crm` and `apps/portal`) sharing the API and database. Phase 2 adds persisted customer accounts and levels. Phase 3 adds decimal balance, an append-only ledger, movement history and compensating corrections. Every balance change and its audit event commit in the same MongoDB transaction. Administrative actions also write append-only events to `audit_events`.
-
-To onboard customers, sign in as manager, create one or more levels under “Account levels” and then use “Customers”. The customer signs in to the portal with the temporary password set during onboarding.
+1. Admin can create a demo from the CRM
+2. Each demo generates CRM and Portal links
+3. Links share the same data environment
+4. Links are reusable (not single-use)
+5. Multiple participants can enter simultaneously
+6. Each browser has an independent session
+7. Different companies have completely isolated demos
+8. No user/password needed to access a demo
+9. Demo starts counting from first access
+10. Expiration shared between CRM and Portal
+11. Backend blocks access immediately when expired
+12. Admin can extend or revoke demos
+13. All sessions invalidated on revoke or expiry
+14. Scheduler removes all operational data
+15. Cleanup is safe, idempotent, reanudable
+16. No orphan records
+17. Real data and other demos not affected
+18. Only minimal admin metadata retained
+19. Existing tests and auth system continue working
+10. MongoDB Replica Set required for transactions

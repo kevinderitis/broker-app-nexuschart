@@ -7,8 +7,9 @@ import { Role } from './roles';
 import { ImpersonationSession } from './impersonation-session.schema';
 import { ImpersonationClaims } from './impersonation.types';
 import { AuditService } from '../audit/audit.service';
+import type { DemoClaims } from '../demo-environments/demo.types';
 
-export interface TokenClaims { sub: string; role: Role; ver: number; imp?: ImpersonationClaims; }
+export interface TokenClaims { sub: string; role: Role; ver: number; imp?: ImpersonationClaims; demo?: DemoClaims; }
 export const CurrentUser = createParamDecorator((_data: unknown, ctx: ExecutionContext): TokenClaims => ctx.switchToHttp().getRequest().user);
 
 @Injectable()
@@ -26,6 +27,7 @@ export class JwtAuthGuard implements CanActivate {
     if (scheme !== 'Bearer' || !token) throw new UnauthorizedException();
     try {
       const claims = await this.jwt.verifyAsync<TokenClaims>(token);
+      if (claims.demo) throw new UnauthorizedException();
 
       // Target user (impersonated customer or real user) must remain active with the same token version.
       const active = await this.users.exists({ _id: claims.sub, status: 'ACTIVE', role: claims.role, tokenVersion: claims.ver });

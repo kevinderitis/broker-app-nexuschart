@@ -14,6 +14,7 @@ const ConversationEventSchema = SchemaFactory.createForClass(ConversationEvent);
 @Schema({ timestamps: true, collection: 'conversations' })
 export class Conversation {
   @Prop({ type: Types.ObjectId, required: true, index: true, ref: 'User' }) customerId!: Types.ObjectId;
+  @Prop({ type: Types.ObjectId, ref: 'DemoSession', default: null, index: true }) demoSessionId?: Types.ObjectId | null;
   @Prop({ type: Types.ObjectId, ref: 'User', default: null, index: true }) assignedTo?: Types.ObjectId | null;
   @Prop({ required: true, enum: ['OPEN', 'PENDING', 'CLOSED'], default: 'OPEN', index: true }) status!: string;
   @Prop({ trim: true, maxlength: 200, default: '' }) subject!: string;

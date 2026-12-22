@@ -1,12 +1,13 @@
 import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
-import { CurrentUser, JwtAuthGuard, TokenClaims } from '../auth/jwt-auth.guard';
+import { CurrentUser, TokenClaims } from '../auth/jwt-auth.guard';
+import { SessionAuthGuard } from '../auth/session-auth.guard';
 import { RequireRoles, RolesGuard } from '../auth/roles.guard';
 import { Role } from '../auth/roles';
 import { NotificationsService } from './notifications.service';
 import { BroadcastNotificationDto } from './notifications.dto';
 
 @Controller('notifications')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(SessionAuthGuard, RolesGuard)
 export class NotificationsController {
   constructor(private readonly notifications: NotificationsService) {}
 

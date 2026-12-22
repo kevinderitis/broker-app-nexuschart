@@ -22,6 +22,7 @@ export const AccountLimitsSchema = SchemaFactory.createForClass(AccountLimits);
 @Schema({ timestamps: true, collection: 'accounts' })
 export class Account {
   @Prop({ required: true, unique: true, index: true }) accountNumber!: string;
+  @Prop({ type: Types.ObjectId, ref: 'DemoSession', default: null, index: true }) demoSessionId?: Types.ObjectId | null;
   @Prop({ type: Types.ObjectId, required: true, unique: true, index: true, ref: 'User' }) userId!: Types.ObjectId;
   @Prop({ type: Types.ObjectId, ref: 'AccountLevel', default: null, index: true }) levelId?: Types.ObjectId | null;
   @Prop({ required: true, enum: ['ACTIVE', 'SUSPENDED', 'CLOSED'], default: 'ACTIVE', index: true }) status!: string;

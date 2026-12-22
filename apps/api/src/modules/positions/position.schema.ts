@@ -16,6 +16,7 @@ export type ExecutionAttribution = 'CUSTOMER' | 'OPERATOR' | 'TEAM_LEADER' | 'MA
 @Schema({ timestamps: true, collection: 'positions' })
 export class Position {
   @Prop({ type: Types.ObjectId, required: true, index: true, ref: 'Account' }) accountId!: Types.ObjectId;
+  @Prop({ type: Types.ObjectId, ref: 'DemoSession', default: null, index: true }) demoSessionId?: Types.ObjectId | null;
   @Prop({ type: Types.ObjectId, required: true, index: true, ref: 'User' }) customerId!: Types.ObjectId;
 
   // Normalized instrument.

@@ -9,6 +9,7 @@ import { Team } from '../leads/team.schema';
 import { Position } from '../positions/position.schema';
 import { RiskQueryDto } from './risk.dto';
 import { RiskAlert, RiskSnapshot, RiskStatus } from './risk.schema';
+import { demoIdScope, demoScope, type DemoScopedActor } from '../demo-environments/demo-scope';
 
 const DEFAULT_THRESHOLDS = { marginWarningPercent: 150, marginCallPercent: 100, criticalMarginPercent: 50 };
 const SCALE = 100_000_000n;
@@ -55,14 +56,14 @@ export class RiskService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  async listAccounts(query: RiskQueryDto, actor: { sub: string; role: Role }) {
+  async listAccounts(query: RiskQueryDto, actor: { sub: string; role: Role } & DemoScopedActor) {
     const customerIds = await this.visibleCustomers(actor);
-    const filter: Record<string, unknown> = { status: 'ACTIVE' };
+    const filter: Record<string, unknown> = { status: 'ACTIVE', ...demoScope(actor) };
     if (customerIds) filter.userId = { $in: customerIds };
     const accounts = await this.accounts.find(filter).sort({ accountNumber: 1 }).lean();
     const userIds = [...new Set(accounts.map((account) => String(account.userId)))];
     const users = userIds.length
-      ? await this.users.find({ _id: { $in: userIds.map((id) => new Types.ObjectId(id)) } }).select('_id email firstName lastName').lean()
+      ? await this.users.find({ _id: { $in: userIds.map((id) => new Types.ObjectId(id)) }, ...demoScope(actor) }).select('_id email firstName lastName').lean()
       : [];
     const userById = new Map(users.map((user) => [String(user._id), user]));
     const calculated = await Promise.all(accounts.map((account) => this.calculate(account as Record<string, any>)));
@@ -75,16 +76,16 @@ export class RiskService implements OnModuleInit, OnModuleDestroy {
     return { items: filtered.slice(start, start + query.pageSize), page: query.page, pageSize: query.pageSize, total: filtered.length, pages: Math.ceil(filtered.length / query.pageSize) };
   }
 
-  async getOwn(customerId: string) {
-    const account = await this.accounts.findOne({ userId: new Types.ObjectId(customerId) }).lean();
+  async getOwn(customerId: string, actor?: { sub: string; role: Role } & DemoScopedActor) {
+    const account = await this.accounts.findOne({ userId: new Types.ObjectId(customerId), ...demoScope(actor) }).lean();
     if (!account) throw new NotFoundException('No account associated with this customer was found');
     return this.calculate(account as Record<string, any>);
   }
 
-  async listAlerts(query: RiskQueryDto, actor: { sub: string; role: Role }) {
+  async listAlerts(query: RiskQueryDto, actor: { sub: string; role: Role } & DemoScopedActor) {
     await this.listAccounts({ page: 1, pageSize: 100 }, actor);
     const customerIds = await this.visibleCustomers(actor);
-    const filter: Record<string, unknown> = {};
+    const filter: Record<string, unknown> = { ...demoScope(actor) };
     if (customerIds) filter.customerId = { $in: customerIds };
     if (query.status) filter.status = query.status;
     const [rows, total] = await Promise.all([
@@ -94,9 +95,9 @@ export class RiskService implements OnModuleInit, OnModuleDestroy {
     return { items: rows.map((row) => this.alertView(row as Record<string, any>)), page: query.page, pageSize: query.pageSize, total, pages: Math.ceil(total / query.pageSize) };
   }
 
-  async listOwnAlerts(query: RiskQueryDto, customerId: string) {
-    await this.getOwn(customerId);
-    const filter: Record<string, unknown> = { customerId: new Types.ObjectId(customerId) };
+  async listOwnAlerts(query: RiskQueryDto, customerId: string, actor?: { sub: string; role: Role } & DemoScopedActor) {
+    await this.getOwn(customerId, actor);
+    const filter: Record<string, unknown> = { customerId: new Types.ObjectId(customerId), ...demoScope(actor) };
     if (query.status) filter.status = query.status;
     const [rows, total] = await Promise.all([
       this.alerts.find(filter).populate('accountId', 'accountNumber currency').sort({ occurredAt: -1 }).skip((query.page - 1) * query.pageSize).limit(query.pageSize).lean(),
@@ -107,8 +108,8 @@ export class RiskService implements OnModuleInit, OnModuleDestroy {
 
   private async calculate(account: Record<string, any>) {
     const [level, openPositions] = await Promise.all([
-      account.levelId ? this.levels.findById(account.levelId).lean() : Promise.resolve(null),
-      this.positions.find({ accountId: account._id, status: 'OPEN' }).lean(),
+      account.levelId ? this.levels.findOne({ _id: account.levelId, ...demoIdScope(account.demoSessionId ?? null) }).lean() : Promise.resolve(null),
+      this.positions.find({ accountId: account._id, status: 'OPEN', ...demoIdScope(account.demoSessionId ?? null) }).lean(),
     ]);
     let pnl = 0n, usedMargin = 0n;
     for (const position of openPositions as Array<Record<string, any>>) {
@@ -133,7 +134,7 @@ export class RiskService implements OnModuleInit, OnModuleDestroy {
     const status = classify(marginLevelScaled, thresholds);
     const calculatedAt = new Date();
     const metrics: RiskMetrics = { customerId: new Types.ObjectId(account.userId), equity: decimalString(equity), usedMargin: decimalString(usedMargin), freeMargin: decimalString(freeMargin), marginLevelPercent: marginLevelScaled === null ? null : decimalString(marginLevelScaled), calculatedAt };
-    await this.recordTransition(account._id, status, metrics);
+    await this.recordTransition(account._id, status, metrics, account.demoSessionId ?? null);
     return {
       accountId: String(account._id), accountNumber: account.accountNumber, currency: account.currency,
       customer: { id: String(account.userId) }, status, equity: decimalString(equity), balance: account.balance?.toString() ?? '0',
@@ -142,27 +143,28 @@ export class RiskService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  private async recordTransition(accountId: Types.ObjectId, nextStatus: RiskStatus, metrics: RiskMetrics) {
+  private async recordTransition(accountId: Types.ObjectId, nextStatus: RiskStatus, metrics: RiskMetrics, demoSessionId: Types.ObjectId | null) {
+    const scope = { demoSessionId };
     try {
-      await this.snapshots.updateOne({ accountId }, { $setOnInsert: { accountId, customerId: metrics.customerId, status: 'HEALTHY', equity: metrics.equity, usedMargin: metrics.usedMargin, freeMargin: metrics.freeMargin, marginLevelPercent: metrics.marginLevelPercent, calculatedAt: metrics.calculatedAt } }, { upsert: true });
+      await this.snapshots.updateOne({ accountId, ...scope }, { $setOnInsert: { accountId, demoSessionId, customerId: metrics.customerId, status: 'HEALTHY', equity: metrics.equity, usedMargin: metrics.usedMargin, freeMargin: metrics.freeMargin, marginLevelPercent: metrics.marginLevelPercent, calculatedAt: metrics.calculatedAt } }, { upsert: true });
     } catch (error) {
       if ((error as { code?: number }).code !== 11000) throw error;
     }
-    const existing = await this.snapshots.findOne({ accountId }).lean();
+    const existing = await this.snapshots.findOne({ accountId, ...scope }).lean();
     if (!existing) return;
     if (existing.status !== nextStatus) {
-      const transitioned = await this.snapshots.findOneAndUpdate({ accountId, status: existing.status }, { $set: { ...metrics, status: nextStatus } }, { new: true }).lean();
-      if (transitioned) await this.alerts.create({ accountId, customerId: metrics.customerId, previousStatus: existing.status, status: nextStatus, equity: metrics.equity, usedMargin: metrics.usedMargin, freeMargin: metrics.freeMargin, marginLevelPercent: metrics.marginLevelPercent });
+      const transitioned = await this.snapshots.findOneAndUpdate({ accountId, status: existing.status, ...scope }, { $set: { ...metrics, status: nextStatus } }, { returnDocument: 'after' }).lean();
+      if (transitioned) await this.alerts.create({ accountId, demoSessionId, customerId: metrics.customerId, previousStatus: existing.status, status: nextStatus, equity: metrics.equity, usedMargin: metrics.usedMargin, freeMargin: metrics.freeMargin, marginLevelPercent: metrics.marginLevelPercent });
       return;
     }
-    await this.snapshots.updateOne({ accountId, status: existing.status }, { $set: metrics });
+    await this.snapshots.updateOne({ accountId, status: existing.status, ...scope }, { $set: metrics });
   }
 
-  private async visibleCustomers(actor: { sub: string; role: Role }): Promise<Types.ObjectId[] | null> {
+  private async visibleCustomers(actor: { sub: string; role: Role } & DemoScopedActor): Promise<Types.ObjectId[] | null> {
     if (actor.role === Role.MANAGER) return null;
-    if (actor.role === Role.OPERATOR) return (await this.users.find({ role: Role.CUSTOMER, ownerId: new Types.ObjectId(actor.sub) }).select('_id').lean()).map((row) => row._id);
-    const teamIds = (await this.teams.find({ leaderId: new Types.ObjectId(actor.sub), active: true }).select('_id').lean()).map((team) => team._id);
-    return (await this.users.find({ role: Role.CUSTOMER, teamId: { $in: teamIds } }).select('_id').lean()).map((row) => row._id);
+    if (actor.role === Role.OPERATOR) return (await this.users.find({ role: Role.CUSTOMER, ownerId: new Types.ObjectId(actor.sub), ...demoScope(actor) }).select('_id').lean()).map((row) => row._id);
+    const teamIds = (await this.teams.find({ leaderId: new Types.ObjectId(actor.sub), active: true, ...demoScope(actor) }).select('_id').lean()).map((team) => team._id);
+    return (await this.users.find({ role: Role.CUSTOMER, teamId: { $in: teamIds }, ...demoScope(actor) }).select('_id').lean()).map((row) => row._id);
   }
 
   private alertView(row: Record<string, any>) {

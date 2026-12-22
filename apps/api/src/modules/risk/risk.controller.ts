@@ -1,12 +1,13 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
-import { CurrentUser, JwtAuthGuard, TokenClaims } from '../auth/jwt-auth.guard';
+import { CurrentUser, TokenClaims } from '../auth/jwt-auth.guard';
+import { SessionAuthGuard } from '../auth/session-auth.guard';
 import { RequireRoles, RolesGuard } from '../auth/roles.guard';
 import { Role } from '../auth/roles';
 import { RiskQueryDto } from './risk.dto';
 import { RiskService } from './risk.service';
 
 @Controller('risk')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(SessionAuthGuard, RolesGuard)
 export class RiskController {
   constructor(private readonly risk: RiskService) {}
 
@@ -17,8 +18,8 @@ export class RiskController {
   alerts(@Query() query: RiskQueryDto, @CurrentUser() actor: TokenClaims) { return this.risk.listAlerts(query, actor); }
 
   @Get('me') @RequireRoles(Role.CUSTOMER)
-  own(@CurrentUser() actor: TokenClaims) { return this.risk.getOwn(actor.sub); }
+  own(@CurrentUser() actor: TokenClaims) { return this.risk.getOwn(actor.sub, actor); }
 
   @Get('alerts/me') @RequireRoles(Role.CUSTOMER)
-  ownAlerts(@Query() query: RiskQueryDto, @CurrentUser() actor: TokenClaims) { return this.risk.listOwnAlerts(query, actor.sub); }
+  ownAlerts(@Query() query: RiskQueryDto, @CurrentUser() actor: TokenClaims) { return this.risk.listOwnAlerts(query, actor.sub, actor); }
 }

@@ -12,6 +12,8 @@ import { RolesGuard } from './roles.guard';
 import { ImpersonationController, ImpersonationAuthController } from './impersonation.controller';
 import { ImpersonationService } from './impersonation.service';
 import { AuditModule } from '../audit/audit.module';
+import { DemoCoreModule } from '../demo-environments/demo-core.module';
+import { SessionAuthGuard } from './session-auth.guard';
 
 @Module({
   imports: [
@@ -25,9 +27,10 @@ import { AuditModule } from '../audit/audit.module';
     }) }),
     AuditModule,
     ImpersonationSessionModule,
+    DemoCoreModule,
   ],
   controllers: [AuthController, ImpersonationController, ImpersonationAuthController],
-  providers: [AuthService, JwtAuthGuard, RolesGuard, ImpersonationService],
-  exports: [AuthService, JwtAuthGuard, RolesGuard, ImpersonationService, AuditModule],
+  providers: [AuthService, JwtAuthGuard, RolesGuard, SessionAuthGuard, ImpersonationService],
+  exports: [AuthService, JwtAuthGuard, RolesGuard, SessionAuthGuard, ImpersonationService, AuditModule],
 })
 export class AuthModule {}

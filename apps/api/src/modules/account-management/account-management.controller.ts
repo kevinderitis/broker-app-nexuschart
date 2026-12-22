@@ -1,18 +1,19 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
-import { CurrentUser, JwtAuthGuard, TokenClaims } from '../auth/jwt-auth.guard';
+import { CurrentUser, TokenClaims } from '../auth/jwt-auth.guard';
+import { SessionAuthGuard } from '../auth/session-auth.guard';
 import { RequireRoles, RolesGuard } from '../auth/roles.guard';
 import { Role } from '../auth/roles';
 import { AccountManagementService } from './account-management.service';
 import { AccountLimitsDto, AssignLevelDto, ChangeCustomerPasswordDto, ChangeOwnPasswordDto, CreateAccountLevelDto, CreateCustomerAccountDto, CreateCustomerDto, CustomerListQueryDto, UpdateCustomerProfileDto, UpdateCustomerStatusDto, UpdateIndividualLimitsDto, UpdateOwnProfileDto } from './dto';
 
 @Controller()
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(SessionAuthGuard, RolesGuard)
 export class AccountManagementController {
   constructor(private readonly service: AccountManagementService) {}
 
   @Get('account-levels')
   @RequireRoles(Role.MANAGER, Role.TEAM_LEADER)
-  listLevels() { return this.service.listLevels(); }
+  listLevels(@CurrentUser() actor: TokenClaims) { return this.service.listLevels(true, actor); }
 
   @Post('account-levels')
   @RequireRoles(Role.MANAGER)
@@ -64,11 +65,11 @@ export class AccountManagementController {
 
   @Get('accounts/me')
   @RequireRoles(Role.CUSTOMER)
-  ownAccount(@CurrentUser() user: TokenClaims) { return this.service.getOwnAccount(user.sub); }
+  ownAccount(@CurrentUser() user: TokenClaims) { return this.service.getOwnAccount(user.sub, user); }
 
   @Get('accounts/me/profile')
   @RequireRoles(Role.CUSTOMER)
-  ownProfile(@CurrentUser() user: TokenClaims) { return this.service.getOwnProfile(user.sub); }
+  ownProfile(@CurrentUser() user: TokenClaims) { return this.service.getOwnProfile(user.sub, user); }
 
   @Patch('accounts/me/profile')
   @RequireRoles(Role.CUSTOMER)

@@ -18,5 +18,6 @@ import { Team, TeamSchema } from './team.schema';
   ])],
   controllers: [LeadsController],
   providers: [LeadsService],
+  exports: [LeadsService],
 })
 export class LeadsModule {}

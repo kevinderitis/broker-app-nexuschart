@@ -17,5 +17,6 @@ import { PromoBanner, PromoBannerSchema } from './promo-banner.schema';
   ],
   controllers: [MarketingController],
   providers: [MarketingService],
+  exports: [MarketingService],
 })
 export class MarketingModule {}

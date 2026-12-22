@@ -7,6 +7,7 @@ export type UserDocument = HydratedDocument<User>;
 @Schema({ timestamps: true, collection: 'users' })
 export class User {
   @Prop({ required: true, unique: true, lowercase: true, trim: true, index: true }) email!: string;
+  @Prop({ type: Types.ObjectId, ref: 'DemoSession', default: null, index: true }) demoSessionId?: Types.ObjectId | null;
   @Prop({ required: true, select: false }) passwordHash!: string;
   @Prop({ required: true, enum: Role }) role!: Role;
   @Prop({ unique: true, sparse: true, select: false }) bootstrapMarker?: string;

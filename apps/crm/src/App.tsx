@@ -3,7 +3,7 @@ import { Activity, ArrowRight, Bell, BriefcaseBusiness, Building2, ChartNoAxesCo
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { bootstrapManager, clearAccessToken, login, logout, refresh } from './auth';
+import { bootstrapManager, clearAccessToken, getDemoMeta, isDemoSession, login, logout, refresh, setAccessToken } from './auth';
 import type { SessionUser } from './auth';
 import { api } from './auth';
 import Modal from './Modal';
@@ -17,8 +17,9 @@ import RiskPage from './RiskPage';
 import DashboardPage from './DashboardPage';
 import CommunicationsPage from './CommunicationsPage';
 import NotificationsPage from './NotificationsPage';
-import MarketPage from './MarketPage';
 import MarketingPage from './MarketingPage';
+import DemoExchangePage from './pages/demo-exchange';
+import AdminDemoPage from './pages/admin-demo';
 
 function SignIn() {
   const [email, setEmail] = useState('');
@@ -352,12 +353,12 @@ function Dashboard({ user }: { user: SessionUser }) {
     { label: 'Teams', icon: Users, path: '/teams', enabled: manager || user.role === 'TEAM_LEADER' },
     { label: 'Operations', icon: BriefcaseBusiness, path: '/operations', enabled: manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR' },
     { label: 'Risk Management', icon: ShieldCheck, path: '/risk', enabled: manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR' },
-    { label: 'Market', icon: ChartNoAxesCombined, path: '/market', enabled: true },
     { label: 'Account levels', icon: Building2, path: '/account-levels', enabled: manager },
     { label: 'Marketing', icon: Sparkles, path: '/marketing', enabled: manager },
     { label: 'Chat', icon: CircleHelp, path: '/communications', enabled: true },
     { label: 'Campaigns', icon: Megaphone, path: '/notifications/send', enabled: true },
     { label: 'Access', icon: Eye, path: '/access', enabled: manager },
+    { label: 'Demos', icon: Sparkles, path: '/admin/demo-sessions', enabled: manager && !isDemoSession() },
   ];
   const customerProfileId = location.pathname.match(/^\/customers\/([^/]+)$/)?.[1];
   let pageContent;
@@ -366,13 +367,13 @@ function Dashboard({ user }: { user: SessionUser }) {
   else if (location.pathname === '/teams' && (manager || user.role === 'TEAM_LEADER')) pageContent = <LeadsPage role={user.role} section="teams"/>;
   else if (location.pathname === '/operations' && (manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR')) pageContent = <PositionsPage role={user.role}/>;
   else if (location.pathname === '/risk' && (manager || user.role === 'TEAM_LEADER' || user.role === 'OPERATOR')) pageContent = <RiskPage/>;
-  else if (location.pathname === '/market') pageContent = <MarketPage/>;
   else if (location.pathname === '/communications') pageContent = <CommunicationsPage/>;
   else if (location.pathname === '/notifications') pageContent = <DashboardPage/>;
   else if (location.pathname === '/notifications/send') pageContent = <NotificationsPage mode="send"/>;
   else if (location.pathname === '/account-levels' && manager) pageContent = <AccountLevelsPage/>;
   else if (location.pathname === '/marketing' && manager) pageContent = <MarketingPage/>;
   else if (location.pathname === '/access' && manager) pageContent = <ImpersonationPage/>;
+  else if (location.pathname === '/admin/demo-sessions' && manager) pageContent = <AdminDemoPage/>;
   else pageContent = <DashboardPage/>;
   const visibleNavigation = navigation.filter(({ path, enabled }) => Boolean(path && enabled) && path !== '/notifications');
   return <div className="app-shell"><aside className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}><div className="brand-row"><a className="brand" href="/"><span className="brand-mark"><Activity size={18}/></span><span>NEXUS<span className="brand-accent">CHART</span></span></a>{!sidebarCollapsed && <button type="button" className="crm-sidebar-toggle-inline" onClick={() => setSidebarCollapsed((v) => !v)} aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!sidebarCollapsed}>‹</button>}</div>{!sidebarCollapsed && <p className="nav-label">WORKSPACE</p>}{sidebarCollapsed && <button type="button" className="crm-sidebar-toggle-solapa" onClick={() => setSidebarCollapsed((v) => !v)} aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!sidebarCollapsed}>›</button>}<nav>{visibleNavigation.map(({ label, icon: Icon, path }) => { const active = location.pathname === path || (path === '/customers' && Boolean(customerProfileId)); return <Link key={label} to={path!} className={`nav-item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} title={sidebarCollapsed ? label : undefined} data-tooltip={sidebarCollapsed ? label : undefined}><Icon size={17}/>{!sidebarCollapsed && label}</Link>; })}
@@ -413,9 +414,29 @@ export default function App() {
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
   }, []);
-  const session = useQuery({ queryKey: ['session'], queryFn: async () => { try { const user = (await refresh()).user; if (user.role === 'CUSTOMER') { clearAccessToken(); return null; } return user; } catch { return null; } }, staleTime: Infinity, retry: false });
+  const session = useQuery({ queryKey: ['session'], queryFn: async () => {
+    const demo = getDemoMeta();
+    if (demo?.token) {
+      setAccessToken(demo.token);
+      try {
+        const payload = JSON.parse(atob(demo.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+        const role = (demo.role || payload?.role || 'MANAGER') as Role;
+        const email = demo.email || payload?.email || `demo@${String(demo.demoSessionId).slice(-6)}.local`;
+        if (payload?.sub) {
+          return { id: String(payload.sub), email, role, permissions: [] } as SessionUser;
+        }
+      } catch { /* fall through to normal refresh */ }
+    }
+    try { const user = (await refresh()).user; if (user.role === 'CUSTOMER') { clearAccessToken(); return null; } return user; } catch { return null; }
+  }, staleTime: Infinity, retry: false });
   if (isMobile) return <main className="crm-mobile-not-supported"><section><p className="eyebrow">CRM</p><h1>Open the CRM from a PC or tablet</h1><p>This panel is not available on mobile devices. Please sign in from a computer or tablet.</p></section></main>;
   if (session.isLoading) return <div className="loading-screen"><span className="spinner"/>Loading secure session…</div>;
   const user = session.data as SessionUser | null;
-  return <Routes><Route path="/login" element={user ? <Navigate to="/" replace/> : <SignIn/>}/><Route path="/setup" element={user ? <Navigate to="/" replace/> : <Setup/>}/><Route path="/*" element={user ? <Dashboard user={user}/> : <Navigate to="/login" replace/>}/><Route path="*" element={<Navigate to={user ? '/' : '/login'} replace/>}/></Routes>;
+  return <Routes>
+    <Route path="/demo/:token" element={<DemoExchangePage/>}/>
+    <Route path="/login" element={user ? <Navigate to="/" replace/> : <SignIn/>}/>
+    <Route path="/setup" element={user ? <Navigate to="/" replace/> : <Setup/>}/>
+    <Route path="/*" element={user ? <Dashboard user={user}/> : <Navigate to="/login" replace/>}/>
+    <Route path="*" element={<Navigate to={user ? '/' : '/login'} replace/>}/>
+  </Routes>;
 }

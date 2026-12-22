@@ -7,6 +7,7 @@ export type AuditEventDocument = HydratedDocument<AuditEvent>;
 export class AuditEvent {
   occurredAt?: Date;
   @Prop({ type: Types.ObjectId, required: true, immutable: true, index: true }) actorId!: Types.ObjectId;
+  @Prop({ type: Types.ObjectId, ref: 'DemoSession', default: null, immutable: true, index: true }) demoSessionId?: Types.ObjectId | null;
   @Prop({ required: true, immutable: true }) actorRole!: string;
   @Prop({ required: true, immutable: true, index: true }) action!: string;
   @Prop({ required: true, immutable: true, index: true }) resourceType!: string;

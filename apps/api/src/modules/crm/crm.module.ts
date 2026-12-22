@@ -18,5 +18,6 @@ import { Team, TeamSchema } from '../leads/team.schema';
   ])],
   controllers: [CrmController],
   providers: [CrmService],
+  exports: [CrmService],
 })
 export class CrmModule {}

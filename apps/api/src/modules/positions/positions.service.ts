@@ -16,6 +16,8 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { CommunicationsGateway } from '../communications/communications.gateway';
 import { ClosePositionDto, CreatePositionDto, PartialCloseDto, PositionListQueryDto, UpdatePositionDto } from './positions.dto';
 import { Position, PositionCategory, PositionStatus } from './position.schema';
+import { demoIdScope, demoScope, demoSessionIdOf } from '../demo-environments/demo-scope';
+import type { DemoClaims } from '../demo-environments/demo.types';
 
 const SCALE = 100_000_000n;
 const OPEN_STATUSES: PositionStatus[] = ['OPEN', 'PARTIALLY_CLOSED'];
@@ -47,7 +49,7 @@ export class PositionsService implements OnModuleInit, OnModuleDestroy {
   onModuleDestroy() { if (this.monitor) clearInterval(this.monitor); }
 
   async list(query: PositionListQueryDto, actor: AuditActor) {
-    const filter: Record<string, unknown> = {};
+    const filter: Record<string, unknown> = { ...demoScope(actor) };
     if (query.status) filter.status = query.status;
     if (query.symbol?.trim()) filter.symbol = query.symbol.trim().toUpperCase();
     if (query.instrumentId?.trim()) filter.instrumentId = query.instrumentId.trim();
@@ -70,20 +72,21 @@ export class PositionsService implements OnModuleInit, OnModuleDestroy {
     return { ...pageData, items };
   }
 
-  async listForCustomer(query: PositionListQueryDto, customerId: string) {
-    const filter: Record<string, unknown> = { customerId: new Types.ObjectId(customerId), ...(query.status ? { status: query.status } : {}), ...(query.symbol ? { symbol: query.symbol.trim().toUpperCase() } : {}) };
+  async listForCustomer(query: PositionListQueryDto, customerId: string, actor?: AuditActor) {
+    const filter: Record<string, unknown> = { customerId: new Types.ObjectId(customerId), ...demoScope(actor), ...(query.status ? { status: query.status } : {}), ...(query.symbol ? { symbol: query.symbol.trim().toUpperCase() } : {}) };
     const pageData = await this.page(filter, query.page, query.pageSize); return { ...pageData, items: pageData.items.map((i) => this.sanitizeForCustomer(i)) };
   }
 
   async get(id: string, actor: AuditActor) {
-    this.ensureId(id); const position = await this.positions.findById(id).populate('accountId', 'accountNumber currency').populate('customerId', 'email firstName lastName').lean(); if (!position) throw new NotFoundException('Position not found');
+    this.ensureId(id); const position = await this.positions.findOne({ _id: id, ...demoScope(actor) }).populate('accountId', 'accountNumber currency').populate('customerId', 'email firstName lastName').lean(); if (!position) throw new NotFoundException('Position not found');
     await this.assertCustomerScope(String(position.customerId?._id ?? position.customerId), actor); const view = this.view(position as Record<string, any>); return actor.role === Role.CUSTOMER ? this.sanitizeForCustomer(view) : view;
   }
 
   async create(dto: CreatePositionDto, actor: AuditActor) {
-    const account = await this.accounts.findOne({ _id: dto.accountId, status: 'ACTIVE' }).lean(); if (!account) throw new NotFoundException('No active account found');
+    const demoId = demoSessionIdOf(actor);
+    const account = await this.accounts.findOne({ _id: dto.accountId, status: 'ACTIVE', ...demoScope(actor) }).lean(); if (!account) throw new NotFoundException('No active account found');
     await this.assertCustomerScope(String(account.userId), actor);
-    const customer = await this.users.findById(account.userId).lean(); if (!customer) throw new NotFoundException('Customer not found');
+    const customer = await this.users.findOne({ _id: account.userId, ...demoScope(actor) }).lean(); if (!customer) throw new NotFoundException('Customer not found');
     const accountCurrency = (account.currency ?? 'USD').toUpperCase();
 
     // Direction + action.
@@ -101,11 +104,11 @@ export class PositionsService implements OnModuleInit, OnModuleDestroy {
     const entryReference = orderType === 'MARKET' ? Number(marketPrice.price) : Number(triggerPrice); if (!Number.isFinite(entryReference) || entryReference <= 0) throw new UnprocessableEntityException('Invalid reference price');
     // Validate SL/TP against price.
     this.validateProtective(side, entryReference, dto.stopLoss, dto.takeProfit);
-    if (dto.stopLoss !== undefined && !(await this.stopLossAllowed(account))) throw new UnprocessableEntityException('This account does not allow Stop Loss');
+    if (dto.stopLoss !== undefined && !(await this.stopLossAllowed(account, demoId))) throw new UnprocessableEntityException('This account does not allow Stop Loss');
 
     // Existing risk limits.
-    const level = account.levelId ? await this.levels.findById(account.levelId).lean() : null; const limits = account.individualLimits; const volume = dto.volume; const leverage = dto.leverage;
-    const openCount = await this.positions.countDocuments({ accountId: account._id, status: { $in: [...OPEN_STATUSES, 'PENDING'] } }); const maxPositions = limits?.maxOpenPositions ?? level?.limits?.maxOpenPositions;
+    const level = account.levelId ? await this.levels.findOne({ _id: account.levelId, ...demoScope(actor) }).lean() : null; const limits = account.individualLimits; const volume = dto.volume; const leverage = dto.leverage;
+    const openCount = await this.positions.countDocuments({ accountId: account._id, status: { $in: [...OPEN_STATUSES, 'PENDING'] }, ...demoScope(actor) }); const maxPositions = limits?.maxOpenPositions ?? level?.limits?.maxOpenPositions;
     if (maxPositions && openCount >= maxPositions) throw new UnprocessableEntityException('The account reached its open positions limit');
     const maxLeverage = limits?.maxLeverage ?? level?.limits?.maxLeverage; if (maxLeverage && leverage > maxLeverage) throw new UnprocessableEntityException('Leverage exceeds the account individual limit');
     if (volume > Number(limits?.maxPositionVolume?.toString() ?? level?.limits?.maxPositionVolume?.toString() ?? Number.MAX_SAFE_INTEGER)) throw new UnprocessableEntityException('Volume exceeds the configured limit for the account');
@@ -113,36 +116,36 @@ export class PositionsService implements OnModuleInit, OnModuleDestroy {
     // Available margin. `requiredMargin` is calculated using the reference entry price.
     const contractSize = Number(marketPrice.contractSize ?? 1) || 1; const multiplier = Number(marketPrice.multiplier ?? 1) || 1;
     const exposure = volume * contractSize * multiplier * entryReference * Number(conversionRate); const requiredMargin = exposure / leverage;
-    const currentBalance = Number(account.balance.toString()); const currentUsed = await this.accountUsedMargin(account._id); const available = Math.max(0, currentBalance - currentUsed);
+    const currentBalance = Number(account.balance.toString()); const currentUsed = await this.accountUsedMargin(account._id, demoId); const available = Math.max(0, currentBalance - currentUsed);
     if (requiredMargin > available + 1e-8) throw new UnprocessableEntityException('Insufficient margin');
     // Existing loss/drawdown limits.
     await this.checkLossLimits(account as Record<string, any>, level, requiredMargin);
 
     const status: PositionStatus = orderType === 'MARKET' ? 'OPEN' : 'PENDING';
     const marketDataTimestamp = marketPrice.providerTimestamp ? new Date(marketPrice.providerTimestamp) : null; const now = new Date();
-    const attribution = attributionFor(actor.role); const actorId = actor.sub && Types.ObjectId.isValid(actor.sub) ? new Types.ObjectId(actor.sub) : null; const actorName = await this.actorName(actor.sub);
+    const attribution = attributionFor(actor.role); const actorId = actor.sub && Types.ObjectId.isValid(actor.sub) ? new Types.ObjectId(actor.sub) : null; const actorName = await this.actorName(actor.sub, demoId);
     const executionSource = actor.role === Role.CUSTOMER ? 'CUSTOMER_INITIATED' : 'PLATFORM_PROCESSED'; const executionSourceLabel = executionSource === 'CUSTOMER_INITIATED' ? 'Customer Initiated' : 'Platform Processed';
 
     const positionId = new Types.ObjectId();
     const initialPrice = orderType === 'MARKET' ? entryReference : entryReference; // entryPrice is confirmed on activation for pending orders
     const position = await this.audited(actor, 'position.open', 'position', positionId.toHexString(), { accountId: dto.accountId, customerId: String(account.userId), instrumentId, symbol, category, side, openingAction, orderType, volume, leverage, triggerPrice: triggerPrice ?? null, executionSource, executionAttribution: attribution, requiredMargin }, async () => this.positions.create({
-      _id: positionId, accountId: account._id, customerId: account.userId, instrumentId, symbol, category, instrumentName: marketPrice.name ?? dto.instrumentName ?? '', marketDataProvider: marketPrice.provider ?? 'CoinGecko',
+      _id: positionId, accountId: account._id, demoSessionId: demoSessionIdOf(actor), customerId: account.userId, instrumentId, symbol, category, instrumentName: marketPrice.name ?? dto.instrumentName ?? '', marketDataProvider: marketPrice.provider ?? 'CoinGecko',
       side, openingAction, orderType, volume: String(volume), originalVolume: String(volume), leverage: String(leverage), entryPrice: String(initialPrice), currentPrice: String(marketPrice.price ?? initialPrice), entryAt: now, marketDataTimestamp, priceReceivedAt: marketPrice.receivedAt ? new Date(marketPrice.receivedAt) : null, quoteCurrency, contractSize: String(contractSize), multiplier: String(multiplier), conversionRate: String(conversionRate), triggerPrice: triggerPrice == null ? null : String(triggerPrice),
       stopLoss: dto.stopLoss === undefined ? null : String(dto.stopLoss), takeProfit: dto.takeProfit === undefined ? null : String(dto.takeProfit), initialMargin: String(requiredMargin), usedMargin: String(requiredMargin), exposure: String(exposure), unrealizedPnl: '0', realizedPnl: '0', fees: '0', status, closedVolume: '0',
       openedBy: actorId ?? account.userId, openedByRole: actor.role, initiatedBy: actorId, initiatedByRole: attribution, initiatedByName: actorName, executionSource, executionAttribution: attribution, executionSourceLabel,
     }) as Promise<import('./position.schema').PositionDocument>);
 
     // Recompute current price/pnl/margin + emit + persist + activate if already triggerable + risk recalc.
-    await this.recalcPosition(position._id); await this.recalcAccount(account._id);
-    const refreshed = await this.positions.findById(position._id).lean();
+    await this.recalcPosition(position._id, demoId); await this.recalcAccount(account._id, demoId);
+    const refreshed = await this.positions.findOne({ _id: position._id, ...demoIdScope(demoId) }).lean();
     if (status === 'PENDING') await this.tryActivatePending(refreshed as Record<string, any>);
     await this.notifyCustomer(account.userId, `order.${orderType.toLowerCase()}`, `${symbol}: ${orderType} order`, orderType === 'MARKET' ? `A ${side} position was opened.` : `${orderType} order recorded as pending.`, 'ORDER');
     await this.notifyCrm(account.userId, `position.opened`, `${symbol} opened`, `${orderType} ${side} order initiated by ${executionSourceLabel}.`);
-    const final = await this.positions.findById(position._id).populate('accountId', 'accountNumber currency').populate('customerId', 'email firstName lastName').lean(); return this.view(final as Record<string, any>);
+    const final = await this.positions.findOne({ _id: position._id, ...demoIdScope(demoId) }).populate('accountId', 'accountNumber currency').populate('customerId', 'email firstName lastName').lean(); return this.view(final as Record<string, any>);
   }
 
   async update(id: string, dto: UpdatePositionDto, actor: AuditActor) {
-    this.ensureId(id); const current = await this.positions.findById(id).lean(); if (!current) throw new NotFoundException('Position not found');
+    this.ensureId(id); const current = await this.positions.findOne({ _id: id, ...demoScope(actor) }).lean(); if (!current) throw new NotFoundException('Position not found');
     if (current.status !== 'OPEN' && current.status !== 'PARTIALLY_CLOSED') throw new UnprocessableEntityException('Only open positions can be modified');
     await this.assertCustomerScope(String(current.customerId), actor);
     const isCustomer = actor.role === Role.CUSTOMER;
@@ -151,8 +154,8 @@ export class PositionsService implements OnModuleInit, OnModuleDestroy {
     // (never allow a customer to alter currentPrice)
 
     // Revalidate limits.
-    if (dto.volume !== undefined || dto.leverage !== undefined) { const account = await this.accounts.findById(current.accountId).lean(); const level = account?.levelId ? await this.levels.findById(account.levelId).lean() : null; const maxVolume = account?.individualLimits?.maxPositionVolume?.toString() ?? level?.limits?.maxPositionVolume?.toString(); const maxLeverage = account?.individualLimits?.maxLeverage ?? level?.limits?.maxLeverage; if (dto.volume !== undefined && maxVolume && dto.volume > Number(maxVolume)) throw new UnprocessableEntityException('Volume exceeds the configured limit for the account'); if (dto.leverage !== undefined && maxLeverage && dto.leverage > maxLeverage) throw new UnprocessableEntityException('Leverage exceeds the configured limit for the account'); }
-    if (dto.stopLoss != null && !(await this.stopLossAllowed(current.accountId.toHexString()))) throw new UnprocessableEntityException('This account does not allow Stop Loss');
+    if (dto.volume !== undefined || dto.leverage !== undefined) { const account = await this.accounts.findOne({ _id: current.accountId, ...demoScope(actor) }).lean(); const level = account?.levelId ? await this.levels.findOne({ _id: account.levelId, ...demoScope(actor) }).lean() : null; const maxVolume = account?.individualLimits?.maxPositionVolume?.toString() ?? level?.limits?.maxPositionVolume?.toString(); const maxLeverage = account?.individualLimits?.maxLeverage ?? level?.limits?.maxLeverage; if (dto.volume !== undefined && maxVolume && dto.volume > Number(maxVolume)) throw new UnprocessableEntityException('Volume exceeds the configured limit for the account'); if (dto.leverage !== undefined && maxLeverage && dto.leverage > maxLeverage) throw new UnprocessableEntityException('Leverage exceeds the configured limit for the account'); }
+    if (dto.stopLoss != null && !(await this.stopLossAllowed(current.accountId.toHexString(), demoSessionIdOf(actor)))) throw new UnprocessableEntityException('This account does not allow Stop Loss');
 
     const nextStop = dto.stopLoss === undefined ? (current.stopLoss ? Number(current.stopLoss.toString()) : undefined) : dto.stopLoss ?? undefined;
     const nextTake = dto.takeProfit === undefined ? (current.takeProfit ? Number(current.takeProfit.toString()) : undefined) : dto.takeProfit ?? undefined;
@@ -162,9 +165,10 @@ export class PositionsService implements OnModuleInit, OnModuleDestroy {
 
     const result = await this.audited(actor, 'position.update', 'position', id, { currentPrice: dto.currentPrice ?? null, volume: dto.volume ?? null, leverage: dto.leverage ?? null, stopLoss: dto.stopLoss === undefined ? 'unchanged' : dto.stopLoss, takeProfit: dto.takeProfit === undefined ? 'unchanged' : dto.takeProfit }, async () => {
       const update: Record<string, unknown> = {}; if (dto.currentPrice !== undefined) update.currentPrice = String(dto.currentPrice); if (dto.volume !== undefined) update.volume = String(dto.volume); if (dto.leverage !== undefined) update.leverage = String(dto.leverage); if (dto.stopLoss !== undefined) update.stopLoss = dto.stopLoss === null ? null : String(dto.stopLoss); if (dto.takeProfit !== undefined) update.takeProfit = dto.takeProfit === null ? null : String(dto.takeProfit);
-      const position = await this.positions.findOneAndUpdate({ _id: id, status: { $in: ['OPEN', 'PARTIALLY_CLOSED'] } }, { $set: update }, { new: true, runValidators: true }).lean(); if (!position) throw new NotFoundException('Position not found'); return this.view(position as Record<string, any>);
+      const position = await this.positions.findOneAndUpdate({ _id: id, status: { $in: ['OPEN', 'PARTIALLY_CLOSED'] }, ...demoScope(actor) }, { $set: update }, { returnDocument: 'after', runValidators: true }).lean(); if (!position) throw new NotFoundException('Position not found'); return this.view(position as Record<string, any>);
     });
-    await this.recalcPosition(id); await this.recalcAccount(current.accountId); const refreshed = await this.positions.findById(id).populate('accountId', 'accountNumber currency').populate('customerId', 'email firstName lastName').lean(); this.emitPosition(refreshed as Record<string, any>);
+    const demoId = demoSessionIdOf(actor); await this.recalcPosition(id, demoId); await this.recalcAccount(current.accountId, demoId);
+    const refreshed = await this.positions.findOne({ _id: id, ...demoIdScope(demoId) }).populate('accountId', 'accountNumber currency').populate('customerId', 'email firstName lastName').lean(); this.emitPosition(refreshed as Record<string, any>);
     if (dto.stopLoss !== undefined || dto.takeProfit !== undefined) { await this.notifyCustomer(current.customerId, 'position.modified', `${current.symbol} modified`, 'Stop Loss / Take Profit updated.', 'POSITION'); await this.notifyCrm(current.customerId, 'position.modified', `${current.symbol} modified`, 'SL/TP updated.'); }
     return this.view(refreshed as Record<string, any>);
   }
@@ -172,20 +176,20 @@ export class PositionsService implements OnModuleInit, OnModuleDestroy {
   async close(id: string, dto: ClosePositionDto, actor: AuditActor) { return this.closeInternal(id, dto, actor, 'CLOSED'); }
 
   async partialClose(id: string, dto: PartialCloseDto, actor: AuditActor) {
-    this.ensureId(id); const current = await this.positions.findById(id).lean(); if (!current) throw new NotFoundException('Position not found'); if (current.status !== 'OPEN' && current.status !== 'PARTIALLY_CLOSED') throw new UnprocessableEntityException('Only open positions can be partially closed'); await this.assertCustomerScope(String(current.customerId), actor);
+    this.ensureId(id); const current = await this.positions.findOne({ _id: id, ...demoScope(actor) }).lean(); if (!current) throw new NotFoundException('Position not found'); if (current.status !== 'OPEN' && current.status !== 'PARTIALLY_CLOSED') throw new UnprocessableEntityException('Only open positions can be partially closed'); await this.assertCustomerScope(String(current.customerId), actor);
     const remaining = Number(current.volume.toString()); if (dto.volume >= remaining) return this.close(id, { reason: dto.reason, closePrice: dto.closePrice }, actor);
     return this.closeInternal(id, { reason: dto.reason, closePrice: dto.closePrice }, actor, 'PARTIALLY_CLOSED', dto.volume);
   }
 
   async cancel(id: string, reason: string, actor: AuditActor) {
-    this.ensureId(id); const current = await this.positions.findById(id).lean(); if (!current) throw new NotFoundException('Position not found'); if (current.status !== 'PENDING') throw new UnprocessableEntityException('Only pending orders can be cancelled'); await this.assertCustomerScope(String(current.customerId), actor);
-    const updated = await this.audited(actor, 'position.cancel', 'position', id, { reason: reason.trim() }, async () => this.positions.findOneAndUpdate({ _id: id, status: 'PENDING' }, { $set: { status: 'CANCELLED', closingReason: reason.trim(), closingAt: new Date(), closedAt: new Date(), closedBy: actor.sub ? new Types.ObjectId(actor.sub) : null, closedByRole: actor.role } }, { new: true }).lean());
-    await this.recalcAccount(current.accountId); await this.notifyCustomer(current.customerId, 'order.cancelled', `${current.symbol} cancelled`, reason.trim(), 'ORDER'); return updated ? this.view(updated as Record<string, any>) : this.view(current as Record<string, any>);
+    this.ensureId(id); const current = await this.positions.findOne({ _id: id, ...demoScope(actor) }).lean(); if (!current) throw new NotFoundException('Position not found'); if (current.status !== 'PENDING') throw new UnprocessableEntityException('Only pending orders can be cancelled'); await this.assertCustomerScope(String(current.customerId), actor);
+    const updated = await this.audited(actor, 'position.cancel', 'position', id, { reason: reason.trim() }, async () => this.positions.findOneAndUpdate({ _id: id, status: 'PENDING', ...demoScope(actor) }, { $set: { status: 'CANCELLED', closingReason: reason.trim(), closingAt: new Date(), closedAt: new Date(), closedBy: actor.sub ? new Types.ObjectId(actor.sub) : null, closedByRole: actor.role } }, { returnDocument: 'after' }).lean());
+    await this.recalcAccount(current.accountId, demoSessionIdOf(actor)); await this.notifyCustomer(current.customerId, 'order.cancelled', `${current.symbol} cancelled`, reason.trim(), 'ORDER'); return updated ? this.view(updated as Record<string, any>) : this.view(current as Record<string, any>);
   }
 
   async history(id: string, actor: AuditActor) {
-    this.ensureId(id); const position = await this.positions.findById(id).lean(); if (!position) throw new NotFoundException('Position not found'); await this.assertCustomerScope(String(position.customerId), actor);
-    const events = await this.events.find({ resourceType: 'position', resourceId: id, stage: 'SUCCEEDED' }).sort({ occurredAt: 1 }).lean();
+    this.ensureId(id); const position = await this.positions.findOne({ _id: id, ...demoScope(actor) }).lean(); if (!position) throw new NotFoundException('Position not found'); await this.assertCustomerScope(String(position.customerId), actor);
+    const events = await this.events.find({ ...demoScope(actor), resourceType: 'position', resourceId: id, stage: 'SUCCEEDED' }).sort({ occurredAt: 1 }).lean();
     const rows = events.map((event) => ({ id: String(event._id), action: event.action, actorRole: event.actorRole, actorId: String(event.actorId), occurredAt: event.occurredAt, details: event.details }));
     return actor.role === Role.CUSTOMER ? rows.map((r) => ({ id: r.id, action: r.action, occurredAt: r.occurredAt, details: sanitizeDetails(r.details) })) : rows;
   }
@@ -202,8 +206,8 @@ export class PositionsService implements OnModuleInit, OnModuleDestroy {
   // ---- internal ----
 
   private async closeInternal(id: string, dto: ClosePositionDto & { closePrice?: number }, actor: AuditActor, mode: 'CLOSED' | 'PARTIALLY_CLOSED', closeVolume?: number) {
-    this.ensureId(id); const current = await this.positions.findById(id).lean(); if (!current) throw new NotFoundException('Position not found'); if (current.status !== 'OPEN' && current.status !== 'PARTIALLY_CLOSED') throw new UnprocessableEntityException('The position is not open'); await this.assertCustomerScope(String(current.customerId), actor);
-    const accountCurrency = (await this.accounts.findById(current.accountId).select('currency').lean())?.currency ?? 'USD';
+    this.ensureId(id); const current = await this.positions.findOne({ _id: id, ...demoScope(actor) }).lean(); if (!current) throw new NotFoundException('Position not found'); if (current.status !== 'OPEN' && current.status !== 'PARTIALLY_CLOSED') throw new UnprocessableEntityException('The position is not open'); await this.assertCustomerScope(String(current.customerId), actor);
+    const accountCurrency = (await this.accounts.findOne({ _id: current.accountId, ...demoScope(actor) }).select('currency').lean())?.currency ?? 'USD';
     // The customer cannot set the close price: the current market price is always used.
     const isCustomer = actor.role === Role.CUSTOMER;
     let closePrice = isCustomer ? null : (dto.closePrice ?? dto.closingPrice ?? null); let providerTimestamp: Date | null = null; let receivedAt: Date | null = null;
@@ -225,11 +229,12 @@ export class PositionsService implements OnModuleInit, OnModuleDestroy {
 
     const newClosedVolume = Number(current.closedVolume?.toString() ?? '0') + closeVol;
     await this.audited(actor, action, 'position', id, { reason: dto.reason.trim(), closePrice: String(closePriceNum), closeVolume: closeVol, remainingVolume: remaining, realizedPnl: realizedChunk, accountCurrency }, async () => {
-      if (mode === 'CLOSED') return this.positions.findOneAndUpdate({ _id: id, status: { $in: ['OPEN', 'PARTIALLY_CLOSED'] } }, { $set: { status: 'CLOSED', volume: '0', closePrice: String(closePriceNum), closingPrice: String(closePriceNum), closeAt: now, closingAt: now, closedAt: now, closingReason: dto.reason.trim(), closeReason: dto.reason.trim(), closedBy, closedByRole: actor.role, usedMargin: '0', unrealizedPnl: '0', exposure: '0', closedVolume: String(newClosedVolume), currentPrice: String(closePriceNum), marketDataTimestamp: providerTimestamp, priceReceivedAt: receivedAt, realizedPnl: Types.Decimal128.fromString(String(Number((current.realizedPnl ?? '0').toString()) + Number(realizedChunk))) } }, { new: true }).lean();
-      const remainingMargin = Number((current.usedMargin ?? 0).toString()) * (remaining / totalVolume); return this.positions.findOneAndUpdate({ _id: id, status: { $in: ['OPEN', 'PARTIALLY_CLOSED'] } }, { $set: { status: 'PARTIALLY_CLOSED', volume: String(remaining), usedMargin: String(remainingMargin), closedVolume: String(newClosedVolume), currentPrice: String(closePriceNum), realizedPnl: Types.Decimal128.fromString(String(Number((current.realizedPnl ?? '0').toString()) + Number(realizedChunk))) } }, { new: true }).lean();
+      if (mode === 'CLOSED') return this.positions.findOneAndUpdate({ _id: id, status: { $in: ['OPEN', 'PARTIALLY_CLOSED'] }, ...demoScope(actor) }, { $set: { status: 'CLOSED', volume: '0', closePrice: String(closePriceNum), closingPrice: String(closePriceNum), closeAt: now, closingAt: now, closedAt: now, closingReason: dto.reason.trim(), closeReason: dto.reason.trim(), closedBy, closedByRole: actor.role, usedMargin: '0', unrealizedPnl: '0', exposure: '0', closedVolume: String(newClosedVolume), currentPrice: String(closePriceNum), marketDataTimestamp: providerTimestamp, priceReceivedAt: receivedAt, realizedPnl: Types.Decimal128.fromString(String(Number((current.realizedPnl ?? '0').toString()) + Number(realizedChunk))) } }, { returnDocument: 'after' }).lean();
+      const remainingMargin = Number((current.usedMargin ?? 0).toString()) * (remaining / totalVolume); return this.positions.findOneAndUpdate({ _id: id, status: { $in: ['OPEN', 'PARTIALLY_CLOSED'] }, ...demoScope(actor) }, { $set: { status: 'PARTIALLY_CLOSED', volume: String(remaining), usedMargin: String(remainingMargin), closedVolume: String(newClosedVolume), currentPrice: String(closePriceNum), realizedPnl: Types.Decimal128.fromString(String(Number((current.realizedPnl ?? '0').toString()) + Number(realizedChunk))) } }, { returnDocument: 'after' }).lean();
     });
 
-    await this.recalcPosition(id); await this.recalcAccount(current.accountId); const refreshed = await this.positions.findById(id).populate('accountId', 'accountNumber currency').populate('customerId', 'email firstName lastName').lean(); this.emitPosition(refreshed as Record<string, any>);
+    const demoId = demoSessionIdOf(actor); await this.recalcPosition(id, demoId); await this.recalcAccount(current.accountId, demoId);
+    const refreshed = await this.positions.findOne({ _id: id, ...demoIdScope(demoId) }).populate('accountId', 'accountNumber currency').populate('customerId', 'email firstName lastName').lean(); this.emitPosition(refreshed as Record<string, any>);
     void isAuto; void executionSource;
     if (mode === 'CLOSED') { await this.notifyCustomer(current.customerId, 'position.closed', `${current.symbol} closed`, `Realized P&L ${realizedChunk} ${accountCurrency}.`, 'POSITION'); await this.notifyCrm(current.customerId, 'position.closed', `${current.symbol} closed`, `Realized P&L ${realizedChunk}.`); }
     else { await this.notifyCustomer(current.customerId, 'position.partially_closed', `${current.symbol} partial close`, `Closed ${closeVol}; remaining ${remaining}.`, 'POSITION'); await this.notifyCrm(current.customerId, 'position.partially_closed', `${current.symbol} partial close`, `Closed ${closeVol}; remaining ${remaining}.`); }
@@ -238,44 +243,46 @@ export class PositionsService implements OnModuleInit, OnModuleDestroy {
 
   private async applyMarketPrice(p: Record<string, any>, price: NormalizedPrice) {
     const mark = Number(price.price); if (!Number.isFinite(mark) || mark <= 0) return; const id = String(p._id); const pnlScaled = calcPnlScaled(p, mark);
-    await this.positions.updateOne({ _id: id }, { $set: { currentPrice: String(mark), unrealizedPnl: scaledString(pnlScaled), marketDataTimestamp: price.providerTimestamp ? new Date(price.providerTimestamp) : null, priceReceivedAt: price.receivedAt ? new Date(price.receivedAt) : new Date(), marketDataProvider: price.provider ?? p.marketDataProvider } });
-    if (p.status === 'PENDING') { const refreshed = await this.positions.findById(id).lean(); await this.tryActivatePending(refreshed as Record<string, any>, price); }
-    else { const refreshed = await this.positions.findById(id).lean(); await this.maybeTriggerProtective(refreshed as Record<string, any>, mark, price.fresh); }
-    const refreshed = await this.positions.findById(id).populate('accountId', 'accountNumber currency').populate('customerId', 'email firstName lastName').lean(); await this.recalcAccount(p.accountId); this.emitPosition(refreshed as Record<string, any>);
+    const demoId = (p.demoSessionId as Types.ObjectId | null | undefined) ?? null; const scope = demoIdScope(demoId);
+    const updated = await this.positions.updateOne({ _id: id, ...scope }, { $set: { currentPrice: String(mark), unrealizedPnl: scaledString(pnlScaled), marketDataTimestamp: price.providerTimestamp ? new Date(price.providerTimestamp) : null, priceReceivedAt: price.receivedAt ? new Date(price.receivedAt) : new Date(), marketDataProvider: price.provider ?? p.marketDataProvider } });
+    if (updated.matchedCount === 0) return;
+    if (p.status === 'PENDING') { const refreshed = await this.positions.findOne({ _id: id, ...scope }).lean(); await this.tryActivatePending(refreshed as Record<string, any>, price); }
+    else { const refreshed = await this.positions.findOne({ _id: id, ...scope }).lean(); await this.maybeTriggerProtective(refreshed as Record<string, any>, mark, price.fresh); }
+    const refreshed = await this.positions.findOne({ _id: id, ...scope }).populate('accountId', 'accountNumber currency').populate('customerId', 'email firstName lastName').lean(); await this.recalcAccount(p.accountId, demoId); this.emitPosition(refreshed as Record<string, any>);
   }
 
   private async tryActivatePending(p: Record<string, any>, price?: NormalizedPrice) {
     if (!p || p.status !== 'PENDING') return; const market = price ?? await this.market.getPrice(String(p.instrumentId ?? p.symbol)); if (!market || market.price == null || !market.fresh) return; // do not activate with a stale price
     const mark = Number(market.price); const trigger = p.triggerPrice ? Number(p.triggerPrice.toString()) : null; if (trigger == null) return; const side = p.side; const type = p.orderType; let should = false;
     if (type === 'LIMIT') should = side === 'LONG' ? mark <= trigger : mark >= trigger; else if (type === 'STOP') should = side === 'LONG' ? mark >= trigger : mark <= trigger; if (!should) return;
-    const actor = systemActor(); const accountId = p.accountId; const account = await this.accounts.findById(accountId).lean(); if (!account) return;
+    const actor = systemActor(p); const accountId = p.accountId; const account = await this.accounts.findOne({ _id: accountId, ...demoScope(actor) }).lean(); if (!account) return;
     // Revalidate margin + risk before activation.
-    const currentUsed = await this.accountUsedMargin(account._id); const required = Number((p.usedMargin ?? 0).toString()); const available = Math.max(0, Number(account.balance.toString()) - currentUsed); if (required > available + 1e-8) { await this.rejectPending(p, 'Insufficient margin on activation', actor); return; }
-    await this.audited(actor, 'position.pending.activated', 'position', String(p._id), { orderType: type, triggerPrice: trigger, marketPrice: mark }, async () => this.positions.findOneAndUpdate({ _id: p._id, status: 'PENDING' }, { $set: { status: 'OPEN', entryPrice: String(mark), currentPrice: String(mark), entryAt: new Date(), executionSource: 'AUTOMATICALLY_TRIGGERED', executionSourceLabel: 'Automatically Triggered', initiatedByRole: 'INTERNAL_AUTOMATED_PROCESS', executionAttribution: 'INTERNAL_AUTOMATED_PROCESS', marketDataTimestamp: market.providerTimestamp ? new Date(market.providerTimestamp) : null, priceReceivedAt: market.receivedAt ? new Date(market.receivedAt) : new Date() } }, { new: true }).lean());
-    await this.notifyCustomer(p.customerId, 'order.activated', `${p.symbol} activated`, `${type} order activated at ${mark}.`, 'ORDER'); await this.notifyCrm(p.customerId, 'order.activated', `${p.symbol} activated`, `${type} order activated.`); await this.recalcAccount(accountId);
+    const currentUsed = await this.accountUsedMargin(account._id, actor.demo ? new Types.ObjectId(actor.demo.demoSessionId) : null); const required = Number((p.usedMargin ?? 0).toString()); const available = Math.max(0, Number(account.balance.toString()) - currentUsed); if (required > available + 1e-8) { await this.rejectPending(p, 'Insufficient margin on activation', actor); return; }
+    await this.audited(actor, 'position.pending.activated', 'position', String(p._id), { orderType: type, triggerPrice: trigger, marketPrice: mark }, async () => this.positions.findOneAndUpdate({ _id: p._id, status: 'PENDING', ...demoScope(actor) }, { $set: { status: 'OPEN', entryPrice: String(mark), currentPrice: String(mark), entryAt: new Date(), executionSource: 'AUTOMATICALLY_TRIGGERED', executionSourceLabel: 'Automatically Triggered', initiatedByRole: 'INTERNAL_AUTOMATED_PROCESS', executionAttribution: 'INTERNAL_AUTOMATED_PROCESS', marketDataTimestamp: market.providerTimestamp ? new Date(market.providerTimestamp) : null, priceReceivedAt: market.receivedAt ? new Date(market.receivedAt) : new Date() } }, { returnDocument: 'after' }).lean());
+    await this.notifyCustomer(p.customerId, 'order.activated', `${p.symbol} activated`, `${type} order activated at ${mark}.`, 'ORDER'); await this.notifyCrm(p.customerId, 'order.activated', `${p.symbol} activated`, `${type} order activated.`); await this.recalcAccount(accountId, p.demoSessionId ?? null);
   }
 
-  private async rejectPending(p: Record<string, any>, reason: string, actor: AuditActor) { await this.audited(actor, 'position.rejected', 'position', String(p._id), { reason }, async () => this.positions.findOneAndUpdate({ _id: p._id, status: 'PENDING' }, { $set: { status: 'REJECTED', closingReason: reason, closingAt: new Date(), closedAt: new Date() } }, { new: true }).lean()); await this.notifyCustomer(p.customerId, 'order.rejected', `${p.symbol} rejected`, reason, 'ORDER'); }
+  private async rejectPending(p: Record<string, any>, reason: string, actor: AuditActor) { await this.audited(actor, 'position.rejected', 'position', String(p._id), { reason }, async () => this.positions.findOneAndUpdate({ _id: p._id, status: 'PENDING', ...demoScope(actor) }, { $set: { status: 'REJECTED', closingReason: reason, closingAt: new Date(), closedAt: new Date() } }, { returnDocument: 'after' }).lean()); await this.notifyCustomer(p.customerId, 'order.rejected', `${p.symbol} rejected`, reason, 'ORDER'); }
 
   private async maybeTriggerProtective(p: Record<string, any>, mark: number, fresh: boolean) {
     if (!fresh) return; const id = String(p._id); const side = p.side; const sl = p.stopLoss ? Number(p.stopLoss.toString()) : null; const tp = p.takeProfit ? Number(p.takeProfit.toString()) : null;
-    if (sl != null && (side === 'LONG' ? mark <= sl : mark >= sl)) { await this.notifyCustomer(p.customerId, 'stop_loss.reached', `${p.symbol} Stop Loss`, `Stop Loss reached (${mark}).`, 'POSITION'); await this.closeInternal(id, { reason: 'Stop Loss reached' }, systemActor(), 'CLOSED'); return; }
-    if (tp != null && (side === 'LONG' ? mark >= tp : mark <= tp)) { await this.notifyCustomer(p.customerId, 'take_profit.reached', `${p.symbol} Take Profit`, `Take Profit reached (${mark}).`, 'POSITION'); await this.closeInternal(id, { reason: 'Take Profit reached' }, systemActor(), 'CLOSED'); }
+    if (sl != null && (side === 'LONG' ? mark <= sl : mark >= sl)) { await this.notifyCustomer(p.customerId, 'stop_loss.reached', `${p.symbol} Stop Loss`, `Stop Loss reached (${mark}).`, 'POSITION'); await this.closeInternal(id, { reason: 'Stop Loss reached' }, systemActor(p), 'CLOSED'); return; }
+    if (tp != null && (side === 'LONG' ? mark >= tp : mark <= tp)) { await this.notifyCustomer(p.customerId, 'take_profit.reached', `${p.symbol} Take Profit`, `Take Profit reached (${mark}).`, 'POSITION'); await this.closeInternal(id, { reason: 'Take Profit reached' }, systemActor(p), 'CLOSED'); }
   }
 
-  private async recalcPosition(id: Types.ObjectId | string) { const p = await this.positions.findById(id).lean(); if (!p) return; const mark = Number((p.currentPrice ?? p.entryPrice).toString()); const pnlScaled = p.status === 'CLOSED' || p.status === 'CANCELLED' || p.status === 'REJECTED' || Number(p.volume.toString()) === 0 ? 0n : calcPnlScaled(p as Record<string, any>, mark); const volume = Number(p.volume.toString()); const contractSize = Number((p.contractSize ?? 1).toString()) || 1; const multiplier = Number((p.multiplier ?? 1).toString()) || 1; const conversionRate = Number((p.conversionRate ?? 1).toString()) || 1; const leverage = Number(p.leverage.toString()) || 1; const exposure = p.status === 'CLOSED' || p.status === 'CANCELLED' || p.status === 'REJECTED' ? 0 : volume * contractSize * multiplier * mark * conversionRate; const usedMargin = exposure / leverage; await this.positions.updateOne({ _id: id }, { $set: { unrealizedPnl: scaledString(pnlScaled), exposure: String(exposure), usedMargin: p.status === 'CLOSED' || p.status === 'CANCELLED' || p.status === 'REJECTED' ? '0' : String(usedMargin) } }); }
+  private async recalcPosition(id: Types.ObjectId | string, demoSessionId: Types.ObjectId | null = null) { const scope = demoIdScope(demoSessionId); const p = await this.positions.findOne({ _id: id, ...scope }).lean(); if (!p) return; const mark = Number((p.currentPrice ?? p.entryPrice).toString()); const pnlScaled = p.status === 'CLOSED' || p.status === 'CANCELLED' || p.status === 'REJECTED' || Number(p.volume.toString()) === 0 ? 0n : calcPnlScaled(p as Record<string, any>, mark); const volume = Number(p.volume.toString()); const contractSize = Number((p.contractSize ?? 1).toString()) || 1; const multiplier = Number((p.multiplier ?? 1).toString()) || 1; const conversionRate = Number((p.conversionRate ?? 1).toString()) || 1; const leverage = Number(p.leverage.toString()) || 1; const exposure = p.status === 'CLOSED' || p.status === 'CANCELLED' || p.status === 'REJECTED' ? 0 : volume * contractSize * multiplier * mark * conversionRate; const usedMargin = exposure / leverage; await this.positions.updateOne({ _id: id, ...scope }, { $set: { unrealizedPnl: scaledString(pnlScaled), exposure: String(exposure), usedMargin: p.status === 'CLOSED' || p.status === 'CANCELLED' || p.status === 'REJECTED' ? '0' : String(usedMargin) } }); }
 
-  private async recalcAccount(accountId: Types.ObjectId | string) { /* risk recalc centralized in RiskService; here we persist the minimum. */ const id = accountId.toString(); const open = await this.positions.find({ accountId: new Types.ObjectId(id), status: { $in: OPEN_STATUSES } }).lean(); let unrealized = 0n, used = 0n; for (const p of open as Array<Record<string, any>>) { unrealized += calcPnlScaled(p, Number((p.currentPrice ?? p.entryPrice).toString())); used += decimalScaled((p.usedMargin ?? 0).toString()); } const account = await this.accounts.findById(id).lean(); if (!account) return; const balance = decimalScaled(account.balance.toString()); const equity = balance + unrealized; const free = equity - used; await this.accounts.updateOne({ _id: account._id }, { $set: { unrealizedPnl: scaledString(unrealized), usedMargin: scaledString(used), equity: scaledString(equity), availableMargin: scaledString(free), marginLevelPercent: used > 0n ? scaledString(equity * 100n * SCALE / used) : null } }); }
+  private async recalcAccount(accountId: Types.ObjectId | string, demoSessionId: Types.ObjectId | null = null) { /* risk recalc centralized in RiskService; here we persist the minimum. */ const scope = demoIdScope(demoSessionId); const id = accountId.toString(); const open = await this.positions.find({ accountId: new Types.ObjectId(id), status: { $in: OPEN_STATUSES }, ...scope }).lean(); let unrealized = 0n, used = 0n; for (const p of open as Array<Record<string, any>>) { unrealized += calcPnlScaled(p, Number((p.currentPrice ?? p.entryPrice).toString())); used += decimalScaled((p.usedMargin ?? 0).toString()); } const account = await this.accounts.findOne({ _id: id, ...scope }).lean(); if (!account) return; const balance = decimalScaled(account.balance.toString()); const equity = balance + unrealized; const free = equity - used; await this.accounts.updateOne({ _id: account._id, ...scope }, { $set: { unrealizedPnl: scaledString(unrealized), usedMargin: scaledString(used), equity: scaledString(equity), availableMargin: scaledString(free), marginLevelPercent: used > 0n ? scaledString(equity * 100n * SCALE / used) : null } }); }
 
-  private async accountUsedMargin(accountId: Types.ObjectId | string) { const open = await this.positions.find({ accountId: new Types.ObjectId(accountId.toString()), status: { $in: OPEN_STATUSES } }).lean(); let used = 0n; for (const p of open as Array<Record<string, any>>) used += decimalScaled((p.usedMargin ?? 0).toString()); return Number(scaledString(used)); }
+  private async accountUsedMargin(accountId: Types.ObjectId | string, demoSessionId: Types.ObjectId | null = null) { const open = await this.positions.find({ accountId: new Types.ObjectId(accountId.toString()), status: { $in: OPEN_STATUSES }, ...demoIdScope(demoSessionId) }).lean(); let used = 0n; for (const p of open as Array<Record<string, any>>) used += decimalScaled((p.usedMargin ?? 0).toString()); return Number(scaledString(used)); }
 
   private async conversionRate(quoteCurrency: string, accountCurrency: string) { return this.market.getFxRate(quoteCurrency, accountCurrency); }
-  private async stopLossAllowed(accountIdOr: string | Types.ObjectId | Record<string, any>) { const account = typeof accountIdOr === 'string' || accountIdOr instanceof Types.ObjectId ? await this.accounts.findById(accountIdOr).lean() : accountIdOr; if (!account) return false; const level = account.levelId ? await this.levels.findById(account.levelId).lean() : null; return (account.individualLimits?.stopLossAllowed ?? level?.limits?.stopLossAllowed) !== false; }
+  private async stopLossAllowed(accountIdOr: string | Types.ObjectId | Record<string, any>, demoSessionId: Types.ObjectId | null = null) { const scope = demoIdScope(demoSessionId); const account = typeof accountIdOr === 'string' || accountIdOr instanceof Types.ObjectId ? await this.accounts.findOne({ _id: accountIdOr, ...scope }).lean() : accountIdOr; if (!account) return false; const level = account.levelId ? await this.levels.findOne({ _id: account.levelId, ...scope }).lean() : null; return (account.individualLimits?.stopLossAllowed ?? level?.limits?.stopLossAllowed) !== false; }
   private async checkLossLimits(_account: Record<string, any>, _level: Record<string, any> | null, _margin: number) { /* No automatic liquidation. Loss/drawdown limits are exposed in RiskService. */ }
 
   private validateProtective(side: 'LONG' | 'SHORT', entry: number, stopLoss?: number | null, takeProfit?: number | null) { if (side === 'LONG' && ((stopLoss != null && stopLoss >= entry) || (takeProfit != null && takeProfit <= entry))) throw new UnprocessableEntityException('For a LONG position, Stop Loss must be lower and Take Profit higher than the entry price'); if (side === 'SHORT' && ((stopLoss != null && stopLoss <= entry) || (takeProfit != null && takeProfit >= entry))) throw new UnprocessableEntityException('For a SHORT position, Stop Loss must be higher and Take Profit lower than the entry price'); }
 
-  private async actorName(sub?: string) { if (!sub || !Types.ObjectId.isValid(sub)) return null; const u = await this.users.findById(sub).select('firstName lastName email').lean(); return u ? (`${u.firstName ?? ''} ${u.lastName ?? ''}`.trim() || u.email) : null; }
+  private async actorName(sub?: string, demoSessionId: Types.ObjectId | null = null) { if (!sub || !Types.ObjectId.isValid(sub)) return null; const u = await this.users.findOne({ _id: sub, ...demoIdScope(demoSessionId) }).select('firstName lastName email').lean(); return u ? (`${u.firstName ?? ''} ${u.lastName ?? ''}`.trim() || u.email) : null; }
 
   private emitPosition(row: Record<string, any>) { const view = this.view(row); const customerId = String(row.customerId?._id ?? row.customerId); this.communications.emitPosition(customerId, view); }
 
@@ -300,13 +307,13 @@ export class PositionsService implements OnModuleInit, OnModuleDestroy {
 
   private sanitizeForCustomer(view: Record<string, any>) { return { ...view, openedBy: null, openedByRole: null, initiatedBy: null, initiatedByName: null, initiatedByRole: view.executionSource === 'CUSTOMER_INITIATED' ? 'CUSTOMER' : 'CUSTOMER', executionAttribution: view.executionSource === 'CUSTOMER_INITIATED' ? 'CUSTOMER' : view.executionSource === 'AUTOMATICALLY_TRIGGERED' ? 'CUSTOMER' : view.executionAttribution === 'CUSTOMER' ? 'CUSTOMER' : 'CUSTOMER', closedBy: null, closedByRole: null, administrativeNotes: null, customer: view.customer ? { id: view.customer.id } : view.customer }; }
 
-  private async visibleCustomers(actor: AuditActor) { if (actor.role === Role.OPERATOR) return (await this.users.find({ role: Role.CUSTOMER, ownerId: new Types.ObjectId(actor.sub) }).select('_id').lean()).map((row) => row._id); const teams = await this.teams.find({ leaderId: new Types.ObjectId(actor.sub), active: true }).select('_id').lean(); return (await this.users.find({ role: Role.CUSTOMER, teamId: { $in: teams.map((team) => team._id) } }).select('_id').lean()).map((row) => row._id); }
+  private async visibleCustomers(actor: AuditActor) { if (actor.role === Role.OPERATOR) return (await this.users.find({ role: Role.CUSTOMER, ownerId: new Types.ObjectId(actor.sub), ...demoScope(actor) }).select('_id').lean()).map((row) => row._id); const teams = await this.teams.find({ leaderId: new Types.ObjectId(actor.sub), active: true, ...demoScope(actor) }).select('_id').lean(); return (await this.users.find({ role: Role.CUSTOMER, teamId: { $in: teams.map((team) => team._id) }, ...demoScope(actor) }).select('_id').lean()).map((row) => row._id); }
 
   private async assertCustomerScope(customerId: string, actor: AuditActor) {
-    if (actor.role === Role.MANAGER) return; const customer = await this.users.findOne({ _id: customerId, role: Role.CUSTOMER }).select('ownerId teamId').lean(); if (!customer) throw new NotFoundException('Customer not found');
+    if (actor.role === Role.MANAGER) return; const customer = await this.users.findOne({ _id: customerId, role: Role.CUSTOMER, ...demoScope(actor) }).select('ownerId teamId').lean(); if (!customer) throw new NotFoundException('Customer not found');
     if (actor.role === Role.CUSTOMER) { if (customerId !== actor.sub) throw new ForbiddenException('Unauthorized'); return; }
     if (actor.role === Role.OPERATOR && String(customer.ownerId ?? '') !== actor.sub) throw new ForbiddenException('The customer is not assigned to this operator');
-    if (actor.role === Role.TEAM_LEADER && (!customer.teamId || !await this.teams.exists({ _id: customer.teamId, leaderId: new Types.ObjectId(actor.sub), active: true }))) throw new ForbiddenException('The customer does not belong to an assigned team');
+    if (actor.role === Role.TEAM_LEADER && (!customer.teamId || !await this.teams.exists({ _id: customer.teamId, leaderId: new Types.ObjectId(actor.sub), active: true, ...demoScope(actor) }))) throw new ForbiddenException('The customer does not belong to an assigned team');
   }
 
   private ensureId(id: string) { if (!Types.ObjectId.isValid(id)) throw new NotFoundException('Position not found'); }
@@ -315,8 +322,8 @@ export class PositionsService implements OnModuleInit, OnModuleDestroy {
 }
 
 function attributionFor(role: Role): 'CUSTOMER' | 'OPERATOR' | 'TEAM_LEADER' | 'MANAGER' | 'INTERNAL_AUTOMATED_PROCESS' { if (role === Role.OPERATOR) return 'OPERATOR'; if (role === Role.TEAM_LEADER) return 'TEAM_LEADER'; if (role === Role.MANAGER) return 'MANAGER'; return 'CUSTOMER'; }
-function systemActor(): AuditActor { return { sub: new Types.ObjectId().toHexString(), role: Role.MANAGER, imp: undefined }; }
-function toLedgerActor(actor: AuditActor & { ver?: number }): TokenClaims { return { sub: actor.sub ?? new Types.ObjectId().toHexString(), role: actor.role, ver: (actor as { ver?: number }).ver ?? 0, ...(actor.imp ? { imp: actor.imp } : {}) }; }
+function systemActor(position?: Record<string, any>): AuditActor { const demoId = position?.demoSessionId ? String(position.demoSessionId) : null; const demo: DemoClaims | undefined = demoId ? { demoSessionId: demoId, sessionId: 'system', kind: 'CRM' } : undefined; return { sub: new Types.ObjectId().toHexString(), role: Role.MANAGER, imp: undefined, ...(demo ? { demo } : {}) }; }
+function toLedgerActor(actor: AuditActor & { ver?: number }): TokenClaims { return { sub: actor.sub ?? new Types.ObjectId().toHexString(), role: actor.role, ver: (actor as { ver?: number }).ver ?? 0, ...(actor.imp ? { imp: actor.imp } : {}), ...(actor.demo ? { demo: actor.demo } : {}) }; }
 function calcPnlScaled(p: Record<string, any>, mark: number): bigint { const entry = decimalScaled(p.entryPrice?.toString() ?? '0'); const volume = decimalScaled(p.volume?.toString() ?? '0'); const contractSize = decimalScaled((p.contractSize ?? 1).toString()); const multiplier = decimalScaled((p.multiplier ?? 1).toString()); const conversion = decimalScaled((p.conversionRate ?? 1).toString()); const direction = p.side === 'LONG' ? 1n : -1n; return (decimalScaled(String(mark)) - entry) * volume / SCALE * contractSize / SCALE * multiplier / SCALE * conversion / SCALE * direction; }
 function sanitizeDetails(details: Record<string, unknown>) { const out: Record<string, unknown> = {}; for (const [k, v] of Object.entries(details ?? {})) { if (['initiatedBy', 'initiatedByName', 'actorId', 'adminId', 'openedBy', 'closedBy', 'impersonationSessionId', 'impersonatedCustomerId'].includes(k)) continue; out[k] = v; } return out; }
 function decimalScaled(value: string): bigint { const negative = value.startsWith('-'); const unsigned = value.replace('-', ''); const [mantissa, exponentText] = unsigned.toLowerCase().split('e'); const exponent = exponentText ? Number(exponentText) : 0; const [wholePart, fractionPart = ''] = mantissa.split('.'); const digits = `${wholePart}${fractionPart}`; const decimalPosition = wholePart.length + exponent; const whole = decimalPosition <= 0 ? '0' : digits.slice(0, decimalPosition) || '0'; const fraction = decimalPosition <= 0 ? `${'0'.repeat(-decimalPosition)}${digits}` : digits.slice(decimalPosition); const scaled = BigInt(whole) * SCALE + BigInt(fraction.padEnd(8, '0').slice(0, 8) || '0'); return negative ? -scaled : scaled; }

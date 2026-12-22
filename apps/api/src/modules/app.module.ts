@@ -15,14 +15,17 @@ import { OperationsModule } from './operations/operations.module';
 import { CommunicationsModule } from './communications/communications.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { MarketingModule } from './marketing/marketing.module';
+import { DemoEnvironmentsModule } from './demo-environments/demo-environments.module';
+import { validateEnv } from './demo-environments/demo.config';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      validate: validateEnv,
       envFilePath: [
-        resolve(__dirname, '../../../..', '.env'),
-        resolve(__dirname, '../../../..', 'apps/api/.env'),
+        resolve(__dirname, '../../../.env'),
+        resolve(__dirname, '../../../../.env'),
       ],
     }),
     MongooseModule.forRootAsync({
@@ -44,6 +47,7 @@ import { MarketingModule } from './marketing/marketing.module';
     CommunicationsModule,
     NotificationsModule,
     MarketingModule,
+    DemoEnvironmentsModule,
     HealthModule,
   ],
 })

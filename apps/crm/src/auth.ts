@@ -14,6 +14,7 @@ api.interceptors.request.use((request) => {
 });
 api.interceptors.response.use((response) => response, async (error: unknown) => {
   if (!axios.isAxiosError(error) || error.response?.status !== 401 || error.config?.url?.includes('/auth/')) throw error;
+  if (isDemoSession()) throw error;
   const request = error.config;
   if (!request || request.headers['x-auth-retry']) throw error;
   request.headers['x-auth-retry'] = 'true';
@@ -35,10 +36,27 @@ export async function refresh() {
   return refreshPromise;
 }
 export async function logout() {
-  try { await api.post('/auth/logout'); } finally { accessToken = undefined; }
+  try {
+    if (isDemoSession()) { await api.post('/demo/access/logout').catch(() => undefined); }
+    else { await api.post('/auth/logout'); }
+  } finally { accessToken = undefined; setDemoSession(null); }
 }
 export function clearAccessToken() { accessToken = undefined; }
 export function getAccessToken() { return accessToken; }
+export function setAccessToken(token: string | undefined) { accessToken = token; }
+export function isDemoSession() { return localStorage.getItem('nexus_demo') === '1'; }
+export function setDemoSession(meta: { token: string; demoSessionId: string; name: string; kind: string; expiresAt: string | null; role?: string; email?: string } | null) {
+  if (!meta) {
+    localStorage.removeItem('nexus_demo');
+    localStorage.removeItem('nexus_demo_meta');
+    return;
+  }
+  localStorage.setItem('nexus_demo', '1');
+  localStorage.setItem('nexus_demo_meta', JSON.stringify(meta));
+}
+export function getDemoMeta(): { token: string; demoSessionId: string; name: string; kind: string; expiresAt: string | null; role?: string; email?: string } | null {
+  try { const raw = localStorage.getItem('nexus_demo_meta'); return raw ? JSON.parse(raw) : null; } catch { return null; }
+}
 export async function me() {
   const { data } = await api.get<SessionUser>('/auth/me');
   return data;

@@ -6,6 +6,7 @@ export type NotificationDocument = HydratedDocument<Notification>;
 @Schema({ timestamps: true, collection: 'notifications' })
 export class Notification {
   @Prop({ type: Types.ObjectId, required: true, index: true, ref: 'User' }) recipientId!: Types.ObjectId;
+  @Prop({ type: Types.ObjectId, ref: 'DemoSession', default: null, index: true }) demoSessionId?: Types.ObjectId | null;
   @Prop({ required: true, enum: ['INFO', 'PROMOTION', 'SYSTEM', 'POSITION', 'ORDER', 'MARGIN'], default: 'SYSTEM' }) type!: string;
   @Prop({ required: true, trim: true, maxlength: 120 }) title!: string;
   @Prop({ required: true, trim: true, maxlength: 2000 }) body!: string;
@@ -22,6 +23,7 @@ NotificationSchema.index({ recipientId: 1, status: 1, createdAt: -1 });
 @Schema({ timestamps: true, collection: 'campaigns' })
 export class Campaign {
   @Prop({ required: true, trim: true, maxlength: 120 }) name!: string;
+  @Prop({ type: Types.ObjectId, ref: 'DemoSession', default: null, index: true }) demoSessionId?: Types.ObjectId | null;
   @Prop({ required: true, trim: true, maxlength: 120 }) title!: string;
   @Prop({ required: true, trim: true, maxlength: 2000 }) body!: string;
   @Prop({ required: true, enum: ['INFO', 'PROMOTION', 'SYSTEM', 'POSITION', 'ORDER', 'MARGIN'], default: 'SYSTEM' }) type!: string;

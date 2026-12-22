@@ -22,6 +22,13 @@ interface ImpersonationContext {
 }
 interface ImpersonationExchangeResponse { accessToken: string; tokenType: string; expiresAt: string; session: ImpersonationContext; user: SessionUser; }
 const IMPERSONATION_KEY = 'nexus_impersonation';
+const DEMO_KEY = 'nexus_demo_portal';
+function readStoredDemo(): { token: string; demoSessionId: string; name: string; expiresAt: string | null } | null {
+  try { const raw = localStorage.getItem(DEMO_KEY); return raw ? JSON.parse(raw) : null; } catch { return null; }
+}
+function storeDemo(meta: { token: string; demoSessionId: string; name: string; expiresAt: string | null } | null) {
+  try { if (!meta) localStorage.removeItem(DEMO_KEY); else localStorage.setItem(DEMO_KEY, JSON.stringify(meta)); } catch { /* ignore */ }
+}
 interface LedgerItem { id: string; type: string; direction: string; amount: string; balanceAfter: string; currency: string; reason: string; createdAt: string; actorId?: string; actorRole?: string; }
 interface RiskSummary { status: string; equity: string; balance: string; usedMargin: string; freeMargin: string; marginLevelPercent: string | null; openPositions: number; thresholds: { marginWarningPercent: number; marginCallPercent: number; criticalMarginPercent: number }; calculatedAt: string; }
 interface PositionItem { id: string; symbol: string; side: 'LONG' | 'SHORT'; openingAction: 'BUY' | 'SELL'; orderType: string; volume: string; leverage: string; entryPrice: string; currentPrice: string; currency: string | null; stopLoss: string | null; takeProfit: string | null; status: 'PENDING' | 'OPEN' | 'PARTIALLY_CLOSED' | 'CLOSED' | 'CANCELLED' | 'REJECTED'; pnl: string; pnlPercent: string; createdAt: string; closedAt: string | null; executionSource: string; executionSourceLabel: string; instrumentId: string; category: string; initialMargin: string; usedMargin: string; exposure: string; realizedPnl: string; closedVolume: string; }
@@ -381,6 +388,44 @@ export default function App() {
     const finish = () => { if (!cancelled) setLoading(false); };
     const params = new URLSearchParams(window.location.search);
     const impersonationCode = params.get('impersonation');
+    const demoMatch = window.location.pathname.match(/^\/demo\/([^/]+)\/?$/);
+    const demoToken = demoMatch?.[1];
+
+    // Demo environment access: exchange reusable link token and skip normal login.
+    if (demoToken) {
+      api.post('/demo/access/exchange', { token: demoToken, kind: 'PORTAL' }).then(({ data }) => {
+        if (cancelled) return;
+        accessToken = data.accessToken;
+        storeDemo({ token: data.accessToken, demoSessionId: data.demo.id, name: data.demo.name, expiresAt: data.demo.expiresAt ?? null });
+        try {
+          const payload = JSON.parse(atob(data.accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+          setUser({ id: String(payload?.sub || 'demo'), email: 'demo.customer@nexuschart.local', role: 'CUSTOMER' });
+        } catch {
+          setUser({ id: 'demo', email: 'demo.customer@nexuschart.local', role: 'CUSTOMER' });
+        }
+        window.history.replaceState({}, '', '/');
+      }).catch((e: any) => {
+        if (cancelled) return;
+        const code = e?.response?.data?.code || 'DEMO_LINK_INVALID';
+        const messages: Record<string, string> = { DEMO_EXPIRED: 'Este demo expiró.', DEMO_REVOKED: 'Este demo fue revocado.', DEMO_LINK_REVOKED: 'Este link de demo fue revocado.', DEMO_LINK_INVALID: 'El link de demo es inválido.', DEMO_DISABLED: 'Los demos están deshabilitados.' };
+        setError(messages[code] || 'No se pudo abrir el demo.');
+      }).finally(finish);
+      return () => { cancelled = true; };
+    }
+
+    // Restore demo session on reload.
+    const storedDemo = readStoredDemo();
+    if (storedDemo?.token) {
+      accessToken = storedDemo.token;
+      try {
+        const payload = JSON.parse(atob(storedDemo.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+        setUser({ id: String(payload?.sub || 'demo'), email: 'demo.customer@nexuschart.local', role: 'CUSTOMER' });
+      } catch {
+        setUser({ id: 'demo', email: 'demo.customer@nexuschart.local', role: 'CUSTOMER' });
+      }
+      finish();
+      return () => { cancelled = true; };
+    }
 
     // Phase 12: single-use code login. It does not use refresh or the customer password.
     if (impersonationCode) {
@@ -743,14 +788,17 @@ export default function App() {
     } finally { setBusy(false); }
   }
   async function signout() {
+    const storedDemo = readStoredDemo();
     try {
       if (impersonation) await api.post('/auth/impersonation/end');
+      else if (storedDemo?.token) await api.post('/demo/access/logout').catch(() => undefined);
       else await api.post('/auth/logout');
     } catch { /* sign out anyway */ }
     finally {
       accessToken = undefined;
       setImpersonation(null);
       clearStoredImpersonation();
+      storeDemo(null);
       setUser(null);
     }
   }

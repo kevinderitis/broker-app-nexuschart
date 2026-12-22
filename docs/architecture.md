@@ -83,3 +83,43 @@ They will be resolved when reaching the corresponding phase: deployment and Mong
 - [CoinGecko: historical granularity](https://support.coingecko.com/articles/5723073761-what-granularity-do-you-support-for-historical-data): granularity and range vary by plan.
 
 Commercial terms, limits and versions may change; verify the official pages again before contracting or deploying the integration.
+
+## 6. Demo Environments
+
+### 6.1 Scope
+NEXUSCHART will include a Demo Environments module allowing potential customers to explore the platform without registration or credentials. Each demo is an independent, isolated environment with its own data scope, duration, and participant limits.
+
+### 6.2 Core Concepts
+- **DemoSession**: The primary entity, tracking state through `PENDING → ACTIVE → EXPIRED/REVOKED → CLEANING → CLEANED`.
+- **DemoLink**: Reusable CRM and Portal tokens sharing one data environment per demo.
+- **DemoAccessSession**: Independent browser session per link exchange; no shared refresh token.
+
+### 6.3 Demo Lifecycle
+1. **Creation**: Administrator creates a demo via `POST /api/v1/demo/sessions`. Demo starts in `PENDING` status.
+2. **Activation**: First link use activates the demo; `activatedAt` and `expiresAt` are set. Duration = `durationMinutes` from creation.
+3. **Operation**: Participants access via `https://crm.nexuschart.com/demo/{token}` (CRM manager) or `https://app.nexuschart.com/demo/{token}` (Portal customer). Each browser gets an independent session.
+4. **Expiry**: At `expiresAt`, the backend immediately rejects all further operations. Demo status changes to `EXPIRED`.
+5. **Revocation**: Administrator can revoke individual links or the entire demo. Link revocation blocks new sessions; demo revocation invalidates all sessions.
+6. **Cleanup**: Scheduled job (`DEMO_CLEANUP_INTERVAL_MINUTES`, default 5m) detects expired/revoked demos, invalidates sessions/links, and deletes all operational data. Only minimal admin metadata is retained.
+
+### 6.4 Data Isolation
+All demo records include `demoSessionId`. Queries use `demoScope(actor)` or `demoIdScope(demoId)` to enforce scoping. Real records use `demoSessionId: null`. Key scoped entities: Users, Accounts, LedgerEntries, CustomerNotes, AuditEvents, Positions, RiskSnapshots, RiskAlerts, Notifications, Campaigns, Conversations, Messages, PromoBanners, Teams.
+
+### 6.5 Security
+- Demo auth uses derived HMAC key; real JWT guard rejects demo tokens
+- Tokens: ≥32 bytes entropy; hash stored only
+- Rate-limited exchange (30/min/IP)
+- Per-link revocation vs full demo revocation
+- Admin routes: `JwtAuthGuard + RolesGuard + @RequireRoles(MANAGER)`
+- No refresh token; TTL bounded to demo duration
+
+### 6.6 Endpoints
+Administrative: `POST/GET/DELETE /api/v1/demo/sessions`, `POST/DELETE /api/v1/demo/sessions/:id/links/:kind/:action`
+Access: `POST /api/v1/demo/access/exchange`, `POST /api/v1/demo/access/logout`, `GET /api/v1/demo/access/status`
+
+### 6.7 Testing
+Unit/integration tests for creation, access, isolation, expiry, cleanup, concurrency, and regression. Existing auth system unchanged.
+
+### 6.8 References
+- MongoDB Replica Set requirement for transactions
+- JWT Access Secret derivation for demo tokens

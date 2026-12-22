@@ -8,6 +8,7 @@ import { Team } from '../leads/team.schema';
 import { Conversation, ConversationDocument } from './conversation.schema';
 import { Message, MessageDocument } from './message.schema';
 import type { AuditActor } from '../audit/audit.service';
+import { demoScope, demoSessionIdOf } from '../demo-environments/demo-scope';
 
 @Injectable()
 export class CommunicationsService {
@@ -22,8 +23,9 @@ export class CommunicationsService {
   async createConversation(customerId: string, subject: string, actor: AuditActor) {
     if (actor.role === Role.CUSTOMER && actor.sub !== customerId) throw new ForbiddenException('Unauthorized');
     if (actor.role !== Role.CUSTOMER && actor.role !== Role.MANAGER && actor.role !== Role.TEAM_LEADER && actor.role !== Role.OPERATOR) throw new ForbiddenException('Unauthorized');
+    if (!(await this.users.exists({ _id: new Types.ObjectId(customerId), role: Role.CUSTOMER, ...demoScope(actor) }))) throw new NotFoundException('Customer not found');
     // Each customer has a single conversation: if it exists, it is reused (reopening it if closed).
-    const existing = await this.conversations.findOne({ customerId: new Types.ObjectId(customerId) }).sort({ updatedAt: -1 });
+    const existing = await this.conversations.findOne({ customerId: new Types.ObjectId(customerId), ...demoScope(actor) }).sort({ updatedAt: -1 });
     if (existing) {
       const now = new Date();
       const update: Record<string, any> = { lastMessageAt: now };
@@ -33,24 +35,24 @@ export class CommunicationsService {
         update.customerVisibleFrom = now;
         update.$push = { events: { type: 'REOPENED', at: now } };
       }
-      await this.conversations.updateOne({ _id: existing._id }, update);
-      const populated = await this.conversations.findById(existing._id).populate('customerId', 'email firstName lastName').populate('assignedTo', 'email firstName lastName').lean();
+      await this.conversations.updateOne({ _id: existing._id, ...demoScope(actor) }, update);
+      const populated = await this.conversations.findOne({ _id: existing._id, ...demoScope(actor) }).populate('customerId', 'email firstName lastName').populate('assignedTo', 'email firstName lastName').lean();
       return this.conversationView(populated as Record<string, any>);
     }
     const now = new Date();
-    const conversation = await this.conversations.create({ customerId: new Types.ObjectId(customerId), subject: subject?.trim() ?? '', status: 'OPEN', lastMessageAt: now, unreadCount: 0, events: [], customerVisibleFrom: now });
+    const conversation = await this.conversations.create({ customerId: new Types.ObjectId(customerId), demoSessionId: demoSessionIdOf(actor), subject: subject?.trim() ?? '', status: 'OPEN', lastMessageAt: now, unreadCount: 0, events: [], customerVisibleFrom: now });
     return this.conversationView(conversation);
   }
 
   async listConversations(actor: AuditActor, status?: string, assigned?: string) {
-    const filter: Record<string, unknown> = {};
+    const filter: Record<string, unknown> = { ...demoScope(actor) };
     if (actor.role === Role.CUSTOMER) filter.customerId = new Types.ObjectId(actor.sub);
     else if (actor.role === Role.OPERATOR) {
-      const customerIds = (await this.users.find({ role: Role.CUSTOMER, ownerId: new Types.ObjectId(actor.sub) }).select('_id').lean()).map((u) => u._id);
+      const customerIds = (await this.users.find({ role: Role.CUSTOMER, ownerId: new Types.ObjectId(actor.sub), ...demoScope(actor) }).select('_id').lean()).map((u) => u._id);
       filter.customerId = { $in: customerIds };
     } else if (actor.role === Role.TEAM_LEADER) {
-      const teamIds = (await this.teams.find({ leaderId: new Types.ObjectId(actor.sub), active: true }).select('_id').lean()).map((t) => t._id);
-      const customerIds = (await this.users.find({ role: Role.CUSTOMER, teamId: { $in: teamIds } }).select('_id').lean()).map((u) => u._id);
+      const teamIds = (await this.teams.find({ leaderId: new Types.ObjectId(actor.sub), active: true, ...demoScope(actor) }).select('_id').lean()).map((t) => t._id);
+      const customerIds = (await this.users.find({ role: Role.CUSTOMER, teamId: { $in: teamIds }, ...demoScope(actor) }).select('_id').lean()).map((u) => u._id);
       filter.customerId = { $in: customerIds };
     }
     if (status) filter.status = status;
@@ -68,14 +70,14 @@ export class CommunicationsService {
   }
 
   async getConversation(id: string, actor: AuditActor) {
-    const conversation = await this.conversations.findById(id).populate('customerId', 'email firstName lastName').populate('assignedTo', 'email firstName lastName').lean();
+    const conversation = await this.conversations.findOne({ _id: id, ...demoScope(actor) }).populate('customerId', 'email firstName lastName').populate('assignedTo', 'email firstName lastName').lean();
     if (!conversation) throw new NotFoundException('Conversation not found');
     await this.assertAccess(conversation as Record<string, any>, actor);
     return this.conversationView(conversation as Record<string, any>);
   }
 
   async listMessages(conversationId: string, actor: AuditActor, limit = 10, before?: string) {
-    const conversation = await this.conversations.findById(conversationId).lean();
+    const conversation = await this.conversations.findOne({ _id: conversationId, ...demoScope(actor) }).lean();
     if (!conversation) throw new NotFoundException('Conversation not found');
     await this.assertAccess(conversation as Record<string, any>, actor);
     const createdAt: Record<string, Date> = {};
@@ -85,20 +87,20 @@ export class CommunicationsService {
       if (visibleFrom) createdAt.$gte = new Date(visibleFrom);
     }
     if (before) createdAt.$lt = new Date(before);
-    const filter: Record<string, unknown> = { conversationId: new Types.ObjectId(conversationId) };
+    const filter: Record<string, unknown> = { conversationId: new Types.ObjectId(conversationId), ...demoScope(actor) };
     if (actor.role === Role.CUSTOMER) filter.internal = false;
     if (Object.keys(createdAt).length) filter.createdAt = createdAt;
     const rows = await this.messages.find(filter).sort({ createdAt: -1 }).limit(limit).lean();
     rows.reverse();
     // mark as read
-    if (actor.role !== Role.CUSTOMER) await this.conversations.updateOne({ _id: conversationId }, { $set: { unreadCount: 0 } });
-    if (actor.role === Role.CUSTOMER) await this.conversations.updateOne({ _id: conversationId }, { $set: { unreadForCustomer: 0 } });
+    if (actor.role !== Role.CUSTOMER) await this.conversations.updateOne({ _id: conversationId, ...demoScope(actor) }, { $set: { unreadCount: 0 } });
+    if (actor.role === Role.CUSTOMER) await this.conversations.updateOne({ _id: conversationId, ...demoScope(actor) }, { $set: { unreadForCustomer: 0 } });
     return rows.map((row) => this.messageView(row as Record<string, any>));
   }
 
   async sendMessage(conversationId: string, actor: AuditActor, body: string, internal = false) {
     if (!body || body.trim().length === 0 || body.length > 4000) throw new UnprocessableEntityException('Invalid message');
-    const conversation = await this.conversations.findById(conversationId).lean();
+    const conversation = await this.conversations.findOne({ _id: conversationId, ...demoScope(actor) }).lean();
     if (!conversation) throw new NotFoundException('Conversation not found');
     await this.assertAccess(conversation as Record<string, any>, actor);
     if (internal && actor.role === Role.CUSTOMER) throw new ForbiddenException('Unauthorized');
@@ -112,28 +114,28 @@ export class CommunicationsService {
     }
     if (actor.role === Role.CUSTOMER) update.$inc = { unreadCount: 1 };
     else if (!internal) update.$inc = { unreadForCustomer: 1 };
-    await this.conversations.updateOne({ _id: conversationId }, update);
-    const message = await this.messages.create({ conversationId: new Types.ObjectId(conversationId), senderId: new Types.ObjectId(actor.sub), senderRole: actor.role, body: body.trim(), internal: Boolean(internal) });
+    await this.conversations.updateOne({ _id: conversationId, ...demoScope(actor) }, update);
+    const message = await this.messages.create({ conversationId: new Types.ObjectId(conversationId), demoSessionId: demoSessionIdOf(actor), senderId: new Types.ObjectId(actor.sub), senderRole: actor.role, body: body.trim(), internal: Boolean(internal) });
     const view = this.messageView(message.toObject() as Record<string, any>);
     return conversation.status === 'CLOSED' ? { ...view, reopened: true } : view;
   }
 
   async assign(conversationId: string, operatorId: string | null, actor: AuditActor) {
     if (actor.role === Role.CUSTOMER) throw new ForbiddenException('Unauthorized');
-    const conversation = await this.conversations.findById(conversationId).lean();
+    const conversation = await this.conversations.findOne({ _id: conversationId, ...demoScope(actor) }).lean();
     if (!conversation) throw new NotFoundException('Conversation not found');
     await this.assertAccess(conversation as Record<string, any>, actor);
     if (operatorId) {
-      const operator = await this.users.findOne({ _id: new Types.ObjectId(operatorId), role: Role.OPERATOR, status: 'ACTIVE' }).lean();
+      const operator = await this.users.findOne({ _id: new Types.ObjectId(operatorId), role: Role.OPERATOR, status: 'ACTIVE', ...demoScope(actor) }).lean();
       if (!operator) throw new UnprocessableEntityException('Invalid operator');
     }
-    await this.conversations.updateOne({ _id: conversationId }, { $set: { assignedTo: operatorId ? new Types.ObjectId(operatorId) : null } });
+    await this.conversations.updateOne({ _id: conversationId, ...demoScope(actor) }, { $set: { assignedTo: operatorId ? new Types.ObjectId(operatorId) : null } });
     return this.getConversation(conversationId, actor);
   }
 
   async updateStatus(conversationId: string, status: 'OPEN' | 'PENDING' | 'CLOSED', actor: AuditActor) {
     if (actor.role === Role.CUSTOMER && status !== 'CLOSED') throw new ForbiddenException('Unauthorized');
-    const conversation = await this.conversations.findById(conversationId).lean();
+    const conversation = await this.conversations.findOne({ _id: conversationId, ...demoScope(actor) }).lean();
     if (!conversation) throw new NotFoundException('Conversation not found');
     await this.assertAccess(conversation as Record<string, any>, actor);
     const now = new Date();
@@ -145,7 +147,7 @@ export class CommunicationsService {
       update.customerVisibleFrom = now;
       update.$push = { events: { type: 'REOPENED', at: now } };
     }
-    await this.conversations.updateOne({ _id: conversationId }, update);
+    await this.conversations.updateOne({ _id: conversationId, ...demoScope(actor) }, update);
     return this.getConversation(conversationId, actor);
   }
 
@@ -165,11 +167,11 @@ export class CommunicationsService {
       return;
     }
     const customerId = String(conversation.customerId?._id ?? conversation.customerId);
-    const customer = await this.users.findById(customerId).select('ownerId teamId').lean();
+    const customer = await this.users.findOne({ _id: customerId, ...demoScope(actor) }).select('ownerId teamId').lean();
     if (!customer) throw new NotFoundException('Conversation not found');
     if (actor.role === Role.OPERATOR && String(customer.ownerId ?? '') !== actor.sub) throw new ForbiddenException('Unauthorized');
     if (actor.role === Role.TEAM_LEADER) {
-      const teamIds = (await this.teams.find({ leaderId: new Types.ObjectId(actor.sub), active: true }).select('_id').lean()).map((t) => t._id);
+      const teamIds = (await this.teams.find({ leaderId: new Types.ObjectId(actor.sub), active: true, ...demoScope(actor) }).select('_id').lean()).map((t) => t._id);
       if (!customer.teamId || !teamIds.some((id) => String(id) === String(customer.teamId))) throw new ForbiddenException('Unauthorized');
     }
   }
