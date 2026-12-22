@@ -7,6 +7,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    void navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => undefined);
+    void navigator.serviceWorker.register('/sw.js', { scope: '/' }).then((reg) => {
+      reg.update().catch(() => undefined);
+    }).catch(() => undefined);
   });
 }
