@@ -350,8 +350,8 @@ select::-ms-expand { display: none; }
 /* Portal dashboard without scroll */
 .portal-dashboard-section { height: 100%; overflow: hidden; }
 
-/* Portal market section without scroll */
-.portal-market-section { height: 100%; overflow: hidden; }
+/* Portal market section */
+.portal-market-section { min-height: 100%; height: auto; overflow: visible; }
 
 /* Hide Market title on desktop */
 @media (min-width: 1025px) {
