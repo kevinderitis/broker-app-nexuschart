@@ -99,6 +99,17 @@ export default function AdminDemoPage() {
     finally { setBusy(null); }
   }
 
+  async function deleteDemo(demoId: string) {
+    if (!confirm('Delete this demo? This will revoke it and clean up its data.')) return;
+    try {
+      setBusy(demoId + ':delete');
+      await api.delete(`/demo/admin/sessions/${demoId}`);
+      if (selectedId === demoId) setSelectedId(null);
+      await load();
+    } catch (e: any) { setError(e?.response?.data?.message || 'Could not delete demo'); }
+    finally { setBusy(null); }
+  }
+
   function remainingLabel(demo: DemoRow) {
     const now = Date.now();
     const expiresAt = demo.expiresAt ? new Date(demo.expiresAt).getTime() : null;
@@ -203,6 +214,7 @@ export default function AdminDemoPage() {
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button className="secondary-button" disabled={busy === selected.id + ':60' || selected.status !== 'ACTIVE'} onClick={() => void extend(selected.id, 60)}>+60 min</button>
             <button className="text-button danger" disabled={busy === selected.id || (selected.status !== 'ACTIVE' && selected.status !== 'PENDING')} onClick={() => void revokeDemo(selected.id)}>Revoke demo</button>
+            <button className="text-button danger" disabled={busy === selected.id + ':delete' || selected.status === 'CLEANING'} onClick={() => void deleteDemo(selected.id)}>Delete demo</button>
           </div>
         </div>
       </Modal>
