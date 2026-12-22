@@ -431,6 +431,7 @@ export default function App() {
   const user = session.data as SessionUser | null;
   return <Routes>
     <Route path="/demo/:token" element={<DemoExchangePage/>}/>
+    <Route path="/demo" element={<DemoExchangePage/>}/>
     <Route path="/login" element={user ? <Navigate to="/" replace/> : <SignIn/>}/>
     <Route path="/setup" element={user ? <Navigate to="/" replace/> : <Setup/>}/>
     <Route path="/*" element={user ? <Dashboard user={user}/> : <Navigate to="/login" replace/>}/>

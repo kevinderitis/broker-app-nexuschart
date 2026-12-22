@@ -390,7 +390,7 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     const impersonationCode = params.get('impersonation');
     const demoMatch = window.location.pathname.match(/^\/demo\/([^/]+)\/?$/);
-    const demoToken = demoMatch?.[1];
+    const demoToken = demoMatch?.[1] || params.get('demo') || undefined;
 
     // Demo environment access: exchange reusable link token and skip normal login.
     if (demoToken) {

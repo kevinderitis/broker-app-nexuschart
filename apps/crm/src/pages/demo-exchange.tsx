@@ -3,7 +3,9 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { api, setAccessToken, setDemoSession } from '../auth';
 
 export default function DemoExchangePage() {
-  const { token = '' } = useParams();
+  const { token: tokenParam = '' } = useParams();
+  const [search] = [new URLSearchParams(window.location.search)];
+  const token = tokenParam || search.get('demo') || '';
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
 
