@@ -1324,3 +1324,14 @@ body { overscroll-behavior: none; }
   .portal-deposits-section { height: auto; min-height: 0; }
   .portal-transactions-panel { max-height: 60vh; }
 }
+
+/* Trade history: keep page fixed, scroll only trades table */
+.portal-trades-section { height: 100%; min-height: 0; }
+.portal-trades-section .portal-space-content { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.portal-trades-section .portal-summary-grid { flex: 0 0 auto; }
+.portal-trades-panel { display: flex; flex-direction: column; min-height: 0; flex: 1; overflow: hidden; }
+.portal-trades-panel .portal-table-scroll { overflow: auto; min-height: 0; flex: 1; }
+@media (max-width: 760px) {
+  .portal-trades-section { height: auto; min-height: 0; }
+  .portal-trades-panel { max-height: 60vh; }
+}

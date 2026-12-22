@@ -151,7 +151,7 @@ export default function AdminDemoPage() {
     <section className="management-panel">
       <div className="panel-header"><div><p className="eyebrow">SESSIONS</p><h2>Demo sessions</h2></div></div>
       {loading ? <p className="subtle">Loading demos…</p> : demos.length === 0 ? <div className="empty-state"><strong>No demos</strong><span>Create one to generate CRM and Portal links.</span></div> : (
-        <div style={{ display: 'grid', gap: 10, maxHeight: 420, overflowY: 'auto', paddingRight: 4 }}>
+        <div style={{ display: 'grid', gap: 10, maxHeight: 'min(420px, 55vh)', overflowY: 'auto', paddingRight: 4 }}>
           {demos.map((demo) => {
             return (
               <button key={demo.id} type="button" onClick={() => setSelectedId(demo.id)} style={{ textAlign: 'left', border: '1px solid #2a2e39', background: '#131722', borderRadius: 8, padding: 14, cursor: 'pointer', color: 'inherit' }}>
@@ -179,7 +179,7 @@ export default function AdminDemoPage() {
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <span className={`state-pill ${selected.status === 'ACTIVE' ? 'active' : selected.status === 'PENDING' ? 'pending' : selected.status === 'EXPIRED' ? 'suspended' : 'closed'}`}>{selected.status}</span>
             <span className="subtle">Remaining: {remainingLabel(selected)}</span>
-            <span className="subtle">CRM: {selected.participants?.total ?? 0} sesiones</span>
+            <span className="subtle">Sessions: {selected.participants?.total ?? 0}</span>
           </div>
 
           <div>
@@ -198,12 +198,12 @@ export default function AdminDemoPage() {
                     {fresh?.url && (
                       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                         <input readOnly value={fresh.url} style={{ flex: 1, minWidth: 220, height: 38, borderRadius: 7, border: '1px solid #2a2e39', background: '#1e222d', color: '#e8edf6', padding: '0 12px' }} />
-                        <button className="secondary-button" onClick={() => void copy(fresh.url)}>Copiar link</button>
+                        <button className="secondary-button" onClick={() => void copy(fresh.url)}>Copy link</button>
                       </div>
                     )}
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                       {link && <button className="secondary-button" disabled={busy === link.id || (selected.status !== 'ACTIVE' && selected.status !== 'PENDING')} onClick={() => void rotateAndCopy(selected.id, link.id, kind)}>Rotate and copy</button>}
-                      {link && <button className="text-button danger" disabled={busy === link.id || !link.active} onClick={() => void revokeLink(selected.id, link.id, kind)}>Revocar link</button>}
+                      {link && <button className="text-button danger" disabled={busy === link.id || !link.active} onClick={() => void revokeLink(selected.id, link.id, kind)}>Revoke link</button>}
                     </div>
                   </div>
                 );
