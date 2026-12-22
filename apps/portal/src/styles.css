@@ -352,6 +352,10 @@ select::-ms-expand { display: none; }
 
 /* Portal market section */
 .portal-market-section { min-height: 100%; height: auto; overflow: visible; }
+@media (min-width: 761px) {
+  .portal-market-section { height: auto !important; overflow: visible !important; }
+  .portal-main > .portal-content { overflow-y: auto !important; }
+}
 
 /* Hide Market title on desktop */
 @media (min-width: 1025px) {
