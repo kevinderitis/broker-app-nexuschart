@@ -158,6 +158,7 @@ function OpenPositionsPanel({ positions, currency, onViewAll, error = false, lim
 const API_ORIGIN = (import.meta.env.VITE_API_URL ?? import.meta.env.VITE_SOCKET_URL ?? 'https://api-nexus-j6in.onrender.com')
   .replace(/\/api\/v1\/?$/, '')
   .replace(/\/+$/, '');
+const SOCKET_URL = import.meta.env.DEV ? `${window.location.origin}/chat` : `${API_ORIGIN}/chat`;
 const API_BASE = import.meta.env.DEV ? '/api/v1' : `${API_ORIGIN.replace(/\/+$/, '')}/api/v1`;
 const api = axios.create({ baseURL: API_BASE, withCredentials: true });
 let accessToken: string | undefined;
@@ -696,7 +697,7 @@ export default function App() {
   // chat: socket
   useEffect(() => {
     if (!user) return;
-    const socket = io(`${API_ORIGIN}/chat`, { auth: { token: accessToken }, transports: ['websocket', 'polling'] });
+    const socket = io(SOCKET_URL, { auth: { token: accessToken }, transports: ['websocket', 'polling'] });
     chatSocketRef.current = socket;
     socket.on('message', (msg: { id: string; conversationId: string; senderRole: string; body: string; createdAt: string; internal: boolean }) => {
       if (msg.conversationId === chatConvIdRef.current) {
@@ -731,7 +732,7 @@ export default function App() {
   // position: real-time updates from backend
   useEffect(() => {
     if (!user) return;
-    const socket = io(`${API_ORIGIN}/chat`, { auth: { token: accessToken }, transports: ['websocket', 'polling'] });
+    const socket = io(SOCKET_URL, { auth: { token: accessToken }, transports: ['websocket', 'polling'] });
     socket.on('position', (position: PositionItem) => {
       setPositions((prev) => {
         const idx = prev.findIndex((p) => p.id === position.id);

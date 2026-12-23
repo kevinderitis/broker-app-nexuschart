@@ -3,9 +3,10 @@ import { Activity, ArrowRight, Bell, BriefcaseBusiness, Building2, ChartNoAxesCo
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { bootstrapManager, clearAccessToken, getDemoMeta, isDemoSession, login, logout, refresh, setAccessToken } from './auth';
+import { bootstrapManager, clearAccessToken, getAccessToken, getDemoMeta, isDemoSession, login, logout, refresh, setAccessToken } from './auth';
 import type { SessionUser, Role } from './auth';
 import { api } from './auth';
+import { io } from 'socket.io-client';
 import Modal from './Modal';
 import { mutationErrorMessage } from './lib';
 export { mutationErrorMessage };
@@ -319,6 +320,19 @@ function Dashboard({ user }: { user: SessionUser }) {
   const signout = useMutation({ mutationFn: logout, onSettled: () => { queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'session' }); queryClient.setQueryData(['session'], null); navigate('/login', { replace: true }); } });
   const manager = user.role === 'MANAGER';
   const notifications = useQuery({ queryKey: ['notifications-received'], queryFn: async () => (await api.get<CrmNotification[]>('/notifications')).data, refetchInterval: 30_000 });
+  const chatConversations = useQuery({ queryKey: ['chat-unread'], queryFn: async () => (await api.get<Array<{ unreadCount: number }>>('/conversations')).data, refetchInterval: 15_000 });
+  const unreadChat = (chatConversations.data ?? []).reduce((sum, c) => sum + (Number(c.unreadCount) || 0), 0);
+  useEffect(() => {
+    const token = getAccessToken();
+    if (!token) return;
+    const API_ORIGIN = (import.meta.env.VITE_API_URL ?? import.meta.env.VITE_SOCKET_URL ?? 'https://api-nexus-j6in.onrender.com').replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
+    const SOCKET_URL = import.meta.env.DEV ? `${window.location.origin}/chat` : `${API_ORIGIN}/chat`;
+    const socket = io(SOCKET_URL, { auth: { token }, transports: ['websocket', 'polling'] });
+    const refreshUnread = () => { void queryClient.invalidateQueries({ queryKey: ['chat-unread'] }); void queryClient.invalidateQueries({ queryKey: ['conversations'] }); };
+    socket.on('notification', refreshUnread);
+    socket.on('message', refreshUnread);
+    return () => { socket.disconnect(); };
+  }, [queryClient]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const notificationsPanelRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -373,7 +387,7 @@ function Dashboard({ user }: { user: SessionUser }) {
   else if (location.pathname === '/admin/demo-sessions' && manager) pageContent = <AdminDemoPage/>;
   else pageContent = <DashboardPage/>;
   const visibleNavigation = navigation.filter(({ path, enabled }) => Boolean(path && enabled) && path !== '/notifications');
-  return <div className="app-shell"><aside className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}><div className="brand-row"><a className="brand" href="/"><span className="brand-mark"><Activity size={18}/></span><span>NEXUS<span className="brand-accent">CHART</span></span></a>{!sidebarCollapsed && <button type="button" className="crm-sidebar-toggle-inline" onClick={() => setSidebarCollapsed((v) => !v)} aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!sidebarCollapsed}>‹</button>}</div>{!sidebarCollapsed && <p className="nav-label">WORKSPACE</p>}{sidebarCollapsed && <button type="button" className="crm-sidebar-toggle-solapa" onClick={() => setSidebarCollapsed((v) => !v)} aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!sidebarCollapsed}>›</button>}<nav>{visibleNavigation.map(({ label, icon: Icon, path }) => { const active = location.pathname === path || (path === '/customers' && Boolean(customerProfileId)); return <Link key={label} to={path!} className={`nav-item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} title={sidebarCollapsed ? label : undefined} data-tooltip={sidebarCollapsed ? label : undefined}><Icon size={17}/>{!sidebarCollapsed && label}</Link>; })}
+  return <div className="app-shell"><aside className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}><div className="brand-row"><a className="brand" href="/"><span className="brand-mark"><Activity size={18}/></span><span>NEXUS<span className="brand-accent">CHART</span></span></a>{!sidebarCollapsed && <button type="button" className="crm-sidebar-toggle-inline" onClick={() => setSidebarCollapsed((v) => !v)} aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!sidebarCollapsed}>‹</button>}</div>{!sidebarCollapsed && <p className="nav-label">WORKSPACE</p>}{sidebarCollapsed && <button type="button" className="crm-sidebar-toggle-solapa" onClick={() => setSidebarCollapsed((v) => !v)} aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!sidebarCollapsed}>›</button>}<nav>{visibleNavigation.map(({ label, icon: Icon, path }) => { const active = location.pathname === path || (path === '/customers' && Boolean(customerProfileId)); const chatBadge = path === '/communications' && unreadChat > 0; return <Link key={label} to={path!} className={`nav-item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} title={sidebarCollapsed ? label : undefined} data-tooltip={sidebarCollapsed ? label : undefined}><Icon size={17}/>{!sidebarCollapsed && label}{chatBadge && <span className="nav-badge">{unreadChat}</span>}</Link>; })}
       <button type="button" data-notifications-toggle className={`nav-item notification-toggle ${notificationsOpen ? 'active' : ''}`} onClick={() => { setNotificationsOpen((v) => !v); if (!notificationsOpen) void notifications.refetch(); }} aria-label="Notifications" title={sidebarCollapsed ? 'Notifications' : undefined} data-tooltip={sidebarCollapsed ? 'Notifications' : undefined} aria-expanded={notificationsOpen}>
         <Bell size={17} aria-hidden="true"/>{!sidebarCollapsed && 'Notifications'}{unreadNotifications > 0 && <span className="nav-badge">{unreadNotifications}</span>}
       </button>

@@ -33,6 +33,8 @@ export class CommunicationsController {
   async send(@Param('id') id: string, @Body() body: { body: string; internal?: boolean }, @CurrentUser() actor: TokenClaims) {
     const message = await this.comms.sendMessage(id, actor, body.body, body.internal ?? false);
     this.gateway.broadcastMessage(id, message);
+    const conv = await this.comms.getConversation(id, actor);
+    this.gateway.notifyConversationStatus(id, conv.status, conv.customer?.id ?? null, conv.assignedTo?.id ?? null);
     return message;
   }
 

@@ -7,6 +7,7 @@ import { api, getAccessToken } from './auth';
 const API_ORIGIN = (import.meta.env.VITE_API_URL ?? import.meta.env.VITE_SOCKET_URL ?? 'https://api-nexus-j6in.onrender.com')
   .replace(/\/api\/v1\/?$/, '')
   .replace(/\/+$/, '');
+const SOCKET_URL = import.meta.env.DEV ? `${window.location.origin}/chat` : `${API_ORIGIN}/chat`;
 
 type Conversation = { id: string; customerId: string; customer: { id: string; email: string; firstName: string; lastName: string } | null; assignedTo: { id: string; email: string; firstName: string; lastName: string } | null; status: string; subject: string; lastMessageAt: string; createdAt: string; unreadCount: number; events: Array<{ type: string; at: string }>; };
 type Message = { id: string; conversationId: string; senderId: string; senderRole: string; body: string; internal: boolean; createdAt: string; };
@@ -54,14 +55,16 @@ export default function CommunicationsPage() {
     let socket: Socket | null = null;
     try {
       const token = getAccessToken();
-      socket = io(`${API_ORIGIN}/chat`, { auth: { token }, transports: ['websocket', 'polling'] });
+      socket = io(SOCKET_URL, { auth: { token }, transports: ['websocket', 'polling'] });
       socketRef.current = socket;
       socket.on('message', (msg: Message) => {
         if (msg.conversationId === selectedIdRef.current) setThreadMessages((current) => current.some((m) => m.id === msg.id) ? current : [...current, msg]);
         queryClient.invalidateQueries({ queryKey: ['conversations'] });
+        queryClient.invalidateQueries({ queryKey: ['chat-unread'] });
       });
       socket.on('notification', () => {
         queryClient.invalidateQueries({ queryKey: ['conversations'] });
+        queryClient.invalidateQueries({ queryKey: ['chat-unread'] });
       });
     } catch {
       // ignore

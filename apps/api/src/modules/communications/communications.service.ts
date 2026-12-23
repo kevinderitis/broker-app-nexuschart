@@ -9,6 +9,7 @@ import { Conversation, ConversationDocument } from './conversation.schema';
 import { Message, MessageDocument } from './message.schema';
 import type { AuditActor } from '../audit/audit.service';
 import { demoScope, demoSessionIdOf } from '../demo-environments/demo-scope';
+import { DemoAuthService } from '../demo-environments/demo-auth.service';
 
 @Injectable()
 export class CommunicationsService {
@@ -18,6 +19,7 @@ export class CommunicationsService {
     @InjectModel(User.name) private readonly users: Model<User>,
     @InjectModel(Team.name) private readonly teams: Model<Team>,
     private readonly jwt: JwtService,
+    private readonly demoAuth: DemoAuthService,
   ) {}
 
   async createConversation(customerId: string, subject: string, actor: AuditActor) {
@@ -151,12 +153,21 @@ export class CommunicationsService {
     return this.getConversation(conversationId, actor);
   }
 
-  async verifyToken(token: string): Promise<{ sub: string; role: Role; imp?: unknown } | null> {
+  async verifyToken(token: string): Promise<{ sub: string; role: Role; imp?: unknown; demo?: any } | null> {
     try {
       const payload = await this.jwt.verifyAsync<{ sub: string; role: Role; imp?: unknown }>(token);
       return payload;
     } catch {
-      return null;
+      // Demo tokens are signed with a derived secret; validate them independently.
+      try {
+        const demoPayload = this.demoAuth.verifySignature(token, true);
+        if (!demoPayload) return null;
+        // Minimal validity check for realtime socket auth.
+        if (!Types.ObjectId.isValid(demoPayload.demo.demoSessionId) || !Types.ObjectId.isValid(demoPayload.sub)) return null;
+        return { sub: demoPayload.sub, role: demoPayload.role as Role, demo: demoPayload.demo };
+      } catch {
+        return null;
+      }
     }
   }
 
