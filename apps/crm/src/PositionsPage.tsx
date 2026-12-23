@@ -116,7 +116,7 @@ export default function PositionsPage({ role }: { role: string }) {
     {closing && <Modal title={`Close ${closing.symbol}`} onClose={() => setClosing(null)}><form className="management-panel level-form modal-form" onSubmit={(event) => { event.preventDefault(); close.mutate(); }}>
       <div className="detail-grid">
         <label>Opening date/time<input required type="datetime-local" value={closeEntryAt} onChange={(event) => { void onCloseEntryDateChange(event.target.value); }}/></label>
-        <label>Closing date/time<input required type="datetime-local" value={closeClosedAt} onChange={(event) => setCloseClosedAt(event.target.value)}/></label>
+        <label>Closing date/time<input required type="datetime-local" value={closeClosedAt} onChange={(event) => { void onCloseDateChange(event.target.value); }}/></label>
         <label>Opening price<input required type="number" min="0.00000001" step="any" value={closeEntryPrice} onChange={(event) => setCloseEntryPrice(event.target.value)}/></label>
         <label>Close price<input required type="number" min="0.00000001" step="any" value={closePrice} onChange={(event) => setClosePrice(event.target.value)} placeholder={closePriceLoading ? 'Loading market price...' : ''}/></label>
       </div>
