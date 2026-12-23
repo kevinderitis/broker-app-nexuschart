@@ -90,6 +90,9 @@ export class AuthController {
   }
 
   private cookieOptions() {
-    return { httpOnly: true, secure: this.config.get<string>('COOKIE_SECURE') === 'true' || this.config.get<string>('NODE_ENV') === 'production', sameSite: 'strict' as const, path: '/api/v1/auth', ...(this.config.get<string>('COOKIE_DOMAIN') ? { domain: this.config.get<string>('COOKIE_DOMAIN') } : {}) };
+    const secure = this.config.get<string>('COOKIE_SECURE') === 'true' || this.config.get<string>('NODE_ENV') === 'production';
+    const sameSite = (this.config.get<string>('COOKIE_SAMESITE') as 'strict' | 'lax' | 'none' | undefined)
+      ?? (secure ? 'none' : 'lax');
+    return { httpOnly: true, secure, sameSite, path: '/api/v1/auth', ...(this.config.get<string>('COOKIE_DOMAIN') ? { domain: this.config.get<string>('COOKIE_DOMAIN') } : {}) };
   }
 }
