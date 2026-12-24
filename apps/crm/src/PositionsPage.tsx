@@ -34,7 +34,7 @@ export default function PositionsPage({ role }: { role: string }) {
   // Deposits & withdrawals tab state.
   const [financeTab, setFinanceTab] = useState<'positions' | 'deposits'>('positions');
   const [dwRequests, setDwRequests] = useState<DwRequest[]>([]);
-  const [dwPage, setDwPage] = useState(1);
+  const [dwPage] = useState(1);
   const [dwLoading, setDwLoading] = useState(false);
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [approveReason, setApproveReason] = useState('');
@@ -68,7 +68,7 @@ export default function PositionsPage({ role }: { role: string }) {
 
   async function loadDwRequests() {
     setDwLoading(true);
-    try { const data = await api.get<{ items: DwRequest[]; total: number; page: number; pages: number }>('/deposit-withdrawal/requests', { params: { status: 'PENDING', page: dwPage, pageSize: 50 } }); setDwRequests(data.items); } catch { setDwRequests([]); } finally { setDwLoading(false); }
+    try { const data = await api.get<{ items: DwRequest[]; total: number; page: number; pages: number }>('/deposit-withdrawal/requests', { params: { status: 'PENDING', page: dwPage, pageSize: 50 } }); setDwRequests(data.data.items); } catch { setDwRequests([]); } finally { setDwLoading(false); }
   }
   useEffect(() => { if (financeTab === 'deposits') void loadDwRequests(); }, [financeTab]);
 
@@ -167,7 +167,7 @@ export default function PositionsPage({ role }: { role: string }) {
       <div className="form-actions"><button className="secondary-button" type="button" onClick={() => setApprovingId(null)} disabled={approveDw.isPending}>Cancel</button><button className="primary-button compact" disabled={approveDw.isPending}>{approveDw.isPending ? 'Approving…' : 'Approve'}</button></div>
     </form></Modal>}
     {rejectingId && <Modal title={`Reject ${dwRequests.find((r) => r.id === rejectingId)?.type === 'DEPOSIT' ? 'Deposit' : 'Withdrawal'}`} onClose={() => setRejectingId(null)}><form className="management-panel level-form modal-form" onSubmit={(event) => { event.preventDefault(); rejectDw.mutate({ id: rejectingId, reason: rejectReason.trim() }); }}>
-      <label required>Reason (required)<input minLength={3} maxLength={500} value={rejectReason} onChange={(event) => setRejectReason(event.target.value)} placeholder="Why this request is rejected"/></label>
+      <label>Reason (required)<input minLength={3} maxLength={500} value={rejectReason} onChange={(event) => setRejectReason(event.target.value)} placeholder="Why this request is rejected"/></label>
       {rejectDw.isError && <p className="error-message">Could not reject the request.</p>}
       <div className="form-actions"><button className="secondary-button" type="button" onClick={() => setRejectingId(null)} disabled={rejectDw.isPending}>Cancel</button><button className="primary-button compact" disabled={rejectDw.isPending || !rejectReason.trim()}>{rejectDw.isPending ? 'Rejecting…' : 'Reject'}</button></div>
     </form></Modal>}

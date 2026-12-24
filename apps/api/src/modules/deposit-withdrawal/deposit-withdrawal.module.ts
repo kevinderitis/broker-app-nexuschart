@@ -4,6 +4,7 @@ import { Account, AccountSchema } from '../account-management/account.schema';
 import { LedgerEntry, LedgerEntrySchema } from '../ledger/ledger-entry.schema';
 import { User, UserSchema } from '../auth/user.schema';
 import { Team, TeamSchema } from '../leads/team.schema';
+import { AuthModule } from '../auth/auth.module';
 import { AuditModule } from '../audit/audit.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { DepositWithdrawalRequest, DepositWithdrawalRequestSchema } from './deposit-withdrawal.schema';
@@ -12,6 +13,7 @@ import { DepositWithdrawalService } from './deposit-withdrawal.service';
 
 @Module({
   imports: [
+    AuthModule,
     AuditModule,
     LedgerModule,
     MongooseModule.forFeature([
