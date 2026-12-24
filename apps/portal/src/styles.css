@@ -274,7 +274,7 @@ select::-ms-expand { display: none; }
 .portal-order-field { display: grid; gap: 4px; }
 .portal-order-field label { font-size: 10px; color: #7f8da1; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
 .portal-order-field span { font-size: 13px; color: #dce5ef; }
-.portal-order-field input, .portal-order-field select { width: 100%; min-height: 36px; border: 1px solid #2a2e39; border-radius: 6px; background: #1e222d; color: #e8edf6; padding: 0 10px; font: inherit; }
+.portal-order-field input, .portal-order-field select, .portal-order-field textarea { width: 100%; min-height: 36px; border: 1px solid #2a2e39; border-radius: 6px; background: #1e222d; color: #e8edf6; padding: 0 10px; font: inherit; }
 /* No increment/decrement arrows on volume, leverage, SL and TP. */
 .portal-order-field input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
 .portal-order-field input[type="number"]::-webkit-outer-spin-button,
@@ -1334,4 +1334,38 @@ body { overscroll-behavior: none; }
 @media (max-width: 760px) {
   .portal-trades-section { height: auto; min-height: 0; }
   .portal-trades-panel { max-height: 60vh; }
+}
+
+/* Portal page header actions: align action buttons to the right with the title */
+.portal-header-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-shrink: 0;
+}
+@media (max-width: 760px) {
+  .portal-page-header {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 10px;
+  }
+  .portal-header-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .portal-header-actions .secondary-button {
+    flex: 1 1 100%;
+  }
+}
+
+/* Portal deposit/withdrawal request buttons (header actions) */
+.portal-header-actions .portal-btn-secondary {
+  min-width: 130px;
+}
+
+/* Ensure modal action buttons are visible and styled */
+.portal-modal-actions .portal-btn-primary,
+.portal-modal-actions .portal-btn-secondary {
+  min-width: 110px;
 }

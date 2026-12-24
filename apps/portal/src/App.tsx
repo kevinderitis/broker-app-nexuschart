@@ -338,6 +338,21 @@ export default function App() {
   useEffect(() => { if (!chatOpen) return; chatTextareaRef.current?.focus({ preventScroll: true }); }, [chatOpen]);
   useEffect(() => { chatConvIdRef.current = chatConvId; }, [chatConvId]);
   const [chatSending, setChatSending] = useState(false);
+  // Deposit / withdrawal request modals.
+  const [depositOpen, setDepositOpen] = useState(false);
+  const [depositMethod, setDepositMethod] = useState<'BANK_TRANSFER' | 'CRYPTO' | null>(null);
+  const [depositAmount, setDepositAmount] = useState('');
+  const [depositReference, setDepositReference] = useState('');
+  const [depositStep, setDepositStep] = useState(1);
+  const [depositSubmitting, setDepositSubmitting] = useState(false);
+  const [depositError, setDepositError] = useState<string | null>(null);
+  const [depositSuccess, setDepositSuccess] = useState(false);
+  const TEST_WALLET_ADDRESS = 'TAbC123def456Ghi789jkl012Mno345Pqr';
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [withdrawAmount, setWithdrawAmount] = useState('');
+  const [withdrawReason, setWithdrawReason] = useState('');
+  const [withdrawSubmitting, setWithdrawSubmitting] = useState(false);
+  const [withdrawError, setWithdrawError] = useState<string | null>(null);
   const chatSocketRef = useRef<Socket | null>(null);
   const chatMessagesRef = useRef<HTMLDivElement | null>(null);
   const chatTextareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -828,6 +843,74 @@ export default function App() {
   async function refreshMovements() {
     try { const result = await api.get<{ items: LedgerItem[] }>('/transactions/me', { params: { page: 1, pageSize: 50 } }); setMovements(result.data.items); setMovementsError(false); } catch { setMovementsError(true); }
   }
+
+  // ---- Deposit / withdrawal requests ----
+  async function submitDeposit() {
+    setDepositError(null);
+    if (depositStep === 1) {
+      if (!depositMethod) { setDepositError('Select a deposit method.'); return; }
+      if (!depositAmount || !/^(?:0|[1-9]\d{0,17})(?:\.\d{1,8})?$/.test(depositAmount) || Number(depositAmount) <= 0) { setDepositError('Enter a valid amount.'); return; }
+      setDepositStep(2);
+      return;
+    }
+    // step 2: submit request
+    setDepositSubmitting(true);
+    try {
+      await api.post('/deposit-withdrawal/requests', {
+        type: 'DEPOSIT',
+        method: depositMethod!,
+        amount: depositAmount,
+        reference: depositReference?.trim() || undefined,
+        reason: `Deposit via ${depositMethod === 'BANK_TRANSFER' ? 'Bank transfer' : 'Crypto'} ${depositReference?.trim() ? '(ref: ' + depositReference.trim() + ')' : ''}`.trim(),
+      });
+      setDepositSubmitting(false);
+      setDepositSuccess(true);
+      setDepositStep(1);
+      setDepositMethod(null);
+      setDepositAmount('');
+      setDepositReference('');
+      void refreshMovements();
+    } catch (e: any) {
+      setDepositSubmitting(false);
+      setDepositError(e?.response?.data?.message || 'Could not request the deposit.');
+    }
+  }
+  function closeDeposit() { setDepositOpen(false); setDepositStep(1); setDepositMethod(null); setDepositAmount(''); setDepositReference(''); setDepositError(null); setDepositSuccess(false); }
+  function copyWalletAddress(address?: string) {
+    const text = address ?? depositReference;
+    if (!text) return;
+    navigator.clipboard.writeText(text).then(() => {
+      setDepositError('Address copied to clipboard.');
+      setTimeout(() => setDepositError(null), 2000);
+    }).catch(() => setDepositError('Could not copy address.'));
+  }
+
+  async function submitWithdraw() {
+    setWithdrawError(null);
+    if (!withdrawAmount || !/^(?:0|[1-9]\d{0,17})(?:\.\d{1,8})?$/.test(withdrawAmount) || Number(withdrawAmount) <= 0) { setWithdrawError('Enter a valid amount.'); return; }
+    if (!account?.account?.id) { setWithdrawError('No account associated.'); return; }
+    const balance = Number((account.account as any)?.balance ?? 0);
+    if (Number(withdrawAmount) > balance) { setWithdrawError('Insufficient balance.'); return; }
+    setWithdrawSubmitting(true);
+    try {
+      await api.post('/deposit-withdrawal/requests', {
+        type: 'WITHDRAWAL',
+        method: 'BANK_TRANSFER',
+        amount: withdrawAmount,
+        reference: undefined,
+        reason: `Withdrawal request${withdrawReason?.trim() ? ': ' + withdrawReason.trim() : ''}`.trim(),
+      });
+      setWithdrawSubmitting(false);
+      setWithdrawOpen(false);
+      setWithdrawAmount('');
+      setWithdrawReason('');
+      void refreshMovements();
+    } catch (e: any) {
+      setWithdrawSubmitting(false);
+      setWithdrawError(e?.response?.data?.message || 'Could not request the withdrawal.');
+    }
+  }
+  function closeWithdraw() { setWithdrawOpen(false); setWithdrawAmount(''); setWithdrawReason(''); setWithdrawError(null); }
 
   function openProfileEditor() {
     if (!profile) return;
@@ -1360,7 +1443,13 @@ export default function App() {
       case 'deposits':
         return (
           <SpaceAwareSection className="portal-page-section portal-deposits-section" footer={promoBannerFooter}>
-            <div className="portal-page-header"><div><p className="eyebrow">FINANCE</p><h1>Deposits &amp; Withdrawals</h1><p className="muted">Movements recorded in your account ledger.</p></div></div>
+            <div className="portal-page-header">
+              <div><p className="eyebrow">FINANCE</p><h1>Deposits &amp; Withdrawals</h1><p className="muted">Movements recorded in your account ledger.</p></div>
+              <div className="portal-header-actions">
+                <button className="portal-btn-secondary" onClick={() => { setDepositOpen(true); setDepositStep(1); setDepositMethod(null); setDepositAmount(''); setDepositReference(''); setDepositError(null); setDepositSuccess(false); }} disabled={depositSubmitting}>Request Deposit</button>
+                <button className="portal-btn-secondary" onClick={() => { setWithdrawOpen(true); setWithdrawAmount(''); setWithdrawReason(''); setWithdrawError(null); }} disabled={withdrawSubmitting}>Request Withdrawal</button>
+              </div>
+            </div>
             {(() => {
               const deposits = movements.filter((item) => item.type === 'DEPOSIT');
               const withdrawals = movements.filter((item) => item.type === 'WITHDRAWAL');
@@ -1768,6 +1857,138 @@ export default function App() {
                 <div className="portal-modal-actions">
                   <button className="portal-btn-primary" onClick={() => setCloseResult({ open: false, position: null })}>Done</button>
                 </div>
+              </div>
+            </div>
+          </div>
+        )}
+        {depositOpen && (
+          <div className="portal-modal-overlay" onClick={() => closeDeposit()}>
+            <div className="portal-modal portal-order-confirm" onClick={(e) => e.stopPropagation()}>
+              <div className="portal-modal-header">
+                <h3>Request Deposit</h3>
+                <button className="portal-modal-close" onClick={closeDeposit}>×</button>
+              </div>
+              <div className="portal-modal-body">
+                {depositSuccess ? (
+                  <div style={{ textAlign: 'center', padding: 20 }}>
+                    <p style={{ color: '#7fe0c5', fontWeight: 700 }}>Deposit requested.</p>
+                    <p className="portal-panel-hint" style={{ marginTop: 8 }}>Your deposit is pending approval by an administrator. It will be credited to your account once approved.</p>
+                  </div>
+                ) : depositStep === 1 ? (
+                  <>
+                    <p className="portal-panel-hint" style={{ margin: 0 }}>Choose how you want to fund your account and the amount.</p>
+                    <div className="portal-order-field"><label>Method</label><select value={depositMethod ?? ''} onChange={(e) => setDepositMethod(e.target.value === 'BANK_TRANSFER' ? 'BANK_TRANSFER' : 'CRYPTO') as any}><option value="">Select method</option><option value="BANK_TRANSFER">Bank transfer</option><option value="CRYPTO">Cryptocurrency</option></select></div>
+                    <div className="portal-order-field"><label>Amount (USD)</label><input type="number" min="0.00000001" step="any" value={depositAmount} onChange={(e) => setDepositAmount(e.target.value)} placeholder="0.00"/></div>
+                    {depositError && <p className="portal-error">{depositError}</p>}
+                  </>
+                ) : (
+                  <>
+                    <div className="portal-order-field" style={{ background: '#1e222d', borderRadius: 8, padding: 12, marginBottom: 12 }}>
+                      <label style={{ fontSize: 10, color: '#7f8da1', textTransform: 'uppercase', letterSpacing: '.08em', fontWeight: 700 }}>Amount to deposit</label>
+                      <span style={{ fontSize: 16, fontWeight: 700, color: '#f1f5fb' }}>{depositAmount} USD</span>
+                    </div>
+
+                    {depositMethod === 'BANK_TRANSFER' ? (
+                      <>
+                        <div style={{ marginBottom: 12 }}>
+                          <p style={{ fontSize: 11, color: '#7f8da1', textTransform: 'uppercase', letterSpacing: '.08em', fontWeight: 700, margin: '0 0 8px 0' }}>Step 1 · Bank transfer details</p>
+                          <div style={{ background: '#131722', border: '1px solid #2a2e39', borderRadius: 8, padding: 14 }}>
+                            <div style={{ display: 'grid', gap: 6, marginBottom: 10 }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#a2b2c5' }}><span>Bank</span><span>NexusChart Bank</span></div>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#a2b2c5' }}><span>Account holder</span><span>NEXUSCHART OPERATIONS S.A.</span></div>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#a2b2c5' }}><span>Account type</span><span>Checking account</span></div>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#a2b2c5' }}><span>Account number</span><span style={{ fontWeight: 700, color: '#f1f5fb' }}>1234567890</span></div>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#a2b2c5' }}><span>CBU / CLABE</span><span style={{ fontWeight: 700, color: '#f1f5fb', wordBreak: 'break-all' }}>0123456789012345678901</span></div>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#a2b2c5' }}><span>Branch</span><span>001 - Capital City</span></div>
+                            </div>
+                          </div>
+                          <div className="portal-order-field">
+                            <label>Reference / identifier</label>
+                            <input type="text" value={depositReference} onChange={(e) => setDepositReference(e.target.value)} placeholder="Reference to identify your transfer" />
+                            <p className="portal-panel-hint" style={{ marginTop: 4 }}>Include this reference in the transfer concept so we can identify your payment.</p>
+                          </div>
+                          <div style={{ background: '#3c3020', border: '1px dashed #e6bd6a', borderRadius: 6, padding: 10, marginTop: 10 }}>
+                            <p style={{ margin: '0 0 6px 0', fontSize: 10, color: '#e6bd6a', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em' }}>⚠ Important</p>
+                            <ul style={{ margin: 0, paddingLeft: 14, fontSize: 10, color: '#b8c4d2', lineHeight: 1.5 }}>
+                              <li>Include the reference in the concept so we can identify your payment.</li>
+                              <li>Funds are credited after bank verification (1-2 business days).</li>
+                              <li>Banking hours apply.</li>
+                            </ul>
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div style={{ marginBottom: 12 }}>
+                          <p style={{ fontSize: 11, color: '#7f8da1', textTransform: 'uppercase', letterSpacing: '.08em', fontWeight: 700, margin: '0 0 8px 0' }}>Step 1 · Crypto deposit (USDT on TRON)</p>
+                          <div style={{ background: '#131722', border: '1px solid #2a2e39', borderRadius: 8, padding: 14 }}>
+                            <div style={{ display: 'grid', gap: 6, marginBottom: 10 }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#a2b2c5' }}><span>Token</span><span style={{ fontWeight: 700, color: '#f1f5fb' }}>USDT</span></div>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#a2b2c5' }}><span>Network</span><span style={{ fontWeight: 700, color: '#f1f5fb' }}>TRON (TRC20)</span></div>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 11, color: '#a2b2c5' }}>
+                                <span>Wallet address</span>
+                                <span style={{ fontWeight: 700, color: '#f1f5fb', wordBreak: 'break-all', flex: 1 }}>{TEST_WALLET_ADDRESS}</span>
+                                <button className="portal-btn-secondary" style={{ padding: '4px 10px', fontSize: 10 }} onClick={() => copyWalletAddress(TEST_WALLET_ADDRESS)}>Copy</button>
+                              </div>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#a2b2c5' }}><span>Memo / Tag</span><span>Not required</span></div>
+                            </div>
+                          </div>
+                          <div style={{ background: '#3c2020', border: '1px dashed #e68e8e', borderRadius: 6, padding: 10, marginTop: 10 }}>
+                            <p style={{ margin: '0 0 6px 0', fontSize: 10, color: '#e68e8e', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em' }}>⚠ Warnings - read before sending</p>
+                            <ul style={{ margin: 0, paddingLeft: 14, fontSize: 10, color: '#b8c4d2', lineHeight: 1.5 }}>
+                              <li>Send <strong>only USDT on the TRON (TRC20) network</strong>. Other tokens or networks will be lost permanently.</li>
+                              <li>Double-check the address before sending. Blockchain transactions are <strong>irreversible</strong>.</li>
+                              <li>Do not use exchanges that do not support direct deposits to personal addresses.</li>
+                              <li>Once the transaction is confirmed on-chain, paste the Transaction ID (hash) above and request the deposit.</li>
+                            </ul>
+                          </div>
+                        </div>
+                        <div className="portal-order-field">
+                          <label>Transaction ID (hash)</label>
+                          <input type="text" value={depositReference} onChange={(e) => setDepositReference(e.target.value)} placeholder="Crypto transaction hash / ID" />
+                          <p className="portal-panel-hint" style={{ marginTop: 4 }}>Paste the transaction hash after you send the USDT.</p>
+                        </div>
+                      </>
+                    )}
+                    {depositError && <p className="portal-error">{depositError}</p>}
+                  </>
+                )}
+              </div>
+              <div className="portal-modal-actions">
+                {depositSuccess ? (
+                  <button className="portal-btn-primary" onClick={closeDeposit}>Done</button>
+                ) : depositStep === 1 ? (
+                  <>
+                    <button className="portal-btn-secondary" onClick={closeDeposit}>Cancel</button>
+                    <button className="portal-btn-primary" onClick={() => void submitDeposit()} disabled={depositSubmitting || !depositMethod || !depositAmount}>{depositSubmitting ? 'Sending…' : 'Next →'}</button>
+                  </>
+                ) : (
+                  <>
+                    <button className="portal-btn-secondary" onClick={() => setDepositStep(1)}>← Back</button>
+                    <button className="portal-btn-primary" onClick={() => void submitDeposit()} disabled={depositSubmitting}>{depositSubmitting ? 'Requesting…' : 'Request deposit'}</button>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+        {withdrawOpen && (
+          <div className="portal-modal-overlay" onClick={() => closeWithdraw()}>
+            <div className="portal-modal portal-order-confirm" onClick={(e) => e.stopPropagation()}>
+              <div className="portal-modal-header">
+                <h3>Request Withdrawal</h3>
+                <button className="portal-modal-close" onClick={closeWithdraw}>×</button>
+              </div>
+              <div className="portal-modal-body">
+                <p className="portal-panel-hint" style={{ margin: 0 }}>Your withdrawal will remain pending until an administrator approves it.</p>
+                <div className="portal-order-field"><label>Amount (USD)</label><input type="number" min="0.00000001" step="any" value={withdrawAmount} onChange={(e) => setWithdrawAmount(e.target.value)} placeholder="0.00"/></div>
+                <div className="portal-order-field"><label>Reason (optional)</label><textarea value={withdrawReason} onChange={(e) => setWithdrawReason(e.target.value)} placeholder="Reason for withdrawal" rows={2}/></div>
+                <div style={{ fontSize: 12, color: '#a2b2c5', marginTop: 6 }}>Available balance: {account?.account ? formatMoney(Number((account.account as any)?.balance ?? 0), (account.account as any)?.currency ?? 'USD') : '—'}</div>
+                {withdrawError && <p className="portal-error">{withdrawError}</p>}
+              </div>
+              <div className="portal-modal-actions">
+                <button className="portal-btn-secondary" onClick={closeWithdraw}>Cancel</button>
+                <button className="portal-btn-primary" onClick={() => void submitWithdraw()} disabled={withdrawSubmitting || !withdrawAmount}>{withdrawSubmitting ? 'Requesting…' : 'Request withdrawal'}</button>
               </div>
             </div>
           </div>

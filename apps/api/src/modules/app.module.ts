@@ -16,6 +16,7 @@ import { CommunicationsModule } from './communications/communications.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { MarketingModule } from './marketing/marketing.module';
 import { DemoEnvironmentsModule } from './demo-environments/demo-environments.module';
+import { DepositWithdrawalModule } from './deposit-withdrawal/deposit-withdrawal.module';
 import { validateEnv } from './demo-environments/demo.config';
 
 @Module({
@@ -48,6 +49,7 @@ import { validateEnv } from './demo-environments/demo.config';
     NotificationsModule,
     MarketingModule,
     DemoEnvironmentsModule,
+    DepositWithdrawalModule,
     HealthModule,
   ],
 })
